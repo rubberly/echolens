@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EchoLens: live captions and sound alerts</title>
+<meta name="description" content="EchoLens turns speech around you into live captions and alerts you to important sounds with vibration and a screen flash.">
+<meta name="theme-color" content="#0f1720">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="dark">
+<a class="skip" href="#captions">Skip to captions</a>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo-mark"/></svg>
+    <span>EchoLens</span>
+  </div>
+  <div id="statusPill" class="pill" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">Paused</span></div>
+  <div class="top-actions">
+    <button id="historyBtn" class="icon-btn" aria-label="Saved conversations" title="Saved conversations">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3 4v4h4"/></svg>
+    </button>
+    <button id="settingsBtn" class="icon-btn" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+    </button>
+  </div>
+</header>
+
+<div id="notice" class="notice" role="status" aria-live="polite" hidden>
+  <span id="noticeText"></span>
+  <button id="noticeAction" class="link-btn" hidden></button>
+  <button id="noticeClose" class="icon-btn small" aria-label="Dismiss message">✕</button>
+</div>
+
+<main id="live">
+  <!-- Sound alert banner: sits above the captions so it never hides them -->
+  <div id="alert" class="alert" role="alert" hidden>
+    <div class="alert-icon" id="alertIcon"></div>
+    <div class="alert-body">
+      <div class="alert-title" id="alertTitle"></div>
+      <div class="alert-detail" id="alertDetail"></div>
+    </div>
+    <button id="alertClose" class="alert-ok">OK</button>
+  </div>
+  <section id="captions" class="captions" role="log" aria-live="polite" aria-label="Live captions" tabindex="-1">
+    <div id="emptyState" class="empty">
+      <p class="empty-title">Words people say will appear here.</p>
+      <p class="empty-sub">Tap <strong>Start</strong> and put your phone near the person talking.</p>
+    </div>
+    <div id="lines"></div>
+    <p id="interim" class="interim" aria-hidden="true"></p>
+  </section>
+  <button id="jumpBtn" class="jump" hidden>New words ↓</button>
+
+  <section class="listen-bar" aria-label="What EchoLens is listening for">
+    <div class="meter" aria-hidden="true"><div id="meterFill"></div></div>
+    <div id="watchList" class="watch-list" tabindex="0" role="group" aria-label="Sounds EchoLens is listening for"></div>
+  </section>
+</main>
+
+<footer class="controls">
+  <button id="smallerBtn" class="ctrl" aria-label="Smaller text"><span class="aa small-a">A</span><span class="ctrl-label">Smaller</span></button>
+  <button id="biggerBtn" class="ctrl" aria-label="Bigger text"><span class="aa">A</span><span class="ctrl-label">Bigger</span></button>
+  <button id="mainBtn" class="main-btn" aria-label="Start listening">
+    <svg id="mainIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM6 11a6 6 0 0 0 12 0M12 17v4"/></svg>
+    <span id="mainLabel">Start</span>
+  </button>
+  <button id="replyBtn" class="ctrl" aria-label="Type a reply"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H9l-5 4z"/></svg><span class="ctrl-label">Reply</span></button>
+  <button id="showBtn" class="ctrl" aria-label="Show a card to the other person"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18h4"/></svg><span class="ctrl-label">Show</span></button>
+</footer>
+
+<div id="flash" class="flash" aria-hidden="true"></div>
+
+<!-- Welcome -->
+<dialog id="welcome" class="sheet full" aria-labelledby="wTitle">
+  <div class="steps">
+    <section class="step" data-step="0">
+      <svg class="hero-logo" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo-mark"/></svg>
+      <h1 id="wTitle">Hi, I'm EchoLens.</h1>
+      <p class="lead">I show the words people say, as they say them. I also let you know about important sounds, like an alarm or someone at the door, with a buzz and a flash.</p>
+      <div class="stack">
+        <button class="primary" data-next>Get started</button>
+        <button class="secondary" id="demoFromWelcome">Try the demo first (no microphone)</button>
+      </div>
+    </section>
+
+    <section class="step" data-step="1" hidden>
+      <h2>Your privacy</h2>
+      <ul class="facts">
+        <li><span class="fact-icon">🔒</span><span><strong>Nothing is recorded.</strong> Conversations aren't saved unless you turn that on yourself.</span></li>
+        <li><span class="fact-icon">📱</span><span><strong>Sound alerts stay on this phone.</strong> The sound check runs on your phone. The audio is never sent anywhere.</span></li>
+        <li><span class="fact-icon">🌐</span><span><strong>Captions use your browser's speech service.</strong> In Chrome, Google turns the speech into words. On iPhone, Apple does.</span></li>
+        <li><span class="fact-icon">✋</span><span><strong>You're in control.</strong> The big button pauses everything at once.</span></li>
+      </ul>
+      <div class="stack"><button class="primary" data-next>Sounds good</button></div>
+    </section>
+
+    <section class="step" data-step="2" hidden>
+      <h2>What's your name?</h2>
+      <p class="lead">If someone says it, I'll buzz you. This is optional, and it stays on this phone.</p>
+      <label class="field">
+        <span>Your name, plus any nicknames (separate with commas)</span>
+        <input id="welcomeName" type="text" autocomplete="given-name" placeholder="e.g. Sam, Sammy">
+      </label>
+      <button class="secondary" id="welcomeTestBuzz">Test the buzz</button>
+      <p class="hint" id="welcomeBuzzNote"></p>
+      <div class="stack"><button class="primary" data-next>Next</button></div>
+    </section>
+
+    <section class="step" data-step="3" hidden>
+      <h2>One last thing: the microphone</h2>
+      <p class="lead">EchoLens needs the microphone to hear the people and sounds around you. Your phone will ask you. Choose <strong>Allow</strong>.</p>
+      <div class="stack">
+        <button class="primary" id="welcomeAllow">Allow the microphone and start</button>
+        <button class="secondary" id="welcomeLater">Not now</button>
+      </div>
+      <p class="hint">You can change this later in your browser's settings for this site.</p>
+    </section>
+  </div>
+  <div class="dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+</dialog>
+
+<!-- Settings -->
+<dialog id="settings" class="sheet" aria-labelledby="sTitle">
+  <div class="sheet-head"><h2 id="sTitle">Settings</h2><button class="icon-btn" data-close aria-label="Close settings">✕</button></div>
+  <div class="sheet-body">
+    <h3>Captions</h3>
+    <label class="field"><span>Text size</span>
+      <input id="sizeRange" type="range" min="18" max="72" step="2">
+    </label>
+    <p id="sizePreview" class="size-preview">This is how big captions will be.</p>
+    <div class="field"><span>Look</span>
+      <div class="segmented" role="radiogroup" aria-label="Color theme">
+        <button role="radio" data-theme-pick="dark">Dark</button>
+        <button role="radio" data-theme-pick="light">Light</button>
+        <button role="radio" data-theme-pick="contrast">High contrast</button>
+      </div>
+    </div>
+    <label class="field"><span>Language people are speaking</span>
+      <select id="langSelect">
+        <option value="en-US">English (US)</option><option value="en-GB">English (UK)</option>
+        <option value="en-AU">English (Australia)</option><option value="en-IN">English (India)</option>
+        <option value="es-ES">Español (España)</option><option value="es-MX">Español (México)</option>
+        <option value="fr-FR">Français</option><option value="de-DE">Deutsch</option>
+        <option value="it-IT">Italiano</option><option value="pt-BR">Português (Brasil)</option>
+        <option value="nl-NL">Nederlands</option><option value="pl-PL">Polski</option>
+        <option value="hi-IN">हिन्दी</option><option value="ar-SA">العربية</option>
+        <option value="zh-CN">中文 (普通话)</option><option value="ja-JP">日本語</option><option value="ko-KR">한국어</option>
+      </select>
+    </label>
+    <label class="toggle"><input type="checkbox" id="optCaptions"><span>Show captions</span></label>
+    <label class="toggle"><input type="checkbox" id="optUnsure"><span>Mark lines I might have heard wrong</span></label>
+
+    <h3>Alerts</h3>
+    <label class="field"><span>Names that alert you (separate with commas)</span>
+      <input id="namesInput" type="text" autocomplete="off" placeholder="e.g. Sam, Sammy">
+    </label>
+    <label class="toggle"><input type="checkbox" id="optSound"><span>Sound alerts</span></label>
+    <label class="toggle"><input type="checkbox" id="optVibrate"><span>Vibrate</span></label>
+    <p class="hint" id="vibrateNote"></p>
+    <label class="toggle"><input type="checkbox" id="optFlash"><span>Flash the screen</span></label>
+    <button class="secondary" id="testAlertBtn">Test an alert</button>
+    <p class="hint">Choose which sounds alert you:</p>
+    <div id="typeToggles" class="type-grid"></div>
+
+    <h3>Phone</h3>
+    <label class="toggle"><input type="checkbox" id="optAwake"><span>Keep the screen on while listening</span></label>
+    <label class="toggle"><input type="checkbox" id="optHistory"><span>Save conversations on this phone</span></label>
+    <p class="hint">Off by default. Saved conversations never leave this phone. You can delete them anytime.</p>
+
+    <h3>About</h3>
+    <p class="hint">EchoLens helps, but it can make mistakes. Don't rely on it alone for safety. Keep your smoke alarms, doorbell lights and other alerts working too.</p>
+    <div class="stack">
+      <button class="secondary" id="replayWelcome">Show the welcome again</button>
+      <button class="danger" id="eraseAll">Erase everything EchoLens saved</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Reply -->
+<dialog id="reply" class="sheet" aria-labelledby="rTitle">
+  <div class="sheet-head"><h2 id="rTitle">Reply</h2><button class="icon-btn" data-close aria-label="Close reply">✕</button></div>
+  <div class="sheet-body">
+    <div id="phrases" class="phrases"></div>
+    <label class="field"><span>Type what you want to say</span>
+      <textarea id="replyText" rows="3" placeholder="Type here…"></textarea>
+    </label>
+    <div class="row">
+      <button class="primary grow" id="speakBtn">🔊 Say it out loud</button>
+      <button class="secondary grow" id="bigBtn">Show it big</button>
+    </div>
+    <p class="hint" id="speakNote"></p>
+  </div>
+</dialog>
+
+<!-- Show card / big text -->
+<dialog id="show" class="showcard" aria-labelledby="showText">
+  <div id="showInner" class="show-inner">
+    <p id="showText" class="show-text"></p>
+  </div>
+  <div class="show-actions">
+    <button class="secondary" id="flipBtn">↻ Flip for the other person</button>
+    <button class="secondary" id="editShowBtn">Edit</button>
+    <button class="primary" data-close>Done</button>
+  </div>
+</dialog>
+
+<!-- History -->
+<dialog id="history" class="sheet" aria-labelledby="hTitle">
+  <div class="sheet-head"><h2 id="hTitle">Saved conversations</h2><button class="icon-btn" data-close aria-label="Close saved conversations">✕</button></div>
+  <div class="sheet-body">
+    <div id="historyList"></div>
+  </div>
+</dialog>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo-mark" viewBox="0 0 64 64">
+    <rect x="2" y="2" width="60" height="60" rx="16" fill="#123a37"/>
+    <path d="M14 34c4-8 10-12 18-12s14 4 18 12c-4 8-10 12-18 12s-14-4-18-12z" fill="none" stroke="#3ecfb2" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M24 34h3M30 30v8M35 27v14M40 31v6" stroke="#eef2f5" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

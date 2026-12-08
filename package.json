@@ -1,0 +1,16 @@
+{
+  "name": "echolens-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EchoLens: live captions and sound alerts for deaf and hard-of-hearing people (installable web app).",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/core.test.mjs",
+    "e2e": "node tests/e2e.mjs",
+    "serve": "python -m http.server 8765"
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.0",
+    "puppeteer-core": "^24.0.0"
+  }
+}

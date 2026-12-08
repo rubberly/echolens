@@ -1,0 +1,158 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  findName, parseNames, highlightParts, mergeSettings, SoundAlerter, Transcript, LoudDetector,
+  speechErrorMessage, isUnsure, editDistance, SOUND_TYPES, DEFAULT_SETTINGS, DEMO_SCRIPT,
+} from '../core.js';
+
+test('name is found in plain speech', () => {
+  assert.equal(findName('hey Lucas can you come here', ['Lucas']), 'Lucas');
+  assert.equal(findName('LUCAS!', ['lucas']), 'lucas');
+  assert.equal(findName("Is that Lucas's coat?", ['Lucas']), 'Lucas');
+});
+
+test('name tolerates one wrong letter on longer names only', () => {
+  assert.equal(findName('is Lukas here', ['Lucas']), 'Lucas');        // 5 letters: 1 error ok
+  assert.equal(findName('is Sammy here', ['Sam']), null);             // short name: exact only
+  assert.equal(findName('Sam, your turn', ['Sam']), 'Sam');
+  assert.equal(findName('lucky day', ['Lucas']), null);
+});
+
+test('name does not match inside other words', () => {
+  assert.equal(findName('the sample is ready', ['Sam']), null);
+  assert.equal(findName('Alexander called', ['Alex']), null);
+});
+
+test('multi-word names and accents', () => {
+  assert.equal(findName('is Mary Ann ready', ['Mary Ann']), 'Mary Ann');
+  assert.equal(findName('José, come here', ['Jose']), 'Jose');
+  assert.equal(findName('nothing here', []), null);
+  assert.equal(findName('', ['Sam']), null);
+});
+
+test('parseNames trims, splits and limits', () => {
+  assert.deepEqual(parseNames(' Sam , Sammy,, \nSamuel '), ['Sam', 'Sammy', 'Samuel']);
+  assert.equal(parseNames('a,b,c,d,e,f,g,h,i,j').length, 8);
+  assert.deepEqual(parseNames(''), []);
+});
+
+test('highlightParts keeps the text identical and marks names', () => {
+  const parts = highlightParts('Hi Sam, ready?', ['Sam']);
+  assert.equal(parts.map(p => p.text).join(''), 'Hi Sam, ready?');
+  assert.deepEqual(parts.filter(p => p.name).map(p => p.text), ['Sam,']);
+});
+
+test('settings merge fills defaults and rejects bad values', () => {
+  const s = mergeSettings({ textSize: 999, theme: 'neon', names: ['Sam', '', 5], alertTypes: { dog: false } });
+  assert.equal(s.textSize, 72);
+  assert.equal(s.theme, 'dark');
+  assert.deepEqual(s.names, ['Sam']);
+  assert.equal(s.alertTypes.dog, false);
+  assert.equal(s.alertTypes.alarm, true);
+  assert.equal(mergeSettings(null).saveHistory, false, 'history must be off by default');
+  assert.equal(mergeSettings('garbage').textSize, DEFAULT_SETTINGS.textSize);
+});
+
+test('every sound type has a vibration level and every default toggle exists', () => {
+  for (const [k, def] of Object.entries(SOUND_TYPES)) {
+    assert.ok(['urgent', 'attention', 'info'].includes(def.level), k);
+    assert.ok(k in DEFAULT_SETTINGS.alertTypes, `default toggle for ${k}`);
+  }
+});
+
+test('sound alert needs 2 of 3 frames, then respects cooldown', () => {
+  let t = 0;
+  const a = new SoundAlerter({ now: () => t });
+  const on = DEFAULT_SETTINGS.alertTypes;
+  const bell = [{ categoryName: 'Doorbell', score: 0.8 }];
+  assert.deepEqual(a.push(bell, on), []);                    // first frame: wait
+  t = 500;
+  assert.equal(a.push(bell, on)[0].type, 'doorbell');         // second frame: alert
+  t = 1000;
+  assert.deepEqual(a.push(bell, on), []);                    // cooldown
+  t = 9500;
+  assert.equal(a.push(bell, on)[0].type, 'doorbell');         // after 8 s: again
+});
+
+test('one odd frame does not alert, low scores do not alert', () => {
+  const a = new SoundAlerter({ now: () => 0 });
+  const on = DEFAULT_SETTINGS.alertTypes;
+  a.push([{ categoryName: 'Siren', score: 0.9 }], on);
+  a.push([{ categoryName: 'Music', score: 0.9 }], on);
+  assert.deepEqual(a.push([{ categoryName: 'Music', score: 0.9 }], on), []);
+  const b = new SoundAlerter({ now: () => 0 });
+  b.push([{ categoryName: 'Dog', score: 0.3 }], on);
+  assert.deepEqual(b.push([{ categoryName: 'Dog', score: 0.3 }], on), []);   // info needs 0.45
+});
+
+test('turned-off sounds never alert, urgent sorts first', () => {
+  const a = new SoundAlerter({ now: () => 0 });
+  const on = { ...DEFAULT_SETTINGS.alertTypes, dog: false };
+  const frame = [{ categoryName: 'Dog', score: 0.9 }, { categoryName: 'Smoke detector, smoke alarm', score: 0.5 },
+    { categoryName: 'Doorbell', score: 0.9 }];
+  a.push(frame, on);
+  assert.deepEqual(a.push(frame, on).map(f => f.type), ['alarm', 'doorbell']);
+});
+
+test('transcript capitalizes, ignores blanks and merges Android repeats', () => {
+  let t = 0;
+  const tr = new Transcript(300, () => t);
+  assert.equal(tr.addFinal('   '), null);
+  assert.equal(tr.addFinal('hello there').line.text, 'Hello there');
+  t = 1000;
+  const r = tr.addFinal('hello there how are you');
+  assert.equal(r.replaced, true);
+  assert.equal(tr.lines.length, 1);
+  assert.equal(tr.lines[0].text, 'Hello there how are you');
+  t = 9000;
+  assert.equal(tr.addFinal('hello there how are you').replaced, false, 'same words much later are a new line');
+  assert.equal(tr.lines.length, 2);
+  tr.addYou('I am fine');
+  assert.match(tr.toText(), /You: I am fine/);
+});
+
+test('transcript keeps a bounded number of lines', () => {
+  let t = 0;
+  const tr = new Transcript(3, () => (t += 10000));
+  for (const w of ['one', 'two', 'three', 'four']) tr.addFinal(w);
+  assert.deepEqual(tr.lines.map(l => l.text), ['Two', 'Three', 'Four']);
+});
+
+test('loud detector fires once per burst', () => {
+  const d = new LoudDetector();
+  for (let i = 0; i < 50; i++) d.push(0.01);
+  assert.equal(d.push(0.5), false);
+  assert.equal(d.push(0.5), true);
+  assert.equal(d.push(0.5), false);
+  d.push(0.01);
+  d.push(0.5);
+  assert.equal(d.push(0.5), true);
+});
+
+test('speech errors map to plain, actionable messages', () => {
+  assert.equal(speechErrorMessage('no-speech'), null);
+  assert.equal(speechErrorMessage('aborted'), null);
+  assert.equal(speechErrorMessage('not-allowed').fatal, true);
+  assert.match(speechErrorMessage('not-allowed').text, /Allow the microphone/);
+  assert.equal(speechErrorMessage('network').fatal, false);
+  assert.equal(speechErrorMessage('something-new').fatal, false);
+});
+
+test('unsure only for real low confidence (0 means unknown)', () => {
+  assert.equal(isUnsure(0), false);
+  assert.equal(isUnsure(0.5), true);
+  assert.equal(isUnsure(0.9), false);
+  assert.equal(isUnsure(undefined), false);
+});
+
+test('edit distance basics', () => {
+  assert.equal(editDistance('lucas', 'lukas'), 1);
+  assert.equal(editDistance('', 'abc'), 3);
+  assert.equal(editDistance('same', 'same'), 0);
+});
+
+test('demo script is in time order and ends', () => {
+  for (let i = 1; i < DEMO_SCRIPT.length; i++) assert.ok(DEMO_SCRIPT[i].at > DEMO_SCRIPT[i - 1].at);
+  assert.ok(DEMO_SCRIPT.at(-1).end);
+  for (const s of DEMO_SCRIPT) if (s.sound) assert.ok(SOUND_TYPES[s.sound], s.sound);
+});
