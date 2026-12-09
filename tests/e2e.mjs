@@ -21,7 +21,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(f).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const BASE = `http://localhost:${server.address().port}/`;
+const BASE = process.env.BASE_URL || `http://localhost:${server.address().port}/`;  // BASE_URL tests a deployed copy
 
 const results = [];
 function check(name, ok, info = '') { results.push({ name, ok: !!ok, info }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? '  — ' + info : ''}`); }
