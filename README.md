@@ -5,13 +5,15 @@ It is the software half of the EchoLens glasses: the same captions and alerts, o
 
 ## What it does
 
-- **Live captions** of the speech around you, big and easy to read, with lines it may have misheard marked "may be wrong".
-- **Sound alerts** (alarm, siren or horn, glass breaking, door, baby crying, phone, dog, water) with vibration and a screen flash. Each alert level has its own vibration pattern.
+- **Live captions** of the speech around you, big and easy to read, with lines it may have misheard marked "may be wrong". A long pause starts a new block, which usually means a new speaker.
+- **Sounds in the captions**, the way TV captions do it: [laughter], [applause], [music], [door], [alarm].
+- **"Move closer" hint** when someone is clearly talking but no words are coming through.
+- **Sound alerts** (alarm, siren or horn, glass breaking, door, baby crying, phone, dog, water) with vibration, a screen flash and, on Android Chrome, an optional camera-light blink. Every sound has its own vibration, and Settings has a "Feel" button for each one so you can learn them.
 - **Name alerts** when someone says your name (allows one misheard letter in longer names).
-- **Reply**: type a message, then say it out loud or show it big. Includes quick phrases.
-- **Show card**: a full-screen note for the other person ("I'm deaf, please face me"), which flips to face them.
+- **Face to face**: a split screen for a table. Their half is upside down so they can read what you type; your half shows their words live.
+- **Type**: say a message out loud or show it big, quick phrases, and ready-made cards (I'm Deaf, hard of hearing, I lip-read, I sign, type it).
 - **Demo mode** with a scripted conversation, so people can try it before allowing the microphone.
-- Text size, dark, light and high-contrast looks, 17 languages, keeping the screen on, and history that stays on the phone (off by default).
+- Text size, bold text, Ink, Paper and high-contrast colors, 17 languages, keeping the screen on, and history that stays on the phone (off by default).
 
 ## Privacy
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   findName, parseNames, highlightParts, mergeSettings, SoundAlerter, Transcript, LoudDetector,
   speechErrorMessage, isUnsure, editDistance, SOUND_TYPES, DEFAULT_SETTINGS, DEMO_SCRIPT,
+  Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT,
 } from '../core.js';
 
 test('name is found in plain speech', () => {
@@ -133,7 +134,7 @@ test('speech errors map to plain, actionable messages', () => {
   assert.equal(speechErrorMessage('no-speech'), null);
   assert.equal(speechErrorMessage('aborted'), null);
   assert.equal(speechErrorMessage('not-allowed').fatal, true);
-  assert.match(speechErrorMessage('not-allowed').text, /Allow the microphone/);
+  assert.match(speechErrorMessage('not-allowed').text, /microphone is blocked/);
   assert.equal(speechErrorMessage('network').fatal, false);
   assert.equal(speechErrorMessage('something-new').fatal, false);
 });
@@ -155,4 +156,64 @@ test('demo script is in time order and ends', () => {
   for (let i = 1; i < DEMO_SCRIPT.length; i++) assert.ok(DEMO_SCRIPT[i].at > DEMO_SCRIPT[i - 1].at);
   assert.ok(DEMO_SCRIPT.at(-1).end);
   for (const s of DEMO_SCRIPT) if (s.sound) assert.ok(SOUND_TYPES[s.sound], s.sound);
+});
+
+test('every sound type has its own vibration and an icon', () => {
+  const seen = new Set();
+  for (const [k, def] of Object.entries(SOUND_TYPES)) {
+    assert.ok(Array.isArray(def.vibrate) && def.vibrate.length, k);
+    assert.ok(def.icon.startsWith('i-'), k);
+    const key = def.vibrate.join(',');
+    assert.ok(!seen.has(key), `${k} buzz must differ from the others`);
+    seen.add(key);
+  }
+});
+
+test('tagger writes laughter after 2 of 3 frames, then waits', () => {
+  let t = 0;
+  const g = new Tagger({ now: () => t });
+  const laugh = [{ categoryName: 'Laughter', score: 0.7 }];
+  assert.deepEqual(g.push(laugh), []);
+  t = 500;
+  assert.deepEqual(g.push(laugh), ['laughter']);
+  t = 1000;
+  assert.deepEqual(g.push(laugh), [], 'cooldown');
+  t = 14000;
+  assert.deepEqual(g.push(laugh), ['laughter']);
+  assert.deepEqual(new Tagger().push([{ categoryName: 'Laughter', score: 0.1 }]), []);
+  for (const def of Object.values(AMBIENT)) assert.ok(def.tag && def.labels.length);
+});
+
+test('speech score and the unclear-speech hint', () => {
+  assert.equal(speechScore([{ categoryName: 'Speech', score: 0.8 }, { categoryName: 'Dog', score: 0.9 }]), 0.8);
+  assert.equal(speechScore([]), 0);
+  let t = 0;
+  const u = new UnclearWatch({ now: () => t });
+  t = 1000;
+  for (let i = 0; i < 4; i++) assert.equal(u.push(0.9), false, 'not before 4 s without words');
+  t = 5000;
+  assert.equal(u.push(0.9), true);
+  assert.equal(u.push(0.9), false, 'once, then a long pause');
+  u.words();
+  t = 40000;
+  assert.equal(u.push(0.9), false, 'needs 4 talking frames in a row again');
+});
+
+test('a long pause starts a new turn; tags and your replies are kept', () => {
+  let t = 0;
+  const tr = new Transcript(300, () => t);
+  assert.equal(tr.addFinal('first').line.newTurn, false);
+  t = 1000;
+  assert.equal(tr.addFinal('second thing').line.newTurn, false);
+  t = 1000 + TURN_GAP_MS + 500;
+  assert.equal(tr.addFinal('someone else').line.newTurn, true);
+  tr.addTag('laughter');
+  tr.addYou('ok');
+  assert.match(tr.toText(), /\[laughter\]/);
+  assert.match(tr.toText(), /You: ok/);
+});
+
+test('show cards exist and are short', () => {
+  assert.ok(SHOW_CARDS.length >= 4);
+  for (const c of SHOW_CARDS) assert.ok(c.label && c.text.length < 140);
 });

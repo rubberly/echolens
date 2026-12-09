@@ -96,6 +96,28 @@ const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch((
   await shot(page, '06-alarm-alert');
   await page.click('#alertClose');
   check('alert can be dismissed', !(await visible(page, '#alert')));
+  check('alarm is also written into the captions as [alarm]', (await page.$$eval('#lines .line.tag', els => els.map(e => e.textContent))).some(t => t.includes('[alarm]')));
+  const vib = await page.evaluate(() => [window.__echo.S.alertTypes.alarm, typeof navigator.vibrate]);
+  check('vibration API present for alert buzzes', vib[1] === 'function', JSON.stringify(vib));
+
+  // ambient sounds become caption tags
+  await page.evaluate(() => {
+    const f = [{ categoryName: 'Laughter', score: 0.8 }];
+    window.__echo.handleCategories(f); window.__echo.handleCategories(f);
+  });
+  await sleep(200);
+  check('laughter shows as [laughter] in the captions', (await page.$$eval('#lines .line.tag', els => els.map(e => e.textContent))).some(t => t.includes('[laughter]')));
+
+  // talking but no words: hint to move closer
+  // (checked in one step: the fake microphone makes the real recognizer produce words, which hides the hint again)
+  const hint = await page.evaluate(() => {
+    const u = window.__echo.unclear;
+    u.lastWords = 0; u.lastShown = -Infinity;
+    for (let i = 0; i < 5; i++) window.__echo.handleCategories([{ categoryName: 'Speech', score: 0.9 }]);
+    return { shown: !document.getElementById('unclear').hidden, wanted: window.__echo.state.recogWanted };
+  });
+  check('hint appears when someone talks but no words come through', hint.shown, JSON.stringify(hint));
+  await shot(page, '06b-tags-and-hint');
 
   // captions: simulate recognizer output
   await page.evaluate(() => {
@@ -104,11 +126,14 @@ const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch((
     window.__echo.onFinal('can you set the table', 0.5);
   });
   await sleep(400);
-  const lines = await page.$$eval('#lines .line:not(.sound) .txt', els => els.map(e => e.textContent));
+  const lines = await page.$$eval('#lines .line:not(.tag) .txt', els => els.map(e => e.textContent));
   check('final captions appear as lines', lines.includes('Hey Lucas, dinner is ready'), JSON.stringify(lines));
   check('your name is highlighted', (await page.$$eval('.name-hit', els => els.map(e => e.textContent))).some(t => /Lucas/.test(t)));
   check('name alert fired', /Someone said/.test(await text(page, '#alertTitle')));
-  check('low-confidence line is marked "may be wrong"', (await page.$$('.line.unsure')).length === 1);
+  // (the fake microphone can make the real recognizer add its own lines, so check the two we added)
+  const unsure = await page.$$eval('#lines .line:not(.tag)', els => els.map(e => [e.querySelector('.txt').textContent, e.classList.contains('unsure')]));
+  check('low-confidence line is marked "may be wrong", the sure one is not',
+    unsure.some(([t, u]) => t === 'Can you set the table' && u) && unsure.some(([t, u]) => t === 'Hey Lucas, dinner is ready' && !u), JSON.stringify(unsure));
   await shot(page, '07-captions');
 
   // pause
@@ -120,7 +145,7 @@ const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch((
 
   // speech errors give friendly text
   await page.evaluate(() => window.__echo.handleSpeechError('not-allowed'));
-  check('mic-blocked error explains what to do', /Allow the microphone/.test(await text(page, '#noticeText')));
+  check('mic-blocked error explains what to do', /microphone is blocked/.test(await text(page, '#noticeText')));
   await page.click('#noticeClose');
 
   check('no JavaScript errors (welcome + listening)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
@@ -134,11 +159,13 @@ const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch((
   await page.click('#demoFromWelcome');
   await sleep(6200);
   check('demo shows captions without a microphone', (await page.$$('#lines .line')).length >= 2);
-  check('demo doorbell alert shows', /Door/.test(await text(page, '#alertTitle')));
+  check('demo doorbell alert shows', /door/i.test(await text(page, '#alertTitle')));
   await shot(page, '08-demo-doorbell');
   await sleep(4600);
   check('demo name alert uses "Alex" when no name is set', /Alex/.test(await text(page, '#alertTitle')), await text(page, '#alertTitle'));
-  await sleep(6500);
+  await sleep(2000);
+  check('demo writes [laughter] into the captions', /\[laughter\]/.test(await text(page, '#lines')));
+  await sleep(6000);
   check('demo ends with an invitation to start', /demo/.test(await text(page, '#noticeText')) && await visible(page, '#noticeAction'));
   check('demo did not save "Alex" as your name', (await page.evaluate(() => JSON.stringify(window.__echo.S.names))) === '[]');
   check('demo never turned on the microphone', await page.evaluate(() => window.__echo.state.audio === null && !window.__echo.state.listening));
@@ -198,11 +225,37 @@ const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch((
   await page.click('#show [data-close]');
   check('your reply appears in the captions as "You"', (await page.$$('#lines .line.you')).length === 1);
 
-  // show card
-  await page.click('#showBtn');
+  // ready-made cards
+  await page.click('#replyBtn');
   await sleep(200);
-  check('Show card explains to the other person', /deaf or hard of hearing/.test(await text(page, '#showText')));
+  await page.click('#cards button:nth-child(3)');
+  await sleep(200);
+  check('"I lip-read" card shows full screen', await page.$eval('#show', d => d.open) && /lip-read/.test(await text(page, '#showText')));
+  await shot(page, '14b-card');
   await page.click('#show [data-close]');
+
+  // face to face
+  await page.click('#f2fBtn');
+  await sleep(900);
+  check('face-to-face screen opens and starts listening', await page.$eval('#f2f', d => d.open) && await page.evaluate(() => window.__echo.state.listening));
+  await page.evaluate(() => window.__echo.onFinal('Nice to meet you', 0.95));
+  await sleep(200);
+  check('their words show on your half', /Nice to meet you/.test(await text(page, '#f2fCaps')));
+  await page.type('#f2fInput', 'Nice to meet you too');
+  await page.keyboard.press('Enter');
+  await sleep(200);
+  check('your typed reply shows on their (upside-down) half', (await text(page, '#f2fMine')) === 'Nice to meet you too');
+  check('their half is rotated to face them', (await page.$eval('.f2f-them', el => getComputedStyle(el).transform)) !== 'none');
+  await shot(page, '14c-face-to-face');
+  await page.click('#f2f .f2f-bar [data-close]');
+  await page.click('#mainBtn');
+  await sleep(200);
+
+  // clear needs two taps
+  await page.click('#clearBtn');
+  check('Clear asks for a second tap', (await page.$$('#lines .line')).length > 0 && /Tap again/.test(await text(page, '#clearBtn')));
+  await page.click('#clearBtn');
+  check('second tap clears the captions', (await page.$$('#lines .line')).length === 0);
 
   // erase everything needs two taps
   await page.click('#settingsBtn');
@@ -233,8 +286,10 @@ for (const [w, h, theme] of [[320, 640, 'light'], [390, 844, 'dark'], [768, 1024
   check(`no sideways scroll at ${w}px (${theme})`, !overflow);
   const btn = await page.$eval('#mainBtn', b => { const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, bottom: r.bottom }; });
   check(`Start button is big and on screen at ${w}px`, btn.h >= 56 && btn.w >= 90 && btn.bottom <= h, JSON.stringify(btn));
-  const small = await page.$$eval('button', bs => bs.filter(b => b.offsetParent && !b.closest('dialog:not([open])')).map(b => b.getBoundingClientRect()).filter(r => r.width && (r.width < 40 || r.height < 36)).length);
-  check(`all visible buttons are easy to tap at ${w}px`, small === 0, small + ' small');
+  const small = await page.$$eval('button', bs => bs.filter(b => b.offsetParent && !b.closest('dialog:not([open])'))
+    .map(b => ({ id: b.id || b.className, r: b.getBoundingClientRect() })).filter(({ r }) => r.width && (r.width < 40 || r.height < 36))
+    .map(({ id, r }) => `${id} ${Math.round(r.width)}x${Math.round(r.height)}`));
+  check(`all visible buttons are easy to tap at ${w}px`, small.length === 0, small.join(', '));
   check(`latest caption is scrolled into view at ${w}px`, await page.$eval('#captions', c => c.scrollHeight - c.scrollTop - c.clientHeight < 5));
   await shot(page, `15-layout-${w}-${theme}`);
   await page.ctx.close();
@@ -256,7 +311,7 @@ for (const [w, h, theme] of [[320, 640, 'light'], [390, 844, 'dark'], [768, 1024
     }, theme);
     check(`no WCAG AA problems found by axe (${theme})`, v.length === 0, v.join(' | '));
   }
-  for (const id of ['settings', 'reply', 'history', 'welcome']) {
+  for (const id of ['settings', 'reply', 'history', 'welcome', 'f2f', 'show']) {
     const v = await page.evaluate(async (id) => {
       document.querySelectorAll('dialog[open]').forEach(d => d.close());
       document.body.dataset.theme = 'dark';

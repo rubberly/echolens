@@ -3,16 +3,19 @@
 export const DEFAULT_SETTINGS = {
   names: [],               // words that trigger a "someone said your name" alert
   textSize: 30,            // caption font size in px
-  theme: 'dark',           // dark | light | contrast
+  boldText: false,         // heavier caption text, easier for some people to read
+  theme: 'dark',           // dark (ink) | light (paper) | contrast
   language: 'en-US',
   captions: true,
+  soundTags: true,         // write sounds into the captions the way TV captions do: [laughter]
   soundAlerts: true,
   vibrate: true,
   flash: true,
+  torch: false,            // also blink the camera light (Android Chrome only)
   keepAwake: true,
   saveHistory: false,      // off by default: nothing is kept unless the user asks
-  showUnsure: true,        // underline lines the recognizer was unsure about
-  speakVoice: '',
+  showUnsure: true,        // mark lines the recognizer was unsure about
+  showCard: '',
   alertTypes: {
     alarm: true, siren: true, glass: true, doorbell: true, baby: true,
     name: true, phone: true, dog: true, water: false, speech: false, loud: true,
@@ -20,43 +23,80 @@ export const DEFAULT_SETTINGS = {
   onboarded: false,
 };
 
-// Sound categories. labels are YAMNet / AudioSet class names.
+// Sound alerts. labels are YAMNet / AudioSet class names; icon names a <symbol> in index.html.
+// Every kind has its own vibration, so you can learn them without looking:
+// alarm = long and repeating, door = two knocks, your name = quick taps.
 export const SOUND_TYPES = {
-  alarm:    { title: 'Alarm', detail: 'Smoke, fire or alarm clock', icon: '🚨', level: 'urgent',
+  alarm:    { title: 'Alarm', detail: 'Smoke alarm, fire alarm or alarm clock', icon: 'i-alarm', level: 'urgent', tag: 'alarm',
+              vibrate: [700, 200, 700, 200, 700, 200, 700],
               labels: ['Smoke detector, smoke alarm', 'Fire alarm', 'Alarm', 'Alarm clock', 'Buzzer'] },
-  siren:    { title: 'Siren or horn', detail: 'Emergency vehicle or car horn', icon: '🚑', level: 'urgent',
+  siren:    { title: 'Siren or horn', detail: 'Emergency vehicle or a car horn', icon: 'i-siren', level: 'urgent', tag: 'siren',
+              vibrate: [350, 120, 350, 120, 350, 120, 350, 120, 350],
               labels: ['Siren', 'Civil defense siren', 'Police car (siren)', 'Ambulance (siren)',
                        'Fire engine, fire truck (siren)', 'Emergency vehicle', 'Vehicle horn, car horn, honking',
                        'Air horn, truck horn'] },
-  glass:    { title: 'Glass breaking', detail: 'Something shattered', icon: '💥', level: 'urgent',
+  glass:    { title: 'Glass breaking', detail: 'Something shattered nearby', icon: 'i-glass', level: 'urgent', tag: 'glass breaking',
+              vibrate: [90, 60, 90, 60, 90, 60, 700],
               labels: ['Shatter', 'Glass', 'Breaking'] },
-  doorbell: { title: 'Door', detail: 'Doorbell or knocking', icon: '🚪', level: 'attention',
+  doorbell: { title: 'Someone at the door', detail: 'Doorbell or knocking', icon: 'i-door', level: 'attention', tag: 'door',
+              vibrate: [220, 140, 220],
               labels: ['Doorbell', 'Ding-dong', 'Knock'] },
-  baby:     { title: 'Baby crying', detail: 'A baby or child is crying', icon: '👶', level: 'attention',
-              labels: ['Baby cry, infant cry', 'Crying, sobbing'] },
-  name:     { title: 'Someone said your name', detail: 'Heard in the captions', icon: '👋', level: 'attention',
+  baby:     { title: 'Baby crying', detail: 'A baby is crying', icon: 'i-baby', level: 'attention', tag: 'baby crying',
+              vibrate: [150, 100, 150, 100, 150, 100, 150],
+              labels: ['Baby cry, infant cry'] },
+  name:     { title: 'Your name', detail: 'Someone said your name', icon: 'i-name', level: 'attention', tag: '',
+              vibrate: [70, 70, 70, 70, 70],
               labels: [] },
-  phone:    { title: 'Phone ringing', detail: 'A phone or ringtone', icon: '📞', level: 'attention',
+  phone:    { title: 'Phone ringing', detail: 'A phone or ringtone', icon: 'i-phone', level: 'attention', tag: 'phone ringing',
+              vibrate: [500, 250, 500],
               labels: ['Telephone bell ringing', 'Ringtone', 'Telephone'] },
-  dog:      { title: 'Dog barking', detail: 'A dog nearby', icon: '🐕', level: 'info',
+  dog:      { title: 'Dog barking', detail: 'A dog nearby', icon: 'i-dog', level: 'info', tag: 'dog barking',
+              vibrate: [120, 80, 120],
               labels: ['Dog', 'Bark', 'Howl', 'Bow-wow'] },
-  water:    { title: 'Water running', detail: 'A tap or sink is running', icon: '🚰', level: 'info',
+  water:    { title: 'Water running', detail: 'A tap or sink is running', icon: 'i-water', level: 'info', tag: 'water running',
+              vibrate: [400],
               labels: ['Water tap, faucet', 'Sink (filling or washing)'] },
-  loud:     { title: 'Loud sound', detail: 'A sudden loud noise nearby', icon: '🔊', level: 'attention',
+  loud:     { title: 'Loud noise', detail: 'A sudden loud sound nearby', icon: 'i-loud', level: 'attention', tag: 'loud noise',
+              vibrate: [250, 100, 250],
               labels: [] },
-  speech:   { title: 'Someone is talking', detail: 'Speech nearby (when captions are off)', icon: '💬', level: 'info',
+  speech:   { title: 'Someone is talking', detail: 'Speech nearby, while captions are off', icon: 'i-speech', level: 'info', tag: '',
+              vibrate: [60],
               labels: ['Speech', 'Conversation', 'Narration, monologue'] },
 };
 
-export const LEVELS = {
-  urgent:    { vibrate: [600, 200, 600, 200, 600], minScore: 0.25, cooldownMs: 6000 },
-  attention: { vibrate: [250, 150, 250],           minScore: 0.35, cooldownMs: 8000 },
-  info:      { vibrate: [180],                     minScore: 0.45, cooldownMs: 15000 },
+// Sounds that don't need an alert but help you follow what's going on.
+// They are written into the captions in brackets, the way TV captions do.
+export const AMBIENT = {
+  laughter:   { tag: 'laughter', labels: ['Laughter', 'Giggle', 'Chuckle, chortle', 'Belly laugh', 'Snicker', 'Baby laughter'] },
+  applause:   { tag: 'applause', labels: ['Applause', 'Clapping', 'Cheering'] },
+  music:      { tag: 'music', labels: ['Music'], cooldownMs: 60000, minScore: 0.55 },
+  singing:    { tag: 'singing', labels: ['Singing', 'Choir'] },
+  shouting:   { tag: 'shouting', labels: ['Shout', 'Yell', 'Bellow', 'Children shouting'] },
+  screaming:  { tag: 'screaming', labels: ['Screaming'] },
+  whispering: { tag: 'whispering', labels: ['Whispering'] },
+  crying:     { tag: 'crying', labels: ['Crying, sobbing', 'Wail, moan'] },
+  coughing:   { tag: 'coughing', labels: ['Cough'], cooldownMs: 20000 },
 };
+
+const SPEECH_LABELS = new Set(['speech', 'conversation', 'narration, monologue', 'male speech, man speaking',
+  'female speech, woman speaking', 'child speech, kid speaking']);
+
+export const LEVELS = {
+  urgent:    { minScore: 0.25, cooldownMs: 6000 },
+  attention: { minScore: 0.35, cooldownMs: 8000 },
+  info:      { minScore: 0.45, cooldownMs: 15000 },
+};
+
+// A pause this long between sentences starts a new block, which often means someone else is talking.
+export const TURN_GAP_MS = 2500;
 
 const LABEL_TO_TYPE = new Map();
 for (const [type, def] of Object.entries(SOUND_TYPES)) {
   for (const l of def.labels) LABEL_TO_TYPE.set(l.toLowerCase(), type);
+}
+const LABEL_TO_AMBIENT = new Map();
+for (const [k, def] of Object.entries(AMBIENT)) {
+  for (const l of def.labels) LABEL_TO_AMBIENT.set(l.toLowerCase(), k);
 }
 
 export function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
@@ -68,6 +108,7 @@ export function mergeSettings(saved) {
   s.names = Array.isArray(s.names) ? s.names.filter(n => typeof n === 'string' && n.trim()).map(n => n.trim()) : [];
   s.textSize = clamp(Number(s.textSize) || DEFAULT_SETTINGS.textSize, 18, 72);
   if (!['dark', 'light', 'contrast'].includes(s.theme)) s.theme = 'dark';
+  if (typeof s.showCard !== 'string') s.showCard = '';
   return s;
 }
 
@@ -170,6 +211,60 @@ export class SoundAlerter {
   reset() { this.history = []; }
 }
 
+// Writes ambient sounds into the captions. Same 2-of-3-frames rule as alerts, so it isn't jumpy.
+export class Tagger {
+  constructor({ now = () => Date.now() } = {}) { this.now = now; this.history = []; this.last = {}; }
+  push(categories) {
+    const frame = {};
+    for (const c of categories || []) {
+      const k = LABEL_TO_AMBIENT.get(String(c.categoryName).toLowerCase());
+      if (k && c.score >= (AMBIENT[k].minScore || 0.4)) frame[k] = true;
+    }
+    this.history.push(frame);
+    if (this.history.length > 3) this.history.shift();
+    const out = [];
+    const t = this.now();
+    for (const k of Object.keys(frame)) {
+      if (this.history.filter(f => f[k]).length < 2) continue;
+      const cd = AMBIENT[k].cooldownMs || 12000;
+      if (this.last[k] !== undefined && t - this.last[k] < cd) continue;
+      this.last[k] = t;
+      out.push(AMBIENT[k].tag);
+    }
+    return out;
+  }
+  reset() { this.history = []; }
+}
+
+// How sure the sound model is that someone is talking (0..1).
+export function speechScore(categories) {
+  let best = 0;
+  for (const c of categories || []) {
+    if (SPEECH_LABELS.has(String(c.categoryName).toLowerCase())) best = Math.max(best, c.score);
+  }
+  return best;
+}
+
+// Notices when someone is clearly talking but no caption words arrive,
+// so the app can say "move closer" instead of leaving you guessing.
+export class UnclearWatch {
+  constructor({ now = () => Date.now(), quietMs = 4000, repeatMs = 25000 } = {}) {
+    this.now = now; this.quietMs = quietMs; this.repeatMs = repeatMs;
+    this.lastWords = now(); this.talking = 0; this.lastShown = -Infinity;
+  }
+  words() { this.lastWords = this.now(); this.talking = 0; }
+  // score: speechScore of the latest audio frame. Returns true when the hint should show.
+  push(score) {
+    const t = this.now();
+    this.talking = score >= 0.5 ? this.talking + 1 : 0;
+    if (this.talking >= 4 && t - this.lastWords > this.quietMs && t - this.lastShown > this.repeatMs) {
+      this.lastShown = t;
+      return true;
+    }
+    return false;
+  }
+}
+
 function normalizeLine(s) { return String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
 
 // Fallback when the sound model can't load: alerts on a sudden jump in loudness.
@@ -186,42 +281,59 @@ export class LoudDetector {
 
 export function capitalize(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
-// Keeps the finished caption lines plus the line still being heard.
+// Keeps the caption lines (speech, your replies and [sound] tags) plus the line still being heard.
 export class Transcript {
-  constructor(max = 300, now = () => Date.now()) { this.lines = []; this.interim = ''; this.max = max; this.now = now; }
+  constructor(max = 300, now = () => Date.now()) {
+    this.lines = []; this.interim = ''; this.max = max; this.now = now; this.lastSpeechAt = -Infinity;
+  }
+  push(line) {
+    this.lines.push(line);
+    if (this.lines.length > this.max) this.lines.shift();
+    return line;
+  }
   // Returns { line, replaced }. Android Chrome sometimes sends the same sentence again,
   // growing, as a new final result: that updates the last line instead of repeating it.
   addFinal(text, confidence = 1) {
     const t = String(text).trim();
     this.interim = '';
     if (!t) return null;
+    const now = this.now();
     const last = this.lines[this.lines.length - 1];
-    if (last && !last.you && this.now() - last.at < 4000) {
+    if (last && !last.you && !last.tag && now - last.at < 4000) {
       const a = normalizeLine(last.text), b = normalizeLine(t);
       if (a === b || (b.startsWith(a) && a.length >= 4)) {
         last.text = capitalize(t);
         last.confidence = confidence;
-        last.at = this.now();
+        last.at = now;
+        this.lastSpeechAt = now;
         return { line: last, replaced: true };
       }
     }
-    const line = { text: capitalize(t), confidence, at: this.now() };
-    this.lines.push(line);
-    if (this.lines.length > this.max) this.lines.shift();
-    return { line, replaced: false };
+    const newTurn = this.lastSpeechAt !== -Infinity && now - this.lastSpeechAt > TURN_GAP_MS;
+    this.lastSpeechAt = now;
+    return { line: this.push({ text: capitalize(t), confidence, at: now, newTurn }), replaced: false };
   }
   addYou(text) {
-    const line = { text: String(text).trim(), confidence: 1, at: this.now(), you: true };
-    if (!line.text) return null;
-    this.lines.push(line);
-    if (this.lines.length > this.max) this.lines.shift();
-    return line;
+    const t = String(text).trim();
+    if (!t) return null;
+    this.lastSpeechAt = -Infinity; // whatever they say next starts a new block
+    return this.push({ text: t, confidence: 1, at: this.now(), you: true });
+  }
+  addTag(tag) {
+    const t = String(tag).trim();
+    if (!t) return null;
+    return this.push({ text: t, at: this.now(), tag: true });
   }
   setInterim(text) { this.interim = String(text || '').trim(); }
-  clear() { this.lines = []; this.interim = ''; }
+  clear() { this.lines = []; this.interim = ''; this.lastSpeechAt = -Infinity; }
   toText() {
-    return this.lines.map(l => `[${timeLabel(l.at)}] ${l.you ? 'You: ' : ''}${l.text}`).join('\n');
+    return this.lines.map(lineToText).join('\n');
   }
+}
+
+export function lineToText(l) {
+  if (l.tag) return `[${timeLabel(l.at)}] [${l.text}]`;
+  return `${l.newTurn ? '\n' : ''}[${timeLabel(l.at)}] ${l.you ? 'You: ' : ''}${l.text}`;
 }
 
 export function timeLabel(ms) {
@@ -239,32 +351,43 @@ export function speechErrorMessage(code) {
   switch (code) {
     case 'not-allowed':
     case 'service-not-allowed':
-      return { fatal: true, text: 'EchoLens isn\'t allowed to use the microphone. Allow the microphone for this site (the icon next to the web address), then tap Start.' };
+      return { fatal: true, text: 'The microphone is blocked for this site. Allow it (the icon next to the web address), then tap Start.' };
     case 'audio-capture':
       return { fatal: true, text: 'The microphone is busy or missing. Close other apps that use it, then tap Start.' };
     case 'network':
       return { fatal: false, text: 'Captions need an internet connection in this browser. Trying again…' };
     case 'language-not-supported':
-      return { fatal: true, text: 'This language isn\'t available here. Pick another language in Settings.' };
+      return { fatal: true, text: 'This language isn\'t available here. Pick another one in Settings.' };
     case 'no-speech':
     case 'aborted':
       return null; // normal: a quiet room, or we stopped it ourselves
     default:
-      return { fatal: false, text: 'Captions paused for a moment. Trying again…' };
+      return { fatal: false, text: 'Captions stopped for a moment. Trying again…' };
   }
 }
 
+// Ready-made cards to show the other person.
+export const SHOW_CARDS = [
+  { label: 'I\'m Deaf', text: 'I\'m Deaf.\nThis phone shows me what you say.\nPlease face me and speak normally.' },
+  { label: 'Hard of hearing', text: 'I\'m hard of hearing.\nPlease face me and speak clearly.\nYour words show up on my phone.' },
+  { label: 'I lip-read', text: 'I lip-read.\nPlease face me, and don\'t cover your mouth.' },
+  { label: 'I sign', text: 'I use sign language.\nPlease type on my phone, or write it down.' },
+  { label: 'Type it', text: 'Could you type that on my phone?\nThank you.' },
+];
+
+export const DEFAULT_SHOW_CARD = SHOW_CARDS[0].text;
+
 export const QUICK_PHRASES = [
   'Could you say that again?',
-  'Please speak a little slower.',
-  'Please face me when you talk.',
-  'I\'m deaf. I read what you say on this screen.',
+  'A bit slower, please.',
+  'Please face me so I can see your lips.',
+  'Could you type it on my phone?',
+  'Yes',
+  'No',
   'Thank you!',
 ];
 
-export const DEFAULT_SHOW_CARD = 'I\'m deaf or hard of hearing.\nThis phone shows me your words.\nPlease face me and speak normally.';
-
-// Scripted conversation for "Try the demo": no microphone needed.
+// Scripted conversation for the demo: no microphone needed.
 export const DEMO_SCRIPT = [
   { at: 700,   interim: 'Hi there' },
   { at: 1700,  final: 'Hi there, thanks for coming in today.', confidence: 0.94 },
@@ -273,8 +396,9 @@ export const DEMO_SCRIPT = [
   { at: 5600,  sound: 'doorbell' },
   { at: 7000,  final: 'Oh, that\'s the door. One second.', confidence: 0.88 },
   { at: 9200,  interim: '{name} are you' },
-  { at: 10200, final: '{name}, are you ready? The doctor can see you now.', confidence: 0.83 },
-  { at: 12800, sound: 'alarm' },
-  { at: 14400, final: 'Sorry, that alarm is only a test. No need to leave.', confidence: 0.55 },
-  { at: 16500, end: true },
+  { at: 10400, final: '{name}, are you ready? The doctor can see you now.', confidence: 0.83 },
+  { at: 11600, tag: 'laughter' },
+  { at: 13400, sound: 'alarm' },
+  { at: 16200, final: 'Sorry, that alarm is only a test. No need to leave.', confidence: 0.55 },
+  { at: 18500, end: true },
 ];

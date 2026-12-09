@@ -1,9 +1,9 @@
-"""Draws the EchoLens PNG app icons (same design as icons/icon.svg)."""
-import math
+"""Draws the EchoLens PNG app icons (same design as icons/icon.svg): caption brackets on caption yellow."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "icons"
+YELLOW, INK = "#f5c518", "#141311"
 
 
 def icon(size, pad, name, rounded=True):
@@ -11,29 +11,30 @@ def icon(size, pad, name, rounded=True):
     im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     if rounded:
-        d.rounded_rectangle([S * 0.03, S * 0.03, S * 0.97, S * 0.97], radius=S * 0.25, fill="#123a37")
+        d.rounded_rectangle([0, 0, S - 1, S - 1], radius=S * 14 / 64, fill=YELLOW)
     else:
-        d.rectangle([0, 0, S, S], fill="#123a37")
+        d.rectangle([0, 0, S, S], fill=YELLOW)
     k = S / 64 * (1 - 2 * pad)
     o = S * pad
+    w = int(5 * k)
 
     def P(x, y):
         return (o + x * k, o + y * k)
 
-    eye = [P(32 - 18 * math.cos(math.radians(t)), 34 - 12 * math.sin(math.radians(t))) for t in range(0, 181, 3)]
-    eye += [P(32 + 18 * math.cos(math.radians(t)), 34 + 12 * math.sin(math.radians(t))) for t in range(0, 181, 3)]
-    d.line(eye + [eye[0], eye[1]], fill="#3ecfb2", width=int(4 * k), joint="curve")
-    bars = [((24, 34), (27, 34)), ((30, 30), (30, 38)), ((35, 27), (35, 41)), ((40, 31), (40, 37))]
-    for a, b in bars:
-        d.line([P(*a), P(*b)], fill="#eef2f5", width=int(3 * k))
-        for x, y in (a, b):
+    # brackets  [  ]
+    d.line([P(21, 17), P(15, 17), P(15, 47), P(21, 47)], fill=INK, width=w, joint="curve")
+    d.line([P(43, 17), P(49, 17), P(49, 47), P(43, 47)], fill=INK, width=w, joint="curve")
+    # two caption lines with round ends
+    for (x1, y), x2 in (((24, 28), 40), ((24, 37), 34)):
+        d.line([P(x1, y), P(x2, y)], fill=INK, width=w)
+        for x in (x1, x2):
             cx, cy = P(x, y)
-            r = 1.5 * k
-            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill="#eef2f5")
+            r = w / 2
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=INK)
     im.resize((size, size), Image.LANCZOS).save(OUT / name)
 
 
 icon(192, 0.0, "icon-192.png")
 icon(512, 0.0, "icon-512.png")
-icon(512, 0.12, "icon-maskable-512.png", rounded=False)
+icon(512, 0.14, "icon-maskable-512.png", rounded=False)
 print("icons written to", OUT)
