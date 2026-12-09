@@ -1,7 +1,7 @@
 import {
   mergeSettings, parseNames, findName, highlightParts, SoundAlerter, Tagger, UnclearWatch, LoudDetector,
   Transcript, SOUND_TYPES, speechScore, speechErrorMessage, QUICK_PHRASES, SHOW_CARDS, DEMO_SCRIPT,
-  DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText,
+  DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps,
 } from './core.js';
 
 const MP_VERSION = '1.3.0';
@@ -23,6 +23,7 @@ function save() { saveJSON(KEY, S); }
 const transcript = new Transcript();
 const alerter = new SoundAlerter();
 const tagger = new Tagger();
+const voice = new VoiceFeel();
 const unclear = new UnclearWatch();
 const loud = new LoudDetector();
 const state = {
@@ -30,6 +31,7 @@ const state = {
   recog: null, recogWanted: false, restarts: [],
   audio: null, classifier: null, classifierState: 'idle', micShared: true,
   wakeLock: null, sessionStart: 0, speaking: false, alertTimer: 0, torchBusy: false,
+  voiceAt: 0, alertBuzzUntil: 0, dotTimer: 0,
 };
 
 // ---------- small helpers ----------
@@ -126,6 +128,10 @@ function fillLineEl(p, line) {
     }
   }
   p.appendChild(txt);
+  const tone = !line.you && S.voiceTone ? line.tone || '' : '';
+  p.classList.toggle('loud', tone === 'loud');
+  p.classList.toggle('quiet', tone === 'quiet');
+  if (tone) p.appendChild(el('span', 'tone-tag', tone === 'loud' ? 'said loudly' : 'said quietly'));
   const unsure = !line.you && S.showUnsure && isUnsure(line.confidence);
   p.classList.toggle('unsure', unsure);
   if (unsure) p.appendChild(el('span', 'unsure-tag', 'may be wrong'));
@@ -165,19 +171,23 @@ function onInterim(text) {
   checkName(text);
 }
 
-function onFinal(text, confidence) {
+function onFinal(text, confidence, demoTone) {
   if (state.speaking) return;
   const r = transcript.addFinal(text, confidence);
   $('interim').textContent = '';
   $('f2fInterim').textContent = '';
   if (!r) return;
   heardWords();
+  // how it was said: from the voice's loudness while these words were spoken
+  const tone = demoTone !== undefined ? demoTone : (state.audio ? voice.takeTone() : '');
+  if (!r.replaced || tone) r.line.tone = tone;
   if (r.replaced && lastLineEl) { fillLineEl(lastLineEl, r.line); renderF2F(); }
   else addLineEl(r.line);
   checkName(text);
 }
 
 function heardWords() {
+  state.voiceAt = Date.now();
   unclear.words();
   $('unclear').hidden = true;
 }
@@ -225,6 +235,7 @@ function raiseAlert(type, name) {
   clearTimeout(state.alertTimer);
   if (lvl !== 'urgent') state.alertTimer = setTimeout(() => { a.hidden = true; }, 8000);
   buzz(def.vibrate);
+  state.alertBuzzUntil = Date.now() + def.vibrate.reduce((a, b) => a + b, 0) + 300; // voice taps wait
   if (S.flash) flashScreen(lvl);
   if (S.torch) blinkTorch(lvl === 'urgent' ? 4 : 2);
   if (def.tag) addTag(def.tag, true);
@@ -323,7 +334,8 @@ function handleSpeechError(code) {
 // ---------- microphone + sound model ----------
 async function getMic() {
   return navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 },
+    // automatic gain would even out loud and quiet voices, so it's off when the app needs to tell them apart
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: !(S.voiceFeel || S.voiceTone), channelCount: 1 },
   });
 }
 
@@ -343,6 +355,7 @@ async function startAudio(stream) {
     for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
     const rms = Math.sqrt(sum / input.length);
     $('meterFill').style.width = Math.min(100, Math.round(Math.sqrt(rms) * 220)) + '%';
+    feelVoice(rms);
     if (input.length >= win.length) { win.set(input.subarray(input.length - win.length)); filled = win.length; }
     else { win.copyWithin(0, input.length); win.set(input, win.length - input.length); filled = Math.min(win.length, filled + input.length); }
     if (state.classifier) {
@@ -382,7 +395,25 @@ function classify(samples, rate) {
   handleCategories([...best].map(([categoryName, score]) => ({ categoryName, score })));
 }
 
+// "Feel how people talk": a tap as each word starts, soft or strong by loudness.
+// Only while someone is actually talking (the sound model hears speech, or captions are getting words),
+// so music and noise don't buzz you, and never on top of an alert's buzz.
+function voiceTalking(now) {
+  return now - state.voiceAt < 1500;
+}
+function feelVoice(rms) {
+  const now = Date.now();
+  const tap = voice.push(rms, voiceTalking(now) && !state.speaking);
+  if (!tap) return;
+  if (S.voiceFeel && now > state.alertBuzzUntil) buzz(tap.ms);
+  const dot = $('voiceDot');
+  dot.className = 'voice-dot ' + tap.level;
+  clearTimeout(state.dotTimer);
+  state.dotTimer = setTimeout(() => { dot.className = 'voice-dot'; }, 120);
+}
+
 function handleCategories(categories) {
+  if (speechScore(categories) >= 0.3) state.voiceAt = Date.now();
   const captionsOn = S.captions && state.recogWanted;
   if (S.soundAlerts) {
     const enabled = { ...S.alertTypes };
@@ -398,7 +429,7 @@ function handleCategories(categories) {
 
 async function loadClassifier() {
   if (state.classifier || state.classifierState === 'loading') return;
-  if (!S.soundAlerts && !S.soundTags) return;
+  if (!S.soundAlerts && !S.soundTags && !S.voiceFeel && !S.voiceTone) return;
   state.classifierState = 'loading';
   renderWatch();
   try {
@@ -459,7 +490,7 @@ async function startListening() {
   } else if (S.captions && !SR) {
     notice('This browser can\'t make captions. Use Chrome (Android or computer) or Safari (iPhone). Sound alerts still work here.', { sticky: true });
   }
-  if (S.soundAlerts || S.soundTags) await startAudio(stream);
+  if (S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone) await startAudio(stream);
   else stream.getTracks().forEach(t => t.stop());
   keepAwake();
   setStatus();
@@ -503,7 +534,11 @@ function startDemo() {
   for (const step of DEMO_SCRIPT) {
     state.demoTimers.push(setTimeout(() => {
       if (step.interim) onInterim(step.interim.replace('{name}', name));
-      if (step.final) onFinal(step.final.replace('{name}', name), step.confidence);
+      if (step.final) {
+        const words = step.final.replace('{name}', name);
+        onFinal(words, step.confidence, step.tone || '');
+        if (S.voiceFeel) buzz(wordTaps(words, step.tone));
+      }
       if (step.tag) addTag(step.tag, false);
       if (step.sound) raiseAlert(step.sound);
       if (step.end) stopDemo(true);
@@ -574,7 +609,7 @@ function openSettings() {
   $('langSelect').value = S.language;
   for (const [id, key] of [['optCaptions', 'captions'], ['optTags', 'soundTags'], ['optUnsure', 'showUnsure'], ['optBold', 'boldText'],
     ['optSound', 'soundAlerts'], ['optVibrate', 'vibrate'], ['optFlash', 'flash'], ['optTorch', 'torch'],
-    ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory']]) $(id).checked = !!S[key];
+    ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone']]) $(id).checked = !!S[key];
   $('namesInput').value = S.names.join(', ');
   $('optVibrate').disabled = !canVibrate;
   $('vibrateNote').textContent = canVibrate ? '' : 'This browser can\'t vibrate (iPhones don\'t allow it). Keep "Flash the screen" on.';
@@ -643,6 +678,20 @@ bindToggle('optCaptions', 'captions', () => {
 bindToggle('optTags', 'soundTags', () => { if (S.soundTags && state.audio) loadClassifier(); });
 bindToggle('optUnsure', 'showUnsure', rerenderLines);
 bindToggle('optBold', 'boldText', () => { applyLook(); $('sizePreview').style.fontWeight = S.boldText ? '700' : '400'; });
+function voiceSettingChanged() {
+  if (!state.listening || !state.micShared) return;
+  // the microphone is reopened so loud and quiet voices aren't evened out by automatic gain
+  if (state.audio) stopAudio();
+  if (S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone) getMic().then(startAudio).catch(() => {});
+}
+bindToggle('optVoiceFeel', 'voiceFeel', () => { voiceSettingChanged(); if (S.voiceFeel) tryVoiceFeel(); });
+bindToggle('optVoiceTone', 'voiceTone', () => { voiceSettingChanged(); rerenderLines(); });
+// A sample: "Hi, how ARE you?" said normally, with the last two words loud, then a whisper.
+function tryVoiceFeel() {
+  const n = wordTaps('Hi, how', ''), l = wordTaps('are you?', 'loud'), q = wordTaps('see you later', 'quiet');
+  buzz([...n, 170, ...l, 600, ...q]);
+}
+$('voiceFeelTry').addEventListener('click', tryVoiceFeel);
 bindToggle('optSound', 'soundAlerts', () => {
   if (!state.listening) return;
   if (S.soundAlerts && !state.audio && state.micShared) getMic().then(startAudio).catch(() => {});
@@ -868,6 +917,6 @@ if ('serviceWorker' in navigator && params.get('nosw') !== '1') {
 
 // Test hooks (used by the automated tests; harmless for users).
 window.__echo = {
-  get S() { return S; }, state, transcript, alerter, unclear,
+  get S() { return S; }, state, transcript, alerter, unclear, voice, feelVoice,
   onFinal, onInterim, raiseAlert, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

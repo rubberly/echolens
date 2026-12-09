@@ -16,6 +16,8 @@ export const DEFAULT_SETTINGS = {
   saveHistory: false,      // off by default: nothing is kept unless the user asks
   showUnsure: true,        // mark lines the recognizer was unsure about
   showCard: '',
+  voiceFeel: false,        // tap for each word, soft or strong by how loud people talk (off: it's a lot of buzzing)
+  voiceTone: true,         // mark lines said loudly or quietly
   alertTypes: {
     alarm: true, siren: true, glass: true, doorbell: true, baby: true,
     name: true, phone: true, dog: true, water: false, speech: false, loud: true,
@@ -265,6 +267,63 @@ export class UnclearWatch {
   }
 }
 
+// How long each tap is when you feel someone talk: soft for quiet words, strong for loud ones.
+export const VOICE_TAP_MS = { quiet: 12, normal: 28, loud: 60 };
+
+// Turns a voice into taps: one tap as each word or syllable starts, its strength set by how loud
+// it is compared with how this conversation usually sounds. Also remembers how each line was said.
+export class VoiceFeel {
+  constructor({ now = () => Date.now(), minGapMs = 140 } = {}) {
+    this.now = now; this.minGapMs = minGapMs;
+    this.floor = 0.01;      // background noise
+    this.base = 0.04;       // typical loudness of speech here, learned as people talk
+    this.armed = true;      // a dip between syllables must come before the next tap
+    this.lastTap = -Infinity;
+    this.counts = { quiet: 0, normal: 0, loud: 0 };
+  }
+  // rms: loudness 0..1 of a short audio block. talking: whether that sound is a voice.
+  // Returns { level, ms } when a tap should be felt now, otherwise null.
+  push(rms, talking = true) {
+    const t = this.now();
+    this.floor = rms < this.floor ? this.floor * 0.9 + rms * 0.1 : this.floor * 0.995 + rms * 0.005;
+    let out = null;
+    const on = rms > Math.max(this.floor * 2.5, 0.012);
+    if (on && this.armed && talking && t - this.lastTap >= this.minGapMs) {
+      const ratio = rms / this.base;
+      const level = ratio >= 1.9 ? 'loud' : ratio <= 0.5 ? 'quiet' : 'normal';
+      this.base = this.base * 0.95 + rms * 0.05;
+      this.lastTap = t;
+      this.armed = false;
+      this.counts[level]++;
+      out = { level, ms: VOICE_TAP_MS[level] };
+    }
+    if (rms < Math.max(this.floor * 1.6, 0.008)) this.armed = true;
+    return out;
+  }
+  // How the words since the last call were said: 'loud', 'quiet' or '' (normal or not sure).
+  takeTone() {
+    const c = this.counts;
+    const n = c.quiet + c.normal + c.loud;
+    this.counts = { quiet: 0, normal: 0, loud: 0 };
+    if (n < 2) return '';
+    if (c.loud / n >= 0.5) return 'loud';
+    if (c.quiet / n >= 0.6) return 'quiet';
+    return '';
+  }
+}
+
+// A vibration pattern for words you already have as text: one tap per word (used by the demo and the Feel button).
+export function wordTaps(text, tone = '') {
+  const ms = VOICE_TAP_MS[tone || 'normal'];
+  const words = String(text).split(/\s+/).filter(Boolean).slice(0, 30);
+  const out = [];
+  words.forEach((w, i) => {
+    out.push(ms);
+    if (i < words.length - 1) out.push(/[,.?!]$/.test(w) ? 380 : 170);
+  });
+  return out;
+}
+
 function normalizeLine(s) { return String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
 
 // Fallback when the sound model can't load: alerts on a sudden jump in loudness.
@@ -333,7 +392,8 @@ export class Transcript {
 
 export function lineToText(l) {
   if (l.tag) return `[${timeLabel(l.at)}] [${l.text}]`;
-  return `${l.newTurn ? '\n' : ''}[${timeLabel(l.at)}] ${l.you ? 'You: ' : ''}${l.text}`;
+  const tone = l.tone === 'loud' ? ' (loudly)' : l.tone === 'quiet' ? ' (quietly)' : '';
+  return `${l.newTurn ? '\n' : ''}[${timeLabel(l.at)}] ${l.you ? 'You: ' : ''}${l.text}${tone}`;
 }
 
 export function timeLabel(ms) {
@@ -394,9 +454,9 @@ export const DEMO_SCRIPT = [
   { at: 2900,  interim: 'Can I get you' },
   { at: 4000,  final: 'Can I get you something to drink while you wait?', confidence: 0.9 },
   { at: 5600,  sound: 'doorbell' },
-  { at: 7000,  final: 'Oh, that\'s the door. One second.', confidence: 0.88 },
+  { at: 7000,  final: 'Oh, that\'s the door. One second.', confidence: 0.88, tone: 'quiet' },
   { at: 9200,  interim: '{name} are you' },
-  { at: 10400, final: '{name}, are you ready? The doctor can see you now.', confidence: 0.83 },
+  { at: 10400, final: '{name}, are you ready? The doctor can see you now.', confidence: 0.83, tone: 'loud' },
   { at: 11600, tag: 'laughter' },
   { at: 13400, sound: 'alarm' },
   { at: 16200, final: 'Sorry, that alarm is only a test. No need to leave.', confidence: 0.55 },

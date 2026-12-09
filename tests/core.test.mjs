@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   findName, parseNames, highlightParts, mergeSettings, SoundAlerter, Transcript, LoudDetector,
   speechErrorMessage, isUnsure, editDistance, SOUND_TYPES, DEFAULT_SETTINGS, DEMO_SCRIPT,
-  Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT,
+  Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT, VoiceFeel, wordTaps, VOICE_TAP_MS, lineToText,
 } from '../core.js';
 
 test('name is found in plain speech', () => {
@@ -211,6 +211,58 @@ test('a long pause starts a new turn; tags and your replies are kept', () => {
   tr.addYou('ok');
   assert.match(tr.toText(), /\[laughter\]/);
   assert.match(tr.toText(), /You: ok/);
+});
+
+// one "syllable": a burst of loudness then a dip, in ~45 ms audio blocks
+function say(v, level, blocks = 3) {
+  const taps = [];
+  for (let i = 0; i < blocks; i++) { const r = v.push(level); if (r) taps.push(r); v.t += 45; }
+  for (let i = 0; i < 3; i++) { v.push(0.004); v.t += 45; }
+  return taps;
+}
+function voiceAt() {
+  const v = new VoiceFeel({ now: () => v.t });
+  v.t = 0;
+  for (let i = 0; i < 40; i++) { v.push(0.004); v.t += 45; } // quiet room first
+  return v;
+}
+
+test('voice feel taps once per syllable, not every audio block', () => {
+  const v = voiceAt();
+  const taps = [...say(v, 0.05), ...say(v, 0.05), ...say(v, 0.05)];
+  assert.equal(taps.length, 3);
+  assert.ok(taps.every(t => t.ms === VOICE_TAP_MS.normal));
+});
+
+test('voice feel: loud words tap strong, quiet ones soft, then the line is marked', () => {
+  const v = voiceAt();
+  for (let i = 0; i < 6; i++) say(v, 0.05);   // learn normal speech
+  v.takeTone();
+  const loud = [...say(v, 0.2), ...say(v, 0.2), ...say(v, 0.2)];
+  assert.ok(loud.every(t => t.level === 'loud'), JSON.stringify(loud));
+  assert.equal(v.takeTone(), 'loud');
+  const v2 = voiceAt();
+  for (let i = 0; i < 6; i++) say(v2, 0.06);
+  v2.takeTone();
+  const quiet = [...say(v2, 0.02), ...say(v2, 0.02), ...say(v2, 0.02)];
+  assert.ok(quiet.every(t => t.level === 'quiet'), JSON.stringify(quiet));
+  assert.equal(v2.takeTone(), 'quiet');
+  assert.equal(v2.takeTone(), '', 'nothing said since');
+});
+
+test('voice feel stays still when it is not a voice, and in a quiet room', () => {
+  const v = voiceAt();
+  let n = 0;
+  for (let i = 0; i < 5; i++) { if (v.push(0.2, false)) n++; v.t += 45; v.push(0.004, false); v.t += 45; }
+  for (let i = 0; i < 50; i++) { if (v.push(0.005)) n++; v.t += 45; }
+  assert.equal(n, 0);
+});
+
+test('word taps: one per word, longer gap after punctuation, tone changes strength', () => {
+  assert.deepEqual(wordTaps('Hi, there you'), [28, 380, 28, 170, 28]);
+  assert.equal(wordTaps('hey', 'loud')[0], VOICE_TAP_MS.loud);
+  assert.deepEqual(wordTaps(''), []);
+  assert.match(lineToText({ text: 'Stop', at: 0, tone: 'loud' }), /Stop \(loudly\)/);
 });
 
 test('show cards exist and are short', () => {

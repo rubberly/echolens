@@ -119,6 +119,23 @@ const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch((
   check('hint appears when someone talks but no words come through', hint.shown, JSON.stringify(hint));
   await shot(page, '06b-tags-and-hint');
 
+  // feel how people talk: a strong tap for a loud word, none when the setting is off
+  const feel = await page.evaluate(() => {
+    const E = window.__echo, v = E.voice;
+    const got = [];
+    navigator.vibrate = p => { got.push(p); return true; };
+    const fresh = () => { v.armed = true; v.lastTap = -Infinity; v.base = 0.04; v.floor = 0.005; E.state.voiceAt = Date.now(); E.state.alertBuzzUntil = 0; };
+    E.S.voiceFeel = false; fresh(); E.feelVoice(0.3);
+    const offCount = got.length;
+    E.S.voiceFeel = true; fresh(); E.feelVoice(0.3);
+    const dot = document.getElementById('voiceDot').className;
+    E.state.voiceAt = 0; fresh(); E.state.voiceAt = 0; E.feelVoice(0.3);   // nobody talking: no tap
+    E.S.voiceFeel = false;
+    return { offCount, got, dot };
+  });
+  check('voice taps are off unless you turn them on', feel.offCount === 0, JSON.stringify(feel));
+  check('a loud word gives one strong tap and lights the voice dot', JSON.stringify(feel.got) === '[60]' && /loud/.test(feel.dot), JSON.stringify(feel));
+
   // captions: simulate recognizer output
   await page.evaluate(() => {
     window.__echo.onInterim('hey lucas');
@@ -164,7 +181,9 @@ const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch((
   await sleep(4600);
   check('demo name alert uses "Alex" when no name is set', /Alex/.test(await text(page, '#alertTitle')), await text(page, '#alertTitle'));
   await sleep(2000);
-  check('demo writes [laughter] into the captions', /\[laughter\]/.test(await text(page, '#lines')));
+  check('demo marks the called-out line as "said loudly"', /said loudly/.test(await text(page, '#lines .line.loud')));
+  check('demo marks the aside as "said quietly"', /said quietly/.test(await text(page, '#lines .line.quiet')));
+  check('demo writes [laughter] into the captions',/\[laughter\]/.test(await text(page, '#lines')));
   await sleep(6000);
   check('demo ends with an invitation to start', /demo/.test(await text(page, '#noticeText')) && await visible(page, '#noticeAction'));
   check('demo did not save "Alex" as your name', (await page.evaluate(() => JSON.stringify(window.__echo.S.names))) === '[]');

@@ -61,6 +61,7 @@
 
   <div class="strip">
     <div class="meter" role="img" aria-label="Sound level"><div id="meterFill"></div></div>
+    <span id="voiceDot" class="voice-dot" aria-hidden="true"></span>
     <p id="watchText" class="watch-text"></p>
     <button id="clearBtn" class="text-btn small">Clear</button>
   </div>
@@ -163,6 +164,12 @@
     <label class="toggle"><input type="checkbox" id="optCaptions"><span>Show captions</span></label>
     <label class="toggle"><input type="checkbox" id="optTags"><span>Write sounds into the captions, like <span class="tag">[laughter]</span></span></label>
     <label class="toggle"><input type="checkbox" id="optUnsure"><span>Mark words that might be wrong</span></label>
+
+    <h3>How people talk</h3>
+    <label class="toggle"><input type="checkbox" id="optVoiceTone"><span>Mark lines said loudly or quietly</span></label>
+    <label class="toggle"><input type="checkbox" id="optVoiceFeel"><span>Feel how people talk</span></label>
+    <p class="hint">A light tap as each word starts, so you feel the rhythm. Soft taps mean they're talking quietly, strong ones mean they're loud. It only taps while someone is talking, and stops for alerts. It's a lot of buzzing, so it starts off.</p>
+    <button class="secondary" id="voiceFeelTry">Feel a sample</button>
 
     <h3>Alerts</h3>
     <label class="field"><span>Your name and nicknames, separated by commas</span>
