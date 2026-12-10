@@ -473,140 +473,83 @@ $('wipeBtn').addEventListener('click', () => {
 });
 
 // ---------- send to the product site ----------
-// The site is served from the `pages` branch of rubberly/echolens. Transferring writes the model there as
-// voice-model.json through GitHub's API; sending again overwrites the same file, so only the newest is used.
-const GH = { api: 'https://api.github.com', repo: 'rubberly/echolens', branch: 'pages', path: 'voice-model.json' };
-const TOKEN_KEY = 'echolens.lab.ghToken';
+// The site is served from the `pages` branch of rubberly/echolens, as voice-model.json. Transferring copies
+// the trained model and opens that file in GitHub's own editor, where you're already signed in: paste,
+// tap "Commit changes", and it replaces the file. No token: GitHub's sign-in decides who may change the site.
+// Sending again replaces the same file, so phones only ever use the newest.
+const GH = { repo: 'rubberly/echolens', branch: 'pages', path: 'voice-model.json' };
+const EDIT_URL = `https://github.com/${GH.repo}/edit/${GH.branch}/${GH.path}`;
 const PLACEHOLDER = { version: 0, note: 'No training on the product site yet. The training lab (lab.html) replaces this file with \'Transfer training to product site\'.' };
-$('ghToken').value = localStorage.getItem(TOKEN_KEY) || '';
-$('ghRemember').checked = !!localStorage.getItem(TOKEN_KEY);
-function token() { return $('ghToken').value.trim(); }
-function syncTransfer() {
-  $('transferBtn').disabled = !model || !token();
-  $('removeProductBtn').disabled = !token();
-}
-$('ghToken').addEventListener('input', () => { if ($('ghRemember').checked) localStorage.setItem(TOKEN_KEY, token()); syncTransfer(); });
-$('ghRemember').addEventListener('change', () => {
-  if ($('ghRemember').checked && token()) localStorage.setItem(TOKEN_KEY, token());
-  else localStorage.removeItem(TOKEN_KEY);
-});
+function syncTransfer() { $('transferBtn').disabled = !model; }
 
-function ghFetch(method, body) {
-  const url = `${GH.api}/repos/${GH.repo}/contents/${GH.path}` + (method === 'GET' ? `?ref=${GH.branch}` : '');
-  return fetch(url, {
-    method,
-    cache: 'no-store',
-    headers: {
-      Authorization: `Bearer ${token()}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+let pending = null; // what was handed to GitHub, waiting to show up on the site
+async function handOver(text, what) {
+  $('transferBox').value = text;
+  let copied = false;
+  try { await navigator.clipboard.writeText(text); copied = true; } catch { /* shown in the box instead */ }
+  $('transferSteps').hidden = false;
+  $('copyState').textContent = copied
+    ? `Copied ${what}. GitHub's editor is opening in a new tab.`
+    : `Copy everything in the box below first (it's selected), then open GitHub's editor.`;
+  const w = window.open(EDIT_URL, '_blank', 'noopener');
+  if (!copied) { $('transferBox').hidden = false; $('transferBox').focus(); $('transferBox').select(); }
+  if (!w) $('copyState').textContent += ' (If no tab opened, use the link below.)';
 }
-function ghError(status) {
-  if (status === 401) return 'GitHub didn\'t accept the token. Check it was copied fully and hasn\'t expired.';
-  if (status === 403 || status === 404) return 'The token can\'t change rubberly/echolens. It needs access to that repository with Contents: Read and write.';
-  if (status === 422) return 'GitHub refused the file. Try again.';
-  return `GitHub answered with an error (${status}). Try again in a minute.`;
-}
-// The version of the file that's there now (needed to replace it), or null if there's none yet.
-async function currentSha() {
-  const res = await ghFetch('GET');
-  if (res.status === 404) {
-    // 404 means "no file yet" when the token works; check the token can see the repository at all
-    const repo = await fetch(`${GH.api}/repos/${GH.repo}`, { headers: { Authorization: `Bearer ${token()}`, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
-    if (!repo.ok) throw new Error(ghError(repo.status));
-    return null;
-  }
-  if (!res.ok) throw new Error(ghError(res.status));
-  return (await res.json()).sha;
-}
-function toBase64(text) {
-  const bytes = new TextEncoder().encode(text);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
-
-let transferArmed = false, transferTimer = 0;
-$('transferBtn').addEventListener('click', async () => {
-  if (!model || !token()) return;
-  if (!transferArmed) {
-    transferArmed = true;
-    $('transferBtn').textContent = 'Tap again to send. It replaces the training everyone uses';
-    transferTimer = setTimeout(() => { transferArmed = false; $('transferBtn').textContent = 'Transfer training to product site'; }, 6000);
-    return;
-  }
-  clearTimeout(transferTimer);
-  transferArmed = false;
-  $('transferBtn').textContent = 'Transfer training to product site';
-  $('transferBtn').disabled = true;
-  $('transferNote').textContent = 'Sending…';
+$('transferBtn').addEventListener('click', () => {
+  if (!model) return;
   const sent = { ...model, source: 'training-lab', transferredAt: Date.now() };
-  const label = `${sent.classes.length} types: ${sent.classes.join(', ')}`;
-  try {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const sha = await currentSha();
-      const res = await ghFetch('PUT', {
-        message: `EchoLens sound training (${label})${sha ? ', replacing the previous one' : ''}`,
-        content: toBase64(JSON.stringify(sent)),
-        branch: GH.branch,
-        ...(sha ? { sha } : {}),
-      });
-      if (res.ok) {
-        $('transferNote').textContent = (sha ? 'Sent. It replaced the training that was on the product site. ' : 'Sent. ') +
-          'Phones pick it up within about 10 minutes, the next time EchoLens opens.';
-        showProduct(sent, true);
-        break;
-      }
-      if (res.status === 409 && attempt === 0) continue; // the file changed meanwhile: read it again and retry
-      throw new Error(ghError(res.status));
+  pending = sent.transferredAt;
+  handOver(JSON.stringify(sent), `the training (${sent.classes.length} types)`);
+  watchSite();
+});
+$('removeProductBtn').addEventListener('click', () => {
+  pending = 0;
+  handOver(JSON.stringify(PLACEHOLDER), 'the "no training" file');
+  watchSite();
+});
+$('copyAgain').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('transferBox').value); $('copyState').textContent = 'Copied again.'; }
+  catch { $('transferBox').hidden = false; $('transferBox').select(); }
+});
+$('editLink').href = EDIT_URL;
+
+// After you commit on GitHub, the site updates within a few minutes: keep checking and say when it's live.
+let watchTimer = 0, watchUntil = 0;
+function watchSite() {
+  clearTimeout(watchTimer);
+  watchUntil = Date.now() + 20 * 60 * 1000;
+  $('transferNote').textContent = 'Waiting for you to commit on GitHub. This page will say when the product site has it.';
+  const tick = async () => {
+    const m = await checkProduct();
+    const live = pending === 0 ? m === null : m && m.transferredAt === pending;
+    if (live) {
+      $('transferNote').textContent = pending === 0
+        ? 'Done: the product site is back to the built-in rule. Phones switch the next time EchoLens opens.'
+        : 'Live: the product site has this training. Phones use it the next time EchoLens opens.';
+      pending = null;
+      return;
     }
-  } catch (err) {
-    $('transferNote').textContent = err.message && !/fetch/i.test(err.message) ? err.message : 'Couldn\'t reach GitHub. Check the internet connection.';
-  }
-  syncTransfer();
-});
+    if (Date.now() < watchUntil) watchTimer = setTimeout(tick, 15000);
+    else $('transferNote').textContent = 'The product site hasn\'t changed yet. Did "Commit changes" go through on GitHub?';
+  };
+  watchTimer = setTimeout(tick, 15000);
+}
 
-let removeArmed = false;
-$('removeProductBtn').addEventListener('click', async () => {
-  if (!token()) { $('transferNote').textContent = 'Paste the GitHub token first.'; return; }
-  if (!removeArmed) { removeArmed = true; $('removeProductBtn').textContent = 'Tap again to remove it for everyone'; return; }
-  removeArmed = false;
-  $('removeProductBtn').textContent = 'Remove the training from the product site';
-  $('transferNote').textContent = 'Removing…';
-  try {
-    const sha = await currentSha();
-    // put back the "no training" placeholder (deleting the file would make every phone see a missing file)
-    const res = await ghFetch('PUT', {
-      message: 'Remove voice training from the product site',
-      content: toBase64(JSON.stringify(PLACEHOLDER) + '\n'),
-      branch: GH.branch,
-      ...(sha ? { sha } : {}),
-    });
-    if (!res.ok) throw new Error(ghError(res.status));
-    showProduct(null, true);
-    $('transferNote').textContent = 'Removed. Phones go back to the built-in rule within about 10 minutes.';
-  } catch (err) {
-    $('transferNote').textContent = err.message && !/fetch/i.test(err.message) ? err.message : 'Couldn\'t reach GitHub. Check the internet connection.';
-  }
-});
-
-function showProduct(m, justSent) {
+function showProduct(m) {
   $('removeProductBtn').hidden = !m;
-  if (!m) { $('productNow').textContent = justSent ? 'The built-in rule (no training).' : 'The built-in rule. No training has been sent yet.'; return; }
+  if (!m) { $('productNow').textContent = 'The built-in rule. No training has been sent yet.'; return; }
   const when = new Date(m.transferredAt || m.trainedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  $('productNow').textContent = `Training sent ${when}: ${m.classes.length} types (${m.classes.join(', ')}).` + (justSent ? ' On its way.' : '');
+  $('productNow').textContent = `Training sent ${when}: ${m.classes.length} types (${m.classes.join(', ')}).`;
 }
 async function checkProduct() {
   try {
     const res = await fetch(`${GH.path}?t=${Date.now()}`, { cache: 'no-store' });
-    const m = res.ok ? await res.json().catch(() => null) : null;
-    showProduct(okModel(m), false);
+    const m = res.ok ? okModel(await res.json().catch(() => null)) : null;
+    showProduct(m);
+    return m;
   } catch {
     $('productNow').textContent = 'Couldn\'t check (no connection).';
+    return undefined;
   }
 }
 

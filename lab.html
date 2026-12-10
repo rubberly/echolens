@@ -128,26 +128,21 @@
   <section class="lab-card" aria-labelledby="h5s">
     <p class="step-num">Step 5</p>
     <h2 id="h5s">Send it to the product site</h2>
-    <p class="hint">Puts your trained model on the EchoLens website, so lip-reading mode uses it on everyone's phone. Sending again replaces the one that's there. Only the model goes (the type names and the numbers it learned), never recordings or sound.</p>
+    <p class="hint">Puts your trained model on the EchoLens website, so every phone uses it. Sending again replaces the one that's there. Only the model goes (the type names and the numbers it learned), never recordings or sound. No token needed: it goes through GitHub's website, signed in as the owner of the EchoLens site.</p>
     <p class="label">The product site uses now</p>
     <p id="productNow" class="product-now" aria-live="polite">Checking…</p>
 
-    <label class="field"><span>GitHub token</span>
-      <input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
-    </label>
-    <label class="toggle"><input type="checkbox" id="ghRemember"><span>Remember the token on this phone</span></label>
-    <details class="lab-details">
-      <summary>How to get a token</summary>
-      <ol class="lab-plain">
-        <li>On github.com, signed in as the owner of the EchoLens site, open Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.</li>
-        <li>Repository access: <strong>Only select repositories</strong> → <strong>rubberly/echolens</strong>.</li>
-        <li>Permissions → Repository permissions → <strong>Contents: Read and write</strong>. Nothing else.</li>
-        <li>Pick an expiry, generate, copy it, and paste it above.</li>
-      </ol>
-      <p class="hint">The token only goes to GitHub. Anyone who has it can change the EchoLens site, so don't share it. Delete it on GitHub when you're done training.</p>
-    </details>
-
     <button class="primary" id="transferBtn" disabled>Transfer training to product site</button>
+    <div id="transferSteps" class="transfer-steps" hidden>
+      <p id="copyState" class="product-now" aria-live="polite"></p>
+      <ol class="lab-plain">
+        <li>In GitHub's editor, select all the text in the file and delete it.</li>
+        <li>Paste (it's already copied).</li>
+        <li>Tap <strong>Commit changes</strong>, then <strong>Commit changes</strong> again.</li>
+      </ol>
+      <p><a id="editLink" href="#" target="_blank" rel="noopener">Open GitHub's editor</a> · <button class="link-btn" id="copyAgain">Copy again</button></p>
+      <textarea id="transferBox" class="transfer-box" rows="4" readonly aria-label="The training, to paste into GitHub" hidden></textarea>
+    </div>
     <p id="transferNote" class="hint" aria-live="polite"></p>
     <button class="secondary" id="removeProductBtn" hidden>Remove the training from the product site</button>
   </section>

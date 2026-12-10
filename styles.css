@@ -325,6 +325,10 @@ body.lab-page { display: block; overflow: auto; height: auto; min-height: 100%; 
 .product-now { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
 .lab-card ol.lab-plain li { margin-bottom: 4px; }
 #transferBtn, #removeProductBtn { margin-top: 10px; }
+.transfer-steps { margin-top: 12px; }
+.transfer-box { width: 100%; font: 13px/1.4 ui-monospace, monospace; margin-top: 8px; }
+.link-btn { background: none; border: 0; padding: 10px 4px; min-height: 44px; color: var(--accent-text); text-decoration: underline; font: inherit; cursor: pointer; }
+#editLink { color: var(--accent-text); display: inline-block; padding: 10px 0; }
 .role-hint { margin: -2px 0 8px; }
 .live-events { min-height: 1.4em; }
 .live-events .ev-alert { color: var(--attention); font-weight: 700; }

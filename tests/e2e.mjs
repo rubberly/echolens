@@ -532,39 +532,28 @@ function voicedBlock() {
   await page.ctx.close();
 }
 
-// ---------- 3c. Transfer training to the product site (GitHub is faked: nothing real is changed) ----------
+// ---------- 3c. Transfer training to the product site, no token (GitHub's editor is faked) ----------
 {
   const page = await phonePage();
-  // a pretend GitHub: one file, its version (sha) and every write it receives
-  const gh = { content: null, sha: null, writes: [], n: 0 };
-  const site = () => gh.content || '{"version":0}';
+  // the product site's voice-model.json, as the test decides
+  let site = '{"version":0}';
   await page.setRequestInterception(true);
   page.on('request', req => {
-    const url = req.url();
-    if (url.startsWith('https://api.github.com/')) {
-      const json = (status, body) => req.respond({ status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
-      if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,PUT,DELETE' } });
-      if (!/Bearer test-token/.test(req.headers().authorization || '')) return json(401, { message: 'Bad credentials' });
-      if (url.endsWith('/repos/rubberly/echolens')) return json(200, { full_name: 'rubberly/echolens' });
-      if (req.method() === 'GET') return gh.sha ? json(200, { sha: gh.sha }) : json(404, { message: 'Not Found' });
-      if (req.method() === 'PUT') {
-        const body = JSON.parse(req.postData());
-        if ((body.sha || null) !== gh.sha) return json(409, { message: 'sha mismatch' });
-        gh.writes.push({ hadSha: !!body.sha, branch: body.branch, message: body.message });
-        gh.content = Buffer.from(body.content, 'base64').toString('utf8');
-        gh.sha = 'sha' + (++gh.n);
-        return json(200, { content: { sha: gh.sha } });
-      }
-    }
-    if (url.includes('voice-model.json')) return req.respond({ status: 200, contentType: 'application/json', body: site() });
+    if (req.url().includes('voice-model.json')) return req.respond({ status: 200, contentType: 'application/json', body: site });
     return req.continue();
+  });
+  // record what's copied and which page opens, instead of really opening GitHub
+  await page.evaluateOnNewDocument(() => {
+    window.__copied = []; window.__opened = [];
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__copied.push(t); } } });
+    window.open = u => { window.__opened.push(u); return {}; };
   });
 
   await page.goto(BASE + 'lab.html', { waitUntil: 'networkidle0' });
   check('lab says the product site has no training yet', /built-in rule/.test(await text(page, '#productNow')), await text(page, '#productNow'));
-  check('Transfer is off until there is a model and a token', await page.$eval('#transferBtn', b => b.disabled));
+  check('there is no token to fill in', (await page.$('#ghToken')) === null);
+  check('Transfer is off until there is a model', await page.$eval('#transferBtn', b => b.disabled));
 
-  // a trained model from made-up recordings
   await page.evaluate(`window.genFrames = ${genFrames.toString()}`);
   await page.evaluate(() => {
     const recs = [];
@@ -578,34 +567,28 @@ function voicedBlock() {
   await page.click('#trainBtn');
   for (let i = 0; i < 30 && !(await visible(page, '#results')); i++) await sleep(300);
 
-  await page.type('#ghToken', 'wrong-token');
   await page.click('#transferBtn');
-  check('Transfer asks for a second tap first', /Tap again/.test(await text(page, '#transferBtn')) && gh.writes.length === 0);
-  await page.click('#transferBtn');
-  await sleep(600);
-  check('a bad token gets a plain explanation', /didn't accept the token/.test(await text(page, '#transferNote')), await text(page, '#transferNote'));
+  await sleep(300);
+  const handed = await page.evaluate(() => ({ copied: window.__copied.slice(), opened: window.__opened.slice() }));
+  const first = JSON.parse(handed.copied[0] || '{}');
+  check('Transfer copies the trained model and opens GitHub\'s editor for the site file',
+    first.version === 3 && first.classes.length === 3 && handed.opened[0] === 'https://github.com/rubberly/echolens/edit/pages/voice-model.json', JSON.stringify(handed.opened));
+  check('lab shows the three steps on GitHub', await visible(page, '#transferSteps') && /Commit changes/.test(await text(page, '#transferSteps')));
+  await shot(page, '24-lab-transfer');
 
-  await page.$eval('#ghToken', el => { el.value = ''; });
-  await page.type('#ghToken', 'test-token');
-  await page.click('#transferBtn');
-  await page.click('#transferBtn');
-  await sleep(800);
-  const first = JSON.parse(gh.content || '{}');
-  check('first transfer puts the model on the product site', gh.writes.length === 1 && !gh.writes[0].hadSha && gh.writes[0].branch === 'pages' && first.version === 3 && first.classes.length === 3,
-    JSON.stringify(gh.writes));
-  check('lab confirms and shows what the site uses now', /^Sent\./.test(await text(page, '#transferNote')) && /3 types/.test(await text(page, '#productNow')), await text(page, '#transferNote'));
-  await shot(page, '24-lab-transferred');
+  // you commit on GitHub: the site now serves it, and the lab notices
+  site = handed.copied[0];
+  await sleep(16500);
+  check('lab says when the product site has it', /^Live/.test(await text(page, '#transferNote')) && /3 types/.test(await text(page, '#productNow')), await text(page, '#transferNote'));
 
-  // train differently and send again: it must replace the first, not add another
+  // send a different training: it replaces the first (same file)
   await page.$eval('#th', el => { el.value = '0.8'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.click('#transferBtn');
-  await page.click('#transferBtn');
-  await sleep(800);
-  const second = JSON.parse(gh.content || '{}');
-  check('second transfer replaces the first', gh.writes.length === 2 && gh.writes[1].hadSha && second.threshold === 0.8 && second.transferredAt > first.transferredAt,
-    JSON.stringify({ writes: gh.writes.length, th: second.threshold }));
-  check('lab says it replaced the old training', /replaced the training/.test(await text(page, '#transferNote')), await text(page, '#transferNote'));
-  check('the token is not saved unless you ask', await page.evaluate(() => localStorage.getItem('echolens.lab.ghToken') === null));
+  await sleep(300);
+  const second = JSON.parse(await page.evaluate(() => window.__copied[1] || '{}'));
+  check('second transfer is a full replacement for the same file', second.threshold === 0.8 && second.transferredAt > first.transferredAt &&
+    (await page.evaluate(() => window.__opened[1])) === 'https://github.com/rubberly/echolens/edit/pages/voice-model.json');
+  site = JSON.stringify(second);
 
   // every phone: the app picks up the product site's training (no training on the phone itself)
   await page.goto(BASE + '?nosw=1', { waitUntil: 'networkidle0' });
@@ -614,19 +597,17 @@ function voicedBlock() {
   await sleep(200);
   await page.evaluate(() => window.__echo.openLip());
   await sleep(300);
-  check('the app uses the product site\'s training', (await page.evaluate(() => window.__echo.voiceModelSource)) === 'product' && /EchoLens's trained sound types: 3 types/.test(await text(page, '#lipModelNote')),
+  check('the app uses the newest training from the product site', (await page.evaluate(() => window.__echo.voiceModelSource)) === 'product' && /EchoLens's trained sound types: 3 types/.test(await text(page, '#lipModelNote')),
     await text(page, '#lipModelNote'));
   await page.click('#lip [data-close]');
 
-  // remove it again
+  // remove: hands GitHub the "no training" file
   await page.goto(BASE + 'lab.html', { waitUntil: 'networkidle0' });
-  await page.type('#ghToken', 'test-token');
   await page.click('#removeProductBtn');
-  await page.click('#removeProductBtn');
-  await sleep(800);
-  check('Remove puts the "no training" placeholder back', JSON.parse(gh.content).version === 0 && /built-in rule/.test(await text(page, '#productNow')), await text(page, '#transferNote'));
-  // (401 and 404 are the fake GitHub's expected answers: a wrong token, and "no file yet")
-  check('no JavaScript errors (transfer)', page.errors.filter(e => !noise(e) && !/status of (401|404)/.test(e)).length === 0, page.errors.join(' | '));
+  await sleep(300);
+  const removed = JSON.parse(await page.evaluate(() => window.__copied[0] || '{}'));
+  check('Remove hands over the "no training" file', removed.version === 0);
+  check('no JavaScript errors (transfer)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }
 
