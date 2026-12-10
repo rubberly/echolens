@@ -292,6 +292,7 @@ $('trainBtn').addEventListener('click', () => {
     syncSliders();
     if ($('useIt').checked) store(USE_KEY, model);
     syncUse();
+    syncTransfer();
   }, 30);
 });
 
@@ -418,11 +419,151 @@ $('wipeBtn').addEventListener('click', () => {
   recs = []; model = null; gate = new SpeechGate(); talkOn = false;
   $('results').hidden = true;
   $('liveTypes').innerHTML = '<li class="hint">Train first.</li>';
-  renderRecs(); syncSliders(); syncUse();
+  renderRecs(); syncSliders(); syncUse(); syncTransfer();
   $('recNote').textContent = 'Training data erased.';
 });
 
+// ---------- send to the product site ----------
+// The site is served from the `pages` branch of rubberly/echolens. Transferring writes the model there as
+// voice-model.json through GitHub's API; sending again overwrites the same file, so only the newest is used.
+const GH = { api: 'https://api.github.com', repo: 'rubberly/echolens', branch: 'pages', path: 'voice-model.json' };
+const TOKEN_KEY = 'echolens.lab.ghToken';
+const PLACEHOLDER = { version: 0, note: 'No training on the product site yet. The training lab (lab.html) replaces this file with \'Transfer training to product site\'.' };
+$('ghToken').value = localStorage.getItem(TOKEN_KEY) || '';
+$('ghRemember').checked = !!localStorage.getItem(TOKEN_KEY);
+function token() { return $('ghToken').value.trim(); }
+function syncTransfer() {
+  $('transferBtn').disabled = !model || !token();
+  $('removeProductBtn').disabled = !token();
+}
+$('ghToken').addEventListener('input', () => { if ($('ghRemember').checked) localStorage.setItem(TOKEN_KEY, token()); syncTransfer(); });
+$('ghRemember').addEventListener('change', () => {
+  if ($('ghRemember').checked && token()) localStorage.setItem(TOKEN_KEY, token());
+  else localStorage.removeItem(TOKEN_KEY);
+});
+
+function ghFetch(method, body) {
+  const url = `${GH.api}/repos/${GH.repo}/contents/${GH.path}` + (method === 'GET' ? `?ref=${GH.branch}` : '');
+  return fetch(url, {
+    method,
+    cache: 'no-store',
+    headers: {
+      Authorization: `Bearer ${token()}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+function ghError(status) {
+  if (status === 401) return 'GitHub didn\'t accept the token. Check it was copied fully and hasn\'t expired.';
+  if (status === 403 || status === 404) return 'The token can\'t change rubberly/echolens. It needs access to that repository with Contents: Read and write.';
+  if (status === 422) return 'GitHub refused the file. Try again.';
+  return `GitHub answered with an error (${status}). Try again in a minute.`;
+}
+// The version of the file that's there now (needed to replace it), or null if there's none yet.
+async function currentSha() {
+  const res = await ghFetch('GET');
+  if (res.status === 404) {
+    // 404 means "no file yet" when the token works; check the token can see the repository at all
+    const repo = await fetch(`${GH.api}/repos/${GH.repo}`, { headers: { Authorization: `Bearer ${token()}`, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+    if (!repo.ok) throw new Error(ghError(repo.status));
+    return null;
+  }
+  if (!res.ok) throw new Error(ghError(res.status));
+  return (await res.json()).sha;
+}
+function toBase64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+let transferArmed = false, transferTimer = 0;
+$('transferBtn').addEventListener('click', async () => {
+  if (!model || !token()) return;
+  if (!transferArmed) {
+    transferArmed = true;
+    $('transferBtn').textContent = 'Tap again to send. It replaces the training everyone uses';
+    transferTimer = setTimeout(() => { transferArmed = false; $('transferBtn').textContent = 'Transfer training to product site'; }, 6000);
+    return;
+  }
+  clearTimeout(transferTimer);
+  transferArmed = false;
+  $('transferBtn').textContent = 'Transfer training to product site';
+  $('transferBtn').disabled = true;
+  $('transferNote').textContent = 'Sending…';
+  const sent = { ...model, source: 'training-lab', transferredAt: Date.now() };
+  const label = `${sent.classes.length} types: ${sent.classes.join(', ')}`;
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const sha = await currentSha();
+      const res = await ghFetch('PUT', {
+        message: `Voice training for lip-reading (${label})${sha ? ', replacing the previous one' : ''}`,
+        content: toBase64(JSON.stringify(sent)),
+        branch: GH.branch,
+        ...(sha ? { sha } : {}),
+      });
+      if (res.ok) {
+        $('transferNote').textContent = (sha ? 'Sent. It replaced the training that was on the product site. ' : 'Sent. ') +
+          'Phones pick it up within about 10 minutes, the next time EchoLens opens.';
+        showProduct(sent, true);
+        break;
+      }
+      if (res.status === 409 && attempt === 0) continue; // the file changed meanwhile: read it again and retry
+      throw new Error(ghError(res.status));
+    }
+  } catch (err) {
+    $('transferNote').textContent = err.message && !/fetch/i.test(err.message) ? err.message : 'Couldn\'t reach GitHub. Check the internet connection.';
+  }
+  syncTransfer();
+});
+
+let removeArmed = false;
+$('removeProductBtn').addEventListener('click', async () => {
+  if (!token()) { $('transferNote').textContent = 'Paste the GitHub token first.'; return; }
+  if (!removeArmed) { removeArmed = true; $('removeProductBtn').textContent = 'Tap again to remove it for everyone'; return; }
+  removeArmed = false;
+  $('removeProductBtn').textContent = 'Remove the training from the product site';
+  $('transferNote').textContent = 'Removing…';
+  try {
+    const sha = await currentSha();
+    // put back the "no training" placeholder (deleting the file would make every phone see a missing file)
+    const res = await ghFetch('PUT', {
+      message: 'Remove voice training from the product site',
+      content: toBase64(JSON.stringify(PLACEHOLDER) + '\n'),
+      branch: GH.branch,
+      ...(sha ? { sha } : {}),
+    });
+    if (!res.ok) throw new Error(ghError(res.status));
+    showProduct(null, true);
+    $('transferNote').textContent = 'Removed. Phones go back to the built-in rule within about 10 minutes.';
+  } catch (err) {
+    $('transferNote').textContent = err.message && !/fetch/i.test(err.message) ? err.message : 'Couldn\'t reach GitHub. Check the internet connection.';
+  }
+});
+
+function showProduct(m, justSent) {
+  $('removeProductBtn').hidden = !m;
+  if (!m) { $('productNow').textContent = justSent ? 'The built-in rule (no training).' : 'The built-in rule. No training has been sent yet.'; return; }
+  const when = new Date(m.transferredAt || m.trainedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  $('productNow').textContent = `Training sent ${when}: ${m.classes.length} types (${m.classes.join(', ')}).` + (justSent ? ' On its way.' : '');
+}
+async function checkProduct() {
+  try {
+    const res = await fetch(`${GH.path}?t=${Date.now()}`, { cache: 'no-store' });
+    const m = res.ok ? await res.json().catch(() => null) : null;
+    showProduct(m && m.version === 2 ? m : null, false);
+  } catch {
+    $('productNow').textContent = 'Couldn\'t check (no connection).';
+  }
+}
+
 // ---------- start ----------
+syncTransfer();
+checkProduct();
 renderRecs();
 syncSliders();
 syncUse();

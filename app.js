@@ -415,15 +415,33 @@ function feelStyle() { return state.lipMode ? 'voice' : S.voiceFeel ? S.feelStyl
 // A model trained in the training lab (lab.html) on this phone, if one is switched on there.
 // It sorts each half second of sound into the types you taught it (Talking, TV, dishes, traffic...),
 // using the AI sound model's 521 scores, and the buzz only runs while the type is Talking.
-function loadVoiceModel() {
-  const m = loadJSON(VOICE_MODEL_KEY);
-  return m && m.version === 2 && Array.isArray(m.classes) ? m : null;
+// The product's own training (voice-model.json on the site, sent from the lab with "Transfer training to
+// product site") is used on every phone. Training switched on in the lab on this phone takes its place here.
+function validModel(m) { return m && m.version === 2 && Array.isArray(m.classes) && Array.isArray(m.W) ? m : null; }
+let localModel = validModel(loadJSON(VOICE_MODEL_KEY));
+let productModel = null;
+let voiceModel = null, voiceModelSource = '';
+let voiceGate = new SpeechGate();
+function pickVoiceModel() {
+  const next = localModel || productModel;
+  if (next === voiceModel) return;
+  voiceModel = next;
+  voiceModelSource = localModel ? 'yours' : productModel ? 'product' : '';
+  voiceGate = new SpeechGate(voiceModel || {});
+  state.mlTalk = false;
+  if (voiceModel && state.audio) loadClassifier();
 }
-let voiceModel = loadVoiceModel();
-let voiceGate = new SpeechGate(voiceModel || {});
+pickVoiceModel();
 window.addEventListener('storage', (e) => {
-  if (e.key === VOICE_MODEL_KEY) { voiceModel = loadVoiceModel(); voiceGate = new SpeechGate(voiceModel || {}); state.mlTalk = false; }
+  if (e.key === VOICE_MODEL_KEY) { localModel = validModel(loadJSON(VOICE_MODEL_KEY)); pickVoiceModel(); }
 });
+async function loadProductModel() {
+  try {
+    const res = await fetch('voice-model.json', { cache: 'no-cache' });
+    productModel = res.ok ? validModel(await res.json().catch(() => null)) : null;
+  } catch { /* offline: keep what we had */ }
+  pickVoiceModel();
+}
 
 // Every half second, with the sound model's scores: is this Talking, or another type?
 function classifyType(vec) {
@@ -792,8 +810,8 @@ $('replayWelcome').addEventListener('click', () => { close($('settings')); showS
 let eraseArmed = false;
 $('eraseAll').addEventListener('click', () => {
   if (!eraseArmed) { eraseArmed = true; $('eraseAll').textContent = 'Tap again to erase. This can\'t be undone.'; return; }
-  try { for (const k of [KEY, HKEY, VOICE_MODEL_KEY, 'echolens.lab.recs', 'echolens.lab.model']) localStorage.removeItem(k); } catch { /* ignore */ }
-  voiceModel = null; voiceGate = new SpeechGate();
+  try { for (const k of [KEY, HKEY, VOICE_MODEL_KEY, 'echolens.lab.recs', 'echolens.lab.model', 'echolens.lab.ghToken']) localStorage.removeItem(k); } catch { /* ignore */ }
+  localModel = null; pickVoiceModel();
   S = mergeSettings(null);
   S.onboarded = true; save();
   clearScreen();
@@ -974,7 +992,7 @@ function openLip() {
   $('lipRing').className = '';
   $('lipState').textContent = canVibrate ? 'Waiting for someone to talk' : 'Waiting for someone to talk. This phone can\'t vibrate, so watch the circle at the edge of your view.';
   $('lipModelNote').hidden = !voiceModel;
-  if (voiceModel) $('lipModelNote').textContent = `Using your training: ${voiceModel.classes.length} types of sound, buzzing only for Talking.`;
+  if (voiceModel) $('lipModelNote').textContent = `Using ${voiceModelSource === 'yours' ? 'your training on this phone' : 'EchoLens\'s trained sound types'}: ${voiceModel.classes.length} types of sound, buzzing only for Talking.`;
   lipTally();
   open($('lip'));
   renderLip();
@@ -1068,6 +1086,7 @@ applyLook();
 setStatus();
 if (!S.onboarded) { showStep(0); open($('welcome')); }
 const params = new URLSearchParams(location.search);
+loadProductModel();
 if (params.get('demo') === '1') { close($('welcome')); startDemo(); }
 if ('serviceWorker' in navigator && params.get('nosw') !== '1') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -1075,6 +1094,7 @@ if ('serviceWorker' in navigator && params.get('nosw') !== '1') {
 
 // Test hooks (used by the automated tests; harmless for users).
 window.__echo = {
-  get S() { return S; }, state, transcript, alerter, unclear, voice, feelVoice, openLip,
+  get S() { return S; }, state, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
+  get voiceModelSource() { return voiceModelSource; },
   onFinal, onInterim, raiseAlert, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

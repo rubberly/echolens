@@ -183,10 +183,10 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
 .label { font-size: 16px; color: var(--muted); margin: 8px 0 6px; }
 .field { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
 .field > span { font-size: 16px; color: var(--muted); }
-input[type="text"], select, textarea {
+input[type="text"], input[type="password"], select, textarea {
   width: 100%; padding: 13px 14px; border-radius: 8px; border: 2px solid var(--line); background: var(--bg); font-size: 18px;
 }
-input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--text); outline: none; }
+input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:focus { border-color: var(--text); outline: none; }
 input[type="range"] { width: 100%; accent-color: var(--accent-text); height: 32px; }
 .size-preview { margin: 0 0 6px; padding: 10px 14px; background: var(--bg); line-height: 1.3; border-radius: 6px; }
 .toggle { display: flex; align-items: center; gap: 12px; min-height: 52px; font-size: 18px; border-bottom: 1px solid var(--line); }
@@ -322,6 +322,9 @@ body.lab-page { display: block; overflow: auto; height: auto; min-height: 100%; 
 .type-bars .lab-progress { margin: 3px 0 0; height: 6px; }
 .type-bars li:not(.talk) .lab-progress div { background: var(--dim); }
 .lab-plain { padding-left: 20px; margin: 6px 0 0; color: var(--muted); }
+.product-now { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+.lab-card ol.lab-plain li { margin-bottom: 4px; }
+#transferBtn, #removeProductBtn { margin-top: 10px; }
 .yam-top { font-size: 15px; color: var(--muted); min-height: 1.4em; }
 
 /* History */
