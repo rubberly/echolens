@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   findName, parseNames, highlightParts, mergeSettings, SoundAlerter, Transcript, LoudDetector,
   speechErrorMessage, isUnsure, editDistance, SOUND_TYPES, DEFAULT_SETTINGS, DEMO_SCRIPT,
-  Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT, VoiceFeel, wordTaps, VOICE_TAP_MS, lineToText,
+  Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT, VoiceFeel, wordTaps, VOICE_TAP_MS, lineToText, voicing, voiceBuzz,
 } from '../core.js';
 
 test('name is found in plain speech', () => {
@@ -263,6 +263,38 @@ test('word taps: one per word, longer gap after punctuation, tone changes streng
   assert.equal(wordTaps('hey', 'loud')[0], VOICE_TAP_MS.loud);
   assert.deepEqual(wordTaps(''), []);
   assert.match(lineToText({ text: 'Stop', at: 0, tone: 'loud' }), /Stop \(loudly\)/);
+});
+
+function block(fn, rate = 48000, n = 2048) {
+  const a = new Float32Array(n);
+  for (let i = 0; i < n; i++) a[i] = fn(i / rate);
+  return a;
+}
+// a voice-like sound: 140 Hz with overtones
+const vowel = t => 0.3 * Math.sin(2 * Math.PI * 140 * t) + 0.15 * Math.sin(2 * Math.PI * 280 * t) + 0.1 * Math.sin(2 * Math.PI * 420 * t);
+let seed = 7;
+const noise = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647 - 0.5) * 0.4; };
+
+test('voicing: a humming voice is voiced and its pitch is found', () => {
+  const v = voicing(block(vowel), 48000);
+  assert.equal(v.voiced, true, JSON.stringify(v));
+  assert.ok(Math.abs(v.pitch - 140) <= 6, JSON.stringify(v));
+  const v44 = voicing(block(vowel, 44100), 44100);
+  assert.equal(v44.voiced, true, '44.1 kHz phones too');
+});
+
+test('voicing: hiss (s, f, sh) and silence are not voiced', () => {
+  assert.equal(voicing(block(() => noise()), 48000).voiced, false);
+  assert.equal(voicing(new Float32Array(2048), 48000).voiced, false);
+  assert.equal(voicing(new Float32Array(10), 48000).voiced, false);
+});
+
+test('voice buzz: loud is one steady buzz, quiet is pulsed and lighter than normal', () => {
+  assert.deepEqual(voiceBuzz(2.5, 43), [58]);
+  const on = p => p.filter((_, i) => i % 2 === 0).reduce((a, b) => a + b, 0);
+  const normal = voiceBuzz(1, 43), quiet = voiceBuzz(0.3, 43);
+  assert.ok(on(quiet) < on(normal), `${on(quiet)} < ${on(normal)}`);
+  assert.equal(normal.length % 2, 1, 'pattern ends on a buzz, not a gap');
 });
 
 test('show cards exist and are short', () => {

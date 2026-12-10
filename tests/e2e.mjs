@@ -270,6 +270,46 @@ const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch((
   await page.click('#mainBtn');
   await sleep(200);
 
+  // lip-reading mode
+  await page.click('#lipBtn');
+  await sleep(900);
+  check('lip-reading mode opens and starts listening', await page.$eval('#lip', d => d.open) && await page.evaluate(() => window.__echo.state.lipMode && window.__echo.state.listening));
+  const lipFeel = await page.evaluate(() => {
+    const E = window.__echo, v = E.voice;
+    const got = [];
+    navigator.vibrate = p => { got.push(p); return true; };
+    const rate = 48000, n = 2048;
+    const vowel = new Float32Array(n), hiss = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const t = i / rate;
+      vowel[i] = 0.3 * Math.sin(2 * Math.PI * 140 * t) + 0.15 * Math.sin(2 * Math.PI * 280 * t);
+      hiss[i] = (Math.random() - 0.5) * 0.4;
+    }
+    v.base = 0.04; v.floor = 0.005; E.state.voiceAt = Date.now(); E.state.alertBuzzUntil = 0; E.state.buzzing = false;
+    E.feelVoice(0.1, vowel, rate);
+    const ringOn = document.getElementById('lipRing').className;
+    const afterVowel = got.length;
+    E.feelVoice(0.1, hiss, rate);
+    return { got, afterVowel, ringOn, ringOff: document.getElementById('lipRing').className, state: document.getElementById('lipState').textContent };
+  });
+  check('a voiced sound buzzes and lights the circle', lipFeel.afterVowel === 1 && Array.isArray(lipFeel.got[0]) && lipFeel.ringOn !== '', JSON.stringify(lipFeel));
+  check('hiss (s, f, t) stops the buzz', lipFeel.got[1] === 0 && lipFeel.ringOff === '' && lipFeel.state === 'Pause', JSON.stringify(lipFeel));
+  await page.evaluate(() => window.__echo.onFinal('Where is the train station?', 0.95));
+  await sleep(100);
+  check('captions stay hidden while you lip-read', !(await visible(page, '#lipReveal')));
+  await shot(page, '14d-lip-reading');
+  await page.click('#lipPeek');
+  await sleep(100);
+  check('"What did they say?" shows the words', /train station/.test(await text(page, '#lipReveal')) && await visible(page, '#lipScore'));
+  await shot(page, '14e-lip-peek');
+  await page.click('#lipGot');
+  check('you can score yourself to track practice', /1 of 1/.test(await text(page, '#lipTally')), await text(page, '#lipTally'));
+  await page.click('#lip [data-close]');
+  await sleep(100); // the dialog's close event is queued
+  check('closing lip-reading mode stops its buzzing', await page.evaluate(() => !window.__echo.state.lipMode));
+  await page.click('#mainBtn');
+  await sleep(200);
+
   // clear needs two taps
   await page.click('#clearBtn');
   check('Clear asks for a second tap', (await page.$$('#lines .line')).length > 0 && /Tap again/.test(await text(page, '#clearBtn')));
@@ -330,7 +370,7 @@ for (const [w, h, theme] of [[320, 640, 'light'], [390, 844, 'dark'], [768, 1024
     }, theme);
     check(`no WCAG AA problems found by axe (${theme})`, v.length === 0, v.join(' | '));
   }
-  for (const id of ['settings', 'reply', 'history', 'welcome', 'f2f', 'show']) {
+  for (const id of ['settings', 'reply', 'history', 'welcome', 'f2f', 'show', 'lip']) {
     const v = await page.evaluate(async (id) => {
       document.querySelectorAll('dialog[open]').forEach(d => d.close());
       document.body.dataset.theme = 'dark';

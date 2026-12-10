@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS = {
   showCard: '',
   voiceFeel: false,        // tap for each word, soft or strong by how loud people talk (off: it's a lot of buzzing)
   voiceTone: true,         // mark lines said loudly or quietly
+  feelStyle: 'taps',       // taps: one tap per word | voice: buzz the whole time their voice hums
   alertTypes: {
     alarm: true, siren: true, glass: true, doorbell: true, baby: true,
     name: true, phone: true, dog: true, water: false, speech: false, loud: true,
@@ -111,6 +112,7 @@ export function mergeSettings(saved) {
   s.textSize = clamp(Number(s.textSize) || DEFAULT_SETTINGS.textSize, 18, 72);
   if (!['dark', 'light', 'contrast'].includes(s.theme)) s.theme = 'dark';
   if (typeof s.showCard !== 'string') s.showCard = '';
+  if (!['taps', 'voice'].includes(s.feelStyle)) s.feelStyle = 'taps';
   return s;
 }
 
@@ -310,6 +312,47 @@ export class VoiceFeel {
     if (c.quiet / n >= 0.6) return 'quiet';
     return '';
   }
+}
+
+// Is a voice "humming" in this block of audio? Vowels and sounds like m, n, z, v, b, d hum;
+// s, f, sh, p, t, k and silence don't. The lips hide much of this, so feeling it helps lip-reading.
+// Works by finding a steady pitch between 75 and 400 Hz (autocorrelation on a downsampled copy).
+export function voicing(samples, rate) {
+  const step = Math.max(1, Math.floor(rate / 12000));
+  const n = Math.floor(samples.length / step);
+  const none = { voiced: false, pitch: 0, clarity: 0 };
+  if (n < 64) return none;
+  const x = new Float32Array(n);
+  let mean = 0;
+  for (let i = 0; i < n; i++) { x[i] = samples[i * step]; mean += x[i]; }
+  mean /= n;
+  const sq = new Float64Array(n + 1); // running sum of squares, to normalize each lag
+  for (let i = 0; i < n; i++) { x[i] -= mean; sq[i + 1] = sq[i] + x[i] * x[i]; }
+  if (sq[n] < 1e-7) return none;
+  const r = rate / step;
+  const minLag = Math.max(2, Math.floor(r / 400));
+  const maxLag = Math.min(Math.floor(n / 2), Math.ceil(r / 75));
+  let best = 0, bestLag = 0;
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    let s = 0;
+    for (let i = 0; i + lag < n; i++) s += x[i] * x[i + lag];
+    const e = Math.sqrt(sq[n - lag] * (sq[n] - sq[lag]));
+    const c = e > 0 ? s / e : 0;
+    if (c > best) { best = c; bestLag = lag; }
+  }
+  return { voiced: best >= 0.6, pitch: bestLag ? Math.round(r / bestLag) : 0, clarity: best };
+}
+
+// One block of "buzz with their voice": steady and full when loud, pulsed (feels weaker) when quiet.
+// ratio: loudness compared with this conversation's usual speech. ms: how long the block lasts.
+export function voiceBuzz(ratio, ms = 50) {
+  if (ratio >= 1.9) return [ms + 15];
+  const [on, off] = ratio <= 0.5 ? [6, 14] : [14, 6];
+  const out = [];
+  let t = 0;
+  while (t < ms + 15) { out.push(on, off); t += on + off; }
+  out.pop();
+  return out;
 }
 
 // A vibration pattern for words you already have as text: one tap per word (used by the demo and the Feel button).

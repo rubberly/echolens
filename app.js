@@ -1,7 +1,7 @@
 import {
   mergeSettings, parseNames, findName, highlightParts, SoundAlerter, Tagger, UnclearWatch, LoudDetector,
   Transcript, SOUND_TYPES, speechScore, speechErrorMessage, QUICK_PHRASES, SHOW_CARDS, DEMO_SCRIPT,
-  DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps,
+  DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps, voicing, voiceBuzz,
 } from './core.js';
 
 const MP_VERSION = '1.3.0';
@@ -31,7 +31,7 @@ const state = {
   recog: null, recogWanted: false, restarts: [],
   audio: null, classifier: null, classifierState: 'idle', micShared: true,
   wakeLock: null, sessionStart: 0, speaking: false, alertTimer: 0, torchBusy: false,
-  voiceAt: 0, alertBuzzUntil: 0, dotTimer: 0,
+  voiceAt: 0, alertBuzzUntil: 0, dotTimer: 0, lipMode: false, buzzing: false, lipShown: 0, lipScore: { got: 0, missed: 0 },
 };
 
 // ---------- small helpers ----------
@@ -152,6 +152,7 @@ function addLineEl(line, extraCls = '') {
   while ($('lines').children.length > 300) $('lines').firstChild.remove();
   scrollDown(false);
   renderF2F();
+  renderLip();
   return p;
 }
 
@@ -169,6 +170,7 @@ function onInterim(text) {
   if (text) heardWords();
   scrollDown(false);
   checkName(text);
+  renderLip();
 }
 
 function onFinal(text, confidence, demoTone) {
@@ -181,7 +183,7 @@ function onFinal(text, confidence, demoTone) {
   // how it was said: from the voice's loudness while these words were spoken
   const tone = demoTone !== undefined ? demoTone : (state.audio ? voice.takeTone() : '');
   if (!r.replaced || tone) r.line.tone = tone;
-  if (r.replaced && lastLineEl) { fillLineEl(lastLineEl, r.line); renderF2F(); }
+  if (r.replaced && lastLineEl) { fillLineEl(lastLineEl, r.line); renderF2F(); renderLip(); }
   else addLineEl(r.line);
   checkName(text);
 }
@@ -335,7 +337,7 @@ function handleSpeechError(code) {
 async function getMic() {
   return navigator.mediaDevices.getUserMedia({
     // automatic gain would even out loud and quiet voices, so it's off when the app needs to tell them apart
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: !(S.voiceFeel || S.voiceTone), channelCount: 1 },
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: !(S.voiceFeel || S.voiceTone || state.lipMode), channelCount: 1 },
   });
 }
 
@@ -355,7 +357,7 @@ async function startAudio(stream) {
     for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
     const rms = Math.sqrt(sum / input.length);
     $('meterFill').style.width = Math.min(100, Math.round(Math.sqrt(rms) * 220)) + '%';
-    feelVoice(rms);
+    feelVoice(rms, input, rate);
     if (input.length >= win.length) { win.set(input.subarray(input.length - win.length)); filled = win.length; }
     else { win.copyWithin(0, input.length); win.set(input, win.length - input.length); filled = Math.min(win.length, filled + input.length); }
     if (state.classifier) {
@@ -401,15 +403,35 @@ function classify(samples, rate) {
 function voiceTalking(now) {
   return now - state.voiceAt < 1500;
 }
-function feelVoice(rms) {
+// Lip-reading mode always buzzes with the voice; otherwise the Settings choice decides.
+function feelStyle() { return state.lipMode ? 'voice' : S.voiceFeel ? S.feelStyle : ''; }
+
+function feelVoice(rms, samples, rate) {
   const now = Date.now();
-  const tap = voice.push(rms, voiceTalking(now) && !state.speaking);
-  if (!tap) return;
-  if (S.voiceFeel && now > state.alertBuzzUntil) buzz(tap.ms);
-  const dot = $('voiceDot');
-  dot.className = 'voice-dot ' + tap.level;
-  clearTimeout(state.dotTimer);
-  state.dotTimer = setTimeout(() => { dot.className = 'voice-dot'; }, 120);
+  const talking = voiceTalking(now) && !state.speaking;
+  const tap = voice.push(rms, talking);
+  const style = feelStyle();
+  const free = now > state.alertBuzzUntil; // alerts' own buzz always wins
+  if (tap) {
+    if (style === 'taps' && free) buzz(tap.ms);
+    const dot = $('voiceDot');
+    dot.className = 'voice-dot ' + tap.level;
+    clearTimeout(state.dotTimer);
+    state.dotTimer = setTimeout(() => { dot.className = 'voice-dot'; }, 120);
+  }
+  if (style !== 'voice' || !samples) return;
+  // Buzz while their voice hums: you feel each syllable, its length, stress and the pauses between words.
+  const v = talking && rms > Math.max(voice.floor * 2, 0.008) ? voicing(samples, rate) : null;
+  const ratio = rms / voice.base;
+  if (v && v.voiced) {
+    if (free) buzz(voiceBuzz(ratio, Math.round(samples.length / rate * 1000)));
+    state.buzzing = true;
+    showLipVoice(ratio >= 1.9 ? 'loud' : 'on');
+  } else if (state.buzzing) {
+    state.buzzing = false;
+    if (canVibrate && free) navigator.vibrate(0);
+    showLipVoice('');
+  }
 }
 
 function handleCategories(categories) {
@@ -490,7 +512,7 @@ async function startListening() {
   } else if (S.captions && !SR) {
     notice('This browser can\'t make captions. Use Chrome (Android or computer) or Safari (iPhone). Sound alerts still work here.', { sticky: true });
   }
-  if (S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone) await startAudio(stream);
+  if (S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone || state.lipMode) await startAudio(stream);
   else stream.getTracks().forEach(t => t.stop());
   keepAwake();
   setStatus();
@@ -614,6 +636,7 @@ function openSettings() {
   $('optVibrate').disabled = !canVibrate;
   $('vibrateNote').textContent = canVibrate ? '' : 'This browser can\'t vibrate (iPhones don\'t allow it). Keep "Flash the screen" on.';
   renderTypeList();
+  syncFeelPick();
   $('eraseAll').textContent = 'Erase everything EchoLens saved';
   eraseArmed = false;
   open($('settings'));
@@ -692,6 +715,14 @@ function tryVoiceFeel() {
   buzz([...n, 170, ...l, 600, ...q]);
 }
 $('voiceFeelTry').addEventListener('click', tryVoiceFeel);
+function syncFeelPick() {
+  document.querySelectorAll('[data-feel-pick]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.feelPick === S.feelStyle)));
+}
+document.querySelectorAll('[data-feel-pick]').forEach(b => b.addEventListener('click', () => {
+  S.feelStyle = b.dataset.feelPick; save(); syncFeelPick();
+  if (canVibrate) navigator.vibrate(0);
+}));
+$('openLipFromSettings').addEventListener('click', () => { close($('settings')); openLip(); });
 bindToggle('optSound', 'soundAlerts', () => {
   if (!state.listening) return;
   if (S.soundAlerts && !state.audio && state.micShared) getMic().then(startAudio).catch(() => {});
@@ -848,6 +879,76 @@ $('f2fForm').addEventListener('submit', (e) => {
   $('f2fInput').value = '';
 });
 
+// ---------- lip-reading ----------
+// For people who lip-read (often people who lost hearing later in life): eyes stay on the speaker's face,
+// the phone in your hand buzzes the whole time their voice is sounding. Lips show the shapes of words;
+// the buzz adds what lips hide: when the voice is on, each syllable, stress, loudness and pauses.
+// Captions stay hidden until you ask, so they back you up without pulling your eyes off their face.
+let lipPeekTimer = 0;
+function lastSpoken(n) {
+  return transcript.lines.filter(l => !l.tag && !l.you).slice(-n);
+}
+function renderLip() {
+  if (!$('lip').open) return;
+  const box = $('lipReveal');
+  const always = $('lipAlways').checked;
+  const peeking = box.dataset.peek === '1';
+  box.hidden = !(always || peeking);
+  if (box.hidden) return;
+  box.textContent = '';
+  const lines = lastSpoken(always ? 3 : 2);
+  if (!lines.length && !transcript.interim) box.appendChild(el('p', 'hint', 'No words caught yet.'));
+  for (const l of lines) box.appendChild(el('p', '', l.text));
+  if (transcript.interim) box.appendChild(el('p', 'lip-interim', transcript.interim));
+}
+function showLipVoice(kind) {
+  if (!$('lip').open) return;
+  $('lipRing').className = kind;
+  $('lipState').textContent = kind ? (kind === 'loud' ? 'Talking loudly' : 'Talking') : 'Pause';
+}
+function lipTally() {
+  const { got, missed } = state.lipScore;
+  const n = got + missed;
+  $('lipTally').textContent = n ? `Lip-read on your own: ${got} of ${n}` : '';
+}
+$('lipBtn').addEventListener('click', openLip);
+function openLip() {
+  state.lipMode = true;
+  $('lipReveal').dataset.peek = '0';
+  $('lipScore').hidden = true;
+  $('lipRing').className = '';
+  $('lipState').textContent = canVibrate ? 'Waiting for someone to talk' : 'Waiting for someone to talk. This phone can\'t vibrate, so watch the circle at the edge of your view.';
+  lipTally();
+  open($('lip'));
+  renderLip();
+  if (!state.listening && !state.demo) startListening();
+  else if (state.listening && !state.audio && state.micShared) getMic().then(startAudio).catch(() => {});
+}
+$('lip').addEventListener('close', () => {
+  state.lipMode = false;
+  state.buzzing = false;
+  if (canVibrate) navigator.vibrate(0);
+});
+$('lipPeek').addEventListener('click', () => {
+  const box = $('lipReveal');
+  box.dataset.peek = '1';
+  renderLip();
+  $('lipScore').hidden = !lastSpoken(1).length;
+  clearTimeout(lipPeekTimer);
+  lipPeekTimer = setTimeout(() => { box.dataset.peek = '0'; renderLip(); }, 12000);
+});
+function scoreLip(key) {
+  state.lipScore[key]++;
+  $('lipScore').hidden = true;
+  $('lipReveal').dataset.peek = '0';
+  renderLip();
+  lipTally();
+}
+$('lipGot').addEventListener('click', () => scoreLip('got'));
+$('lipMissed').addEventListener('click', () => scoreLip('missed'));
+$('lipAlways').addEventListener('change', renderLip);
+$('lipCard').addEventListener('click', () => openShow(SHOW_CARDS.find(c => /lip-read/.test(c.label)).text, true));
+
 // ---------- history ----------
 function saveSession() {
   if (!S.saveHistory) return;
@@ -917,6 +1018,6 @@ if ('serviceWorker' in navigator && params.get('nosw') !== '1') {
 
 // Test hooks (used by the automated tests; harmless for users).
 window.__echo = {
-  get S() { return S; }, state, transcript, alerter, unclear, voice, feelVoice,
+  get S() { return S; }, state, transcript, alerter, unclear, voice, feelVoice, openLip,
   onFinal, onInterim, raiseAlert, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

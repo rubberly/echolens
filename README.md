@@ -7,6 +7,7 @@ It is the software half of the EchoLens glasses: the same captions and alerts, o
 
 - **Live captions** of the speech around you, big and easy to read, with lines it may have misheard marked "may be wrong". A long pause starts a new block, which usually means a new speaker.
 - **Feel how people talk** (opt-in): a tap as each word starts, soft for quiet voices and strong for loud ones, plus a dot that blinks along. Lines are marked "said loudly" or "said quietly".
+- **Lip-reading mode** (lips button at the top): for people who lip-read, often people who lost hearing later. Eyes stay on the speaker; the phone in your hand buzzes while their voice is sounding (voiced sounds found by pitch detection), stronger when loud, so you feel syllables, stress and word breaks that lips don't show. Captions stay hidden until "What did they say?", with "I got it / I missed it" to track practice.
 - **Sounds in the captions**, the way TV captions do it: [laughter], [applause], [music], [door], [alarm].
 - **"Move closer" hint** when someone is clearly talking but no words are coming through.
 - **Sound alerts** (alarm, siren or horn, glass breaking, door, baby crying, phone, dog, water) with vibration, a screen flash and, on Android Chrome, an optional camera-light blink. Every sound has its own vibration, and Settings has a "Feel" button for each one so you can learn them.
