@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>EchoLens training: lip-reading buzz</title>
+<meta name="theme-color" content="#141311">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="dark" class="lab-page">
+<header class="lab-head">
+  <p class="lab-kicker">EchoLens · training, not for app users</p>
+  <h1>Train the lip-reading buzz</h1>
+  <p class="lab-lead">Teach the phone what a conversation sounds like, so it buzzes along with people talking and stays still for everything else: TV, dishes, traffic, the phone in your pocket.</p>
+  <div class="row">
+    <button class="primary grow" id="micBtn">Turn on the microphone</button>
+    <a class="secondary lab-link" href="./">Back to the app</a>
+  </div>
+  <p id="labStatus" class="lab-status" role="status" aria-live="polite">Microphone off</p>
+</header>
+
+<main class="lab-main">
+  <section class="lab-card" aria-labelledby="h1s">
+    <p class="step-num">Step 1</p>
+    <h2 id="h1s">Record examples</h2>
+    <p class="hint">Each recording is 8 seconds. Get at least 6 of each, as different as you can: different people, distances and rooms. Nothing is kept as sound, only measurements of it.</p>
+
+    <div class="lab-rec">
+      <div class="lab-rec-col">
+        <label class="field"><span>Someone talking</span>
+          <select id="talkKind">
+            <option>One person, close</option><option>Across a table</option><option>Two people talking</option>
+            <option>Quiet voice</option><option>Loud voice</option><option>Phone or video call</option><option>Talking with noise behind</option>
+          </select>
+        </label>
+        <button class="primary" id="recTalk">Record talking</button>
+      </div>
+      <div class="lab-rec-col">
+        <label class="field"><span>Not talking</span>
+          <select id="otherKind">
+            <option>Quiet room</option><option>TV or music</option><option>Kitchen and dishes</option><option>Traffic or outside</option>
+            <option>Typing or touching the phone</option><option>Footsteps and doors</option><option>Fan or air conditioning</option><option>Other noise</option>
+          </select>
+        </label>
+        <button class="secondary" id="recOther">Record not talking</button>
+      </div>
+    </div>
+    <div class="lab-progress" aria-hidden="true"><div id="recBar"></div></div>
+    <p id="recNote" class="hint" aria-live="polite"></p>
+    <p id="counts" class="lab-counts"></p>
+    <details class="lab-details">
+      <summary>Recordings</summary>
+      <ul id="recList" class="lab-list"></ul>
+    </details>
+  </section>
+
+  <section class="lab-card" aria-labelledby="h2s">
+    <p class="step-num">Step 2</p>
+    <h2 id="h2s">Train</h2>
+    <button class="primary" id="trainBtn" disabled>Train on my recordings</button>
+    <p id="trainNote" class="hint" aria-live="polite"></p>
+    <div id="results" class="lab-results" hidden>
+      <div class="stat"><span class="big" id="rAcc">—</span><span>right overall</span></div>
+      <div class="stat"><span class="big" id="rFalse">—</span><span>buzzes when nobody talks</span></div>
+      <div class="stat"><span class="big" id="rMiss">—</span><span>still while someone talks</span></div>
+    </div>
+    <p id="testedOn" class="hint"></p>
+    <p id="clues" class="hint"></p>
+
+    <h3>Fine-tune</h3>
+    <label class="field"><span>How sure before it buzzes: <strong id="thOut"></strong></span>
+      <input id="th" type="range" min="0.2" max="0.95" step="0.05">
+    </label>
+    <label class="field"><span>Talking must last <strong id="atOut"></strong> before buzzing starts</span>
+      <input id="at" type="range" min="1" max="8" step="1">
+    </label>
+    <label class="field"><span>Keep going through gaps up to <strong id="hoOut"></strong></span>
+      <input id="ho" type="range" min="0" max="15" step="1">
+    </label>
+    <label class="field"><span>Buzz on voice "humming" above <strong id="vmOut"></strong></span>
+      <input id="vm" type="range" min="0.3" max="0.9" step="0.05">
+    </label>
+    <label class="field"><span>Strong buzz at <strong id="lrOut"></strong> × normal loudness</span>
+      <input id="lr" type="range" min="1.2" max="3.5" step="0.1">
+    </label>
+  </section>
+
+  <section class="lab-card" aria-labelledby="h3s">
+    <p class="step-num">Step 3</p>
+    <h2 id="h3s">Try it live</h2>
+    <p class="hint">Talk, then make other noise. Watch whether the circle follows only the talking.</p>
+    <div class="lab-live">
+      <div class="lip-pulse" aria-hidden="true"><span id="ring"></span></div>
+      <div class="lab-meter-wrap">
+        <p class="label">Conversation: <strong id="probOut">—</strong></p>
+        <div class="lab-progress"><div id="probBar"></div></div>
+        <p class="label">Last 10 seconds, time spent buzzing</p>
+        <p class="lab-compare">Before training: <strong id="oldPct">—</strong> · Trained: <strong id="newPct">—</strong></p>
+      </div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="labBuzz"><span>Buzz this phone while trying</span></label>
+  </section>
+
+  <section class="lab-card" aria-labelledby="h4s">
+    <p class="step-num">Step 4</p>
+    <h2 id="h4s">Use it</h2>
+    <label class="toggle"><input type="checkbox" id="useIt" disabled><span>Use this training for lip-reading mode on this phone</span></label>
+    <p id="useNote" class="hint"></p>
+    <div class="row">
+      <button class="secondary grow" id="exportBtn">Export</button>
+      <label class="secondary grow lab-import" tabindex="0">Import<input id="importFile" type="file" accept="application/json,.json" class="sr-only" tabindex="-1"></label>
+      <button class="danger grow" id="wipeBtn">Erase</button>
+    </div>
+    <p class="hint">Export saves your recordings and the trained model as a file. Send it to your developer to build it into the app for everyone.</p>
+  </section>
+</main>
+
+<script type="module" src="lab.js"></script>
+</body>
+</html>

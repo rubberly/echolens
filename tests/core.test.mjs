@@ -4,6 +4,7 @@ import {
   findName, parseNames, highlightParts, mergeSettings, SoundAlerter, Transcript, LoudDetector,
   speechErrorMessage, isUnsure, editDistance, SOUND_TYPES, DEFAULT_SETTINGS, DEMO_SCRIPT,
   Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT, VoiceFeel, wordTaps, VOICE_TAP_MS, lineToText, voicing, voiceBuzz,
+  VoiceFeatures, trainVoiceModel, voiceProb, scoreVoiceModel, splitRecordings, SpeechGate, FEATURE_NAMES,
 } from '../core.js';
 
 test('name is found in plain speech', () => {
@@ -295,6 +296,89 @@ test('voice buzz: loud is one steady buzz, quiet is pulsed and lighter than norm
   const normal = voiceBuzz(1, 43), quiet = voiceBuzz(0.3, 43);
   assert.ok(on(quiet) < on(normal), `${on(quiet)} < ${on(normal)}`);
   assert.equal(normal.length % 2, 1, 'pattern ends on a buzz, not a gap');
+});
+
+// ----- made-up audio for the training tests (48 kHz, 2048-sample blocks like the app) -----
+function rng(s) { return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+function makeAudio(kind, seconds, seedNum) {
+  const R = rng(seedNum), rate = 48000, n = Math.round(seconds * rate);
+  const out = new Float32Array(n);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    let x = (R() - 0.5) * 0.004; // room
+    if (kind === 'talk') {
+      // syllables: ~170 ms voiced, ~90 ms gap, pitch wandering 110-220 Hz, loudness varying
+      const syl = Math.floor(t / 0.26), inSyl = (t % 0.26) < 0.17;
+      const f0 = 150 + 50 * Math.sin(syl * 1.7) + 20 * Math.sin(t * 9);
+      phase += 2 * Math.PI * f0 / rate;
+      if (inSyl) {
+        const env = Math.sin(Math.PI * (t % 0.26) / 0.17) * (0.5 + 0.5 * Math.abs(Math.sin(syl * 2.3)));
+        x += env * (0.12 * Math.sin(phase) + 0.06 * Math.sin(2 * phase) + 0.03 * Math.sin(3 * phase));
+      } else if ((t % 0.26) < 0.2 && syl % 3 === 0) x += (R() - 0.5) * 0.05; // an "s" now and then
+    } else if (kind === 'hum') { // fan motor, fridge, a held music note
+      phase += 2 * Math.PI * 220 / rate;
+      x += 0.1 * Math.sin(phase) + 0.05 * Math.sin(2 * phase);
+    } else if (kind === 'noise') { // traffic, running water
+      x += (R() - 0.5) * 0.15;
+    } else if (kind === 'clinks') { // dishes: short sharp hits
+      if ((t % 0.7) < 0.02) x += (R() - 0.5) * 0.6;
+    }
+    out[i] = x;
+  }
+  return out;
+}
+function featureRows(kind, seconds, seedNum) {
+  const a = makeAudio(kind, seconds, seedNum), vf = new VoiceFeatures(), rows = [];
+  for (let i = 0; i + 2048 <= a.length; i += 2048) rows.push(vf.push(a.subarray(i, i + 2048), 48000));
+  return rows.slice(12);
+}
+
+test('voice features: one number per feature, and talk has a syllable beat that a steady hum lacks', () => {
+  const talk = featureRows('talk', 3, 3), hum = featureRows('hum', 3, 4);
+  assert.equal(talk[0].length, FEATURE_NAMES.length);
+  const avg = (rows, j) => rows.reduce((s, r) => s + r[j], 0) / rows.length;
+  assert.ok(avg(talk, 6) > avg(hum, 6) * 3, `beat talk ${avg(talk, 6)} vs hum ${avg(hum, 6)}`);
+});
+
+test('training learns talk from hum, noise and clinks, on recordings it never saw', () => {
+  const recs = [];
+  let seedN = 11;
+  for (let k = 0; k < 5; k++) {
+    recs.push({ talk: true, rows: featureRows('talk', 4, seedN++) });
+    for (const kind of ['hum', 'noise', 'clinks']) recs.push({ talk: false, rows: featureRows(kind, 4, seedN++) });
+  }
+  const split = splitRecordings(recs);
+  assert.equal(split.heldOut, true);
+  const rows = list => { const X = [], y = []; for (const r of list) for (const x of r.rows) { X.push(x); y.push(r.talk ? 1 : 0); } return { X, y }; };
+  const tr = rows(split.train), te = rows(split.test);
+  const model = trainVoiceModel(tr.X, tr.y);
+  const s = scoreVoiceModel(model, te.X, te.y);
+  assert.ok(s.accuracy >= 0.85, JSON.stringify(s));
+  assert.ok(s.falseBuzz <= 0.1, 'rarely buzzes for noise: ' + JSON.stringify(s));
+  const p = voiceProb(model, te.X[0]);
+  assert.ok(p >= 0 && p <= 1);
+  assert.equal(model.w.length, FEATURE_NAMES.length);
+  assert.ok(JSON.stringify(model).length < 2000, 'small enough to store and share');
+});
+
+test('split keeps every 5th recording for testing, or reuses all when there are too few', () => {
+  const few = [{ talk: true }, { talk: false }];
+  assert.equal(splitRecordings(few).heldOut, false);
+  const many = Array.from({ length: 10 }, (_, i) => ({ talk: i % 2 === 0 }));
+  const s = splitRecordings(many);
+  assert.equal(s.test.length, 2);
+  assert.equal(s.train.length, 8);
+});
+
+test('speech gate: needs a few blocks to start, rides over short gaps, then stops', () => {
+  const g = new SpeechGate({ attack: 2, hold: 3 });
+  assert.equal(g.push(true), false, 'one block is not enough (a single clink)');
+  assert.equal(g.push(true), true);
+  assert.equal(g.push(false), true, 'gap between words');
+  assert.equal(g.push(false), true);
+  assert.equal(g.push(false), true);
+  assert.equal(g.push(false), false, 'longer silence stops it');
 });
 
 test('show cards exist and are short', () => {

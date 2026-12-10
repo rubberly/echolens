@@ -329,6 +329,123 @@ const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch((
   await page.ctx.close();
 }
 
+// ---------- 3b. Training lab: teach the lip-reading buzz conversation vs other noise ----------
+// Made-up audio, run inside the page: syllables of a wandering-pitch voice vs a steady hum, hiss and clinks.
+function makeAudio(kind, seconds, s) {
+  const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const rate = 48000, n = Math.round(seconds * rate), out = new Float32Array(n);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    let x = (R() - 0.5) * 0.004;
+    if (kind === 'talk') {
+      const syl = Math.floor(t / 0.26), inSyl = (t % 0.26) < 0.17;
+      const f0 = 150 + 50 * Math.sin(syl * 1.7) + 20 * Math.sin(t * 9);
+      phase += 2 * Math.PI * f0 / rate;
+      if (inSyl) {
+        const env = Math.sin(Math.PI * (t % 0.26) / 0.17) * (0.5 + 0.5 * Math.abs(Math.sin(syl * 2.3)));
+        x += env * (0.12 * Math.sin(phase) + 0.06 * Math.sin(2 * phase) + 0.03 * Math.sin(3 * phase));
+      }
+    } else if (kind === 'hum') { phase += 2 * Math.PI * 220 / rate; x += 0.1 * Math.sin(phase) + 0.05 * Math.sin(2 * phase); }
+    else if (kind === 'noise') x += (R() - 0.5) * 0.15;
+    else if (kind === 'clinks') { if ((t % 0.7) < 0.02) x += (R() - 0.5) * 0.6; }
+    out[i] = x;
+  }
+  return out;
+}
+{
+  const page = await phonePage();
+  await page.goto(BASE + 'lab.html', { waitUntil: 'networkidle0' });
+  check('training lab page opens', await page.evaluate(() => !!window.__lab && document.title.includes('training')));
+  check('Train is off until there are recordings', await page.$eval('#trainBtn', b => b.disabled));
+  await shot(page, '20-lab-empty');
+
+  // a real 8-second recording through the (fake) microphone
+  await page.click('#recTalk');
+  await sleep(9500);
+  check('recording talking saves an example', /Talking: 1/.test(await text(page, '#counts')), await text(page, '#counts'));
+
+  // plenty of made-up examples, measured with the same code the lab uses
+  await page.evaluate(`window.makeAudio = ${makeAudio.toString()}`);
+  await page.evaluate(async () => {
+    const { VoiceFeatures } = await import('./core.js');
+    const rows = (kind, seed) => {
+      const a = window.makeAudio(kind, 4, seed), vf = new VoiceFeatures(), out = [];
+      for (let i = 0; i + 2048 <= a.length; i += 2048) out.push(vf.push(a.subarray(i, i + 2048), 48000));
+      return out.slice(12);
+    };
+    const recs = [];
+    let seed = 101;
+    for (let k = 0; k < 5; k++) {
+      recs.push({ id: seed, talk: true, kind: 'One person, close', at: Date.now(), rows: rows('talk', seed++) });
+      for (const kind of ['hum', 'noise', 'clinks']) recs.push({ id: seed, talk: false, kind, at: Date.now(), rows: rows(kind, seed++) });
+    }
+    localStorage.setItem('echolens.lab.recs', JSON.stringify(recs));
+  });
+  await page.reload({ waitUntil: 'networkidle0' });
+  check('lab remembers recordings after a reload', /Talking: 5/.test(await text(page, '#counts')), await text(page, '#counts'));
+  await page.click('#trainBtn');
+  await sleep(1500);
+  const acc = parseInt(await text(page, '#rAcc'), 10), fb = parseInt(await text(page, '#rFalse'), 10);
+  check('training scores itself on recordings it did not learn from', /didn't learn from/.test(await text(page, '#testedOn')), await text(page, '#testedOn'));
+  check('trained model tells talk from noise (85%+ right)', acc >= 85, `${acc}% right, ${fb}% false buzz`);
+  check('trained model rarely buzzes for noise (10% or less)', fb <= 10, `${fb}%`);
+  await shot(page, '21-lab-trained');
+  await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+  const labAxe = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] }))
+    .violations.map(x => `${x.id} (${x.nodes.length}): ${x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
+  check('no WCAG AA problems in the training lab', labAxe.length === 0, labAxe.join(' | '));
+
+  // live: talk makes it buzz, a steady hum (fan, held music note) doesn't
+  await page.evaluate(`window.makeAudio = ${makeAudio.toString()}`); // the reload above cleared it
+  const live = await page.evaluate(() => {
+    const lab = window.__lab, ring = document.getElementById('ring');
+    const run = (kind, seed) => {
+      const a = window.makeAudio(kind, 3, seed);
+      let on = 0, blocks = 0;
+      for (let i = 0; i + 2048 <= a.length; i += 2048) { lab.onBlock(a.subarray(i, i + 2048), 48000); blocks++; if (blocks > 20 && ring.className) on++; }
+      return Math.round(on / (blocks - 20) * 100);
+    };
+    return { talk: run('talk', 901), hum: run('hum', 902), noise: run('noise', 903) };
+  });
+  check('live: the circle follows talking', live.talk >= 30, JSON.stringify(live));
+  check('live: the circle stays still for hum and noise', live.hum <= 5 && live.noise <= 5, JSON.stringify(live));
+
+  await page.click('#useIt');
+  const used = await page.evaluate(() => JSON.parse(localStorage.getItem('echolens.voiceModel')));
+  check('"Use this training" hands the model to the app', used && used.w && used.w.length === 8);
+
+  // the app's lip-reading mode now uses it
+  await page.goto(BASE + '?nosw=1', { waitUntil: 'networkidle0' });
+  await page.evaluate(() => { const d = document.getElementById('welcome'); if (d.open) d.close(); });
+  await page.evaluate(`window.makeAudio = ${makeAudio.toString()}`);
+  await page.evaluate(() => window.__echo.openLip());
+  await sleep(800);
+  check('lip-reading mode says it uses your training', await visible(page, '#lipModelNote'));
+  const appFeel = await page.evaluate(() => {
+    const E = window.__echo;
+    const run = (kind, seed) => {
+      const got = [];
+      navigator.vibrate = p => { if (Array.isArray(p)) got.push(p); return true; };
+      E.state.alertBuzzUntil = 0;
+      const a = window.makeAudio(kind, 3, seed);
+      let k = 0;
+      for (let i = 0; i + 2048 <= a.length; i += 2048) {
+        const b = a.subarray(i, i + 2048);
+        let s = 0; for (let j = 0; j < b.length; j++) s += b[j] * b[j];
+        E.feelVoice(Math.sqrt(s / b.length), b, 48000);
+        if (++k === 20) got.length = 0; // count after the first ~0.9 s, once the previous sound has passed
+      }
+      return got.length;
+    };
+    return { talk: run('talk', 911), hum: run('hum', 912), clinks: run('clinks', 913) };
+  });
+  check('trained lip-reading buzzes with talking', appFeel.talk >= 10, JSON.stringify(appFeel));
+  check('trained lip-reading does not buzz for hum or clinks', appFeel.hum === 0 && appFeel.clinks <= 1, JSON.stringify(appFeel));
+  check('no JavaScript errors (lab)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  await page.ctx.close();
+}
+
 // ---------- 4. Layout: small phone, light theme, no sideways scrolling ----------
 for (const [w, h, theme] of [[320, 640, 'light'], [390, 844, 'dark'], [768, 1024, 'light']]) {
   const page = await phonePage(w, h);

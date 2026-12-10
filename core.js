@@ -174,7 +174,8 @@ export function highlightParts(text, names) {
 // Decides which sound alerts to raise from classifier output.
 // Needs the same type in 2 of the last 3 frames, so one odd frame doesn't buzz you.
 export class SoundAlerter {
-  constructor({ now = () => Date.now() } = {}) {
+  constructor({ now = () => Date.now(), levels = LEVELS } = {}) {
+    this.levels = levels; // the training lab passes its own thresholds
     this.now = now;
     this.history = [];
     this.lastFired = {};
@@ -186,7 +187,7 @@ export class SoundAlerter {
     for (const c of categories || []) {
       const type = LABEL_TO_TYPE.get(String(c.categoryName).toLowerCase());
       if (!type || !enabled || !enabled[type]) continue;
-      const lvl = LEVELS[SOUND_TYPES[type].level];
+      const lvl = this.levels[SOUND_TYPES[type].level];
       if (c.score >= lvl.minScore) frame[type] = Math.max(frame[type] || 0, c.score);
     }
     this.history.push(frame);
@@ -206,7 +207,7 @@ export class SoundAlerter {
   // True if an alert of this type may fire now (its cooldown has passed); records the time.
   fire(type) {
     const t = this.now();
-    const cd = LEVELS[SOUND_TYPES[type].level].cooldownMs;
+    const cd = this.levels[SOUND_TYPES[type].level].cooldownMs;
     if (this.lastFired[type] !== undefined && t - this.lastFired[type] < cd) return false;
     this.lastFired[type] = t;
     return true;
@@ -505,3 +506,133 @@ export const DEMO_SCRIPT = [
   { at: 16200, final: 'Sorry, that alarm is only a test. No need to leave.', confidence: 0.55 },
   { at: 18500, end: true },
 ];
+
+// ---------- training the lip-reading buzz ----------
+// The training lab records labeled examples (someone talking / anything else), learns a small model
+// that tells conversation apart from other noise, and the lip-reading buzz then only follows conversation.
+
+export const FEATURE_NAMES = ['loudness', 'above the room', 'humming', 'pitch', 'hiss', 'low tones', 'syllable beat', 'pitch movement'];
+
+function std(a) {
+  if (a.length < 2) return 0;
+  const m = a.reduce((s, x) => s + x, 0) / a.length;
+  return Math.sqrt(a.reduce((s, x) => s + (x - m) * (x - m), 0) / a.length);
+}
+
+// Describes each short block of audio (about 40 ms) with numbers the model learns from.
+// Keeps a little history, because speech has a beat (syllables 4-8 times a second) and a moving pitch,
+// while most noise is steady or random.
+export class VoiceFeatures {
+  constructor() { this.floor = 0.005; this.logs = []; this.pitches = []; this.lp = 0; this.quiet = 0; }
+  push(samples, rate) {
+    const n = samples.length;
+    const a = Math.exp(-2 * Math.PI * 1000 / rate); // keeps sound below about 1 kHz
+    let sum = 0, low = 0, zc = 0;
+    for (let i = 0; i < n; i++) {
+      const x = samples[i];
+      sum += x * x;
+      if (i && (x >= 0) !== (samples[i - 1] >= 0)) zc++;
+      this.lp = (1 - a) * x + a * this.lp;
+      low += this.lp * this.lp;
+    }
+    const rms = Math.sqrt(sum / n);
+    this.floor = rms < this.floor ? this.floor * 0.9 + rms * 0.1 : this.floor * 0.995 + rms * 0.005;
+    const v = rms > 0.002 ? voicing(samples, rate) : { clarity: 0, pitch: 0 };
+    const lr = Math.log10(rms + 1e-6);
+    this.logs.push(lr);
+    if (this.logs.length > 12) this.logs.shift();
+    if (v.clarity >= 0.5) {
+      this.quiet = 0;
+      this.pitches.push(v.pitch);
+      if (this.pitches.length > 12) this.pitches.shift();
+    } else if (++this.quiet > 12) this.pitches = []; // half a second with no voice: start fresh
+    return [
+      lr,
+      Math.log10((rms + 1e-6) / (this.floor + 1e-6)),
+      v.clarity,
+      v.clarity >= 0.5 ? v.pitch / 400 : 0,
+      zc / n,
+      sum > 0 ? low / sum : 0,
+      std(this.logs),
+      this.pitches.length >= 3 ? std(this.pitches) / 100 : 0,
+    ].map(x => Math.round(x * 10000) / 10000);
+  }
+}
+
+// Logistic regression, trained on this phone. X: feature rows, y: 1 = conversation, 0 = anything else.
+// Classes are weighted equally, so recording more noise than talk (or the other way) doesn't tip it.
+export function trainVoiceModel(X, y, { epochs = 400, lr = 0.2, l2 = 0.001 } = {}) {
+  const n = X.length, d = X[0].length;
+  const mean = new Array(d).fill(0), sd = new Array(d).fill(0);
+  for (const r of X) for (let j = 0; j < d; j++) mean[j] += r[j] / n;
+  for (const r of X) for (let j = 0; j < d; j++) sd[j] += (r[j] - mean[j]) ** 2 / n;
+  for (let j = 0; j < d; j++) sd[j] = Math.sqrt(sd[j]) || 1;
+  const Z = X.map(r => r.map((v, j) => (v - mean[j]) / sd[j]));
+  const pos = y.filter(Boolean).length, neg = n - pos;
+  const cw = [n / (2 * Math.max(1, neg)), n / (2 * Math.max(1, pos))];
+  const w = new Array(d).fill(0);
+  let b = 0;
+  for (let e = 0; e < epochs; e++) {
+    const gw = new Array(d).fill(0);
+    let gb = 0;
+    for (let i = 0; i < n; i++) {
+      let z = b;
+      for (let j = 0; j < d; j++) z += w[j] * Z[i][j];
+      const err = (1 / (1 + Math.exp(-z)) - y[i]) * cw[y[i] ? 1 : 0];
+      for (let j = 0; j < d; j++) gw[j] += err * Z[i][j];
+      gb += err;
+    }
+    for (let j = 0; j < d; j++) w[j] -= lr * (gw[j] / n + l2 * w[j]);
+    b -= lr * gb / n;
+  }
+  const r4 = x => Math.round(x * 10000) / 10000;
+  return {
+    version: 1, features: FEATURE_NAMES, mean: mean.map(r4), std: sd.map(r4), w: w.map(r4), b: r4(b),
+    threshold: 0.5, attack: 2, hold: 6, voicedMin: 0.6, loudRatio: 1.9,
+    examples: { talk: pos, other: neg }, trainedAt: Date.now(),
+  };
+}
+
+// Chance (0..1) that a block is part of a conversation.
+export function voiceProb(model, x) {
+  let z = model.b;
+  for (let j = 0; j < model.w.length; j++) z += model.w[j] * (x[j] - model.mean[j]) / model.std[j];
+  return 1 / (1 + Math.exp(-z));
+}
+
+// How the model does on examples: accuracy, how often it would buzz with nobody talking,
+// and how often it would stay still while someone talks.
+export function scoreVoiceModel(model, X, y, threshold = model.threshold) {
+  let ok = 0, fb = 0, negs = 0, miss = 0, poss = 0;
+  X.forEach((x, i) => {
+    const p = voiceProb(model, x) >= threshold;
+    if (p === !!y[i]) ok++;
+    if (y[i]) { poss++; if (!p) miss++; } else { negs++; if (p) fb++; }
+  });
+  return { accuracy: X.length ? ok / X.length : 0, falseBuzz: negs ? fb / negs : 0, missed: poss ? miss / poss : 0, n: X.length };
+}
+
+// Holds every 5th recording back for testing, so the score shows how it does on sounds it hasn't learned from.
+export function splitRecordings(recs) {
+  const train = [], test = [];
+  const seen = { 1: 0, 0: 0 };
+  for (const r of recs) {
+    const k = r.talk ? 1 : 0;
+    seen[k]++;
+    (seen[k] % 5 === 0 ? test : train).push(r);
+  }
+  const has = (list, k) => list.some(r => !!r.talk === !!k);
+  if (!has(test, 1) || !has(test, 0)) return { train: recs, test: recs, heldOut: false };
+  return { train, test, heldOut: true };
+}
+
+// Smooths the model's block-by-block answers: it must hear talking for a few blocks before buzzing starts
+// (no buzz for a single clink), and short gaps between words don't switch it off.
+export class SpeechGate {
+  constructor({ attack = 2, hold = 6 } = {}) { this.attack = attack; this.hold = hold; this.run = 0; this.off = 0; this.on = false; }
+  push(talk) {
+    if (talk) { this.run++; this.off = 0; if (this.run >= this.attack) this.on = true; }
+    else { this.run = 0; if (this.on && ++this.off > this.hold) this.on = false; }
+    return this.on;
+  }
+}

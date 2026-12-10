@@ -2,6 +2,7 @@ import {
   mergeSettings, parseNames, findName, highlightParts, SoundAlerter, Tagger, UnclearWatch, LoudDetector,
   Transcript, SOUND_TYPES, speechScore, speechErrorMessage, QUICK_PHRASES, SHOW_CARDS, DEMO_SCRIPT,
   DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps, voicing, voiceBuzz,
+  VoiceFeatures, voiceProb, SpeechGate,
 } from './core.js';
 
 const MP_VERSION = '1.3.0';
@@ -9,6 +10,7 @@ const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@${MP_VERSIO
 const YAMNET_URL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
 const KEY = 'echolens.settings';
 const HKEY = 'echolens.history';
+const VOICE_MODEL_KEY = 'echolens.voiceModel'; // written by the training lab
 
 const $ = id => document.getElementById(id);
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -406,11 +408,21 @@ function voiceTalking(now) {
 // Lip-reading mode always buzzes with the voice; otherwise the Settings choice decides.
 function feelStyle() { return state.lipMode ? 'voice' : S.voiceFeel ? S.feelStyle : ''; }
 
+// A model trained in the training lab (lab.html) on this phone, if one is switched on there.
+// It tells conversation apart from other noise block by block, which is sharper than the built-in rule.
+let voiceModel = loadJSON(VOICE_MODEL_KEY);
+let voiceGate = new SpeechGate(voiceModel || {});
+const voiceFeats = new VoiceFeatures();
+window.addEventListener('storage', (e) => {
+  if (e.key === VOICE_MODEL_KEY) { voiceModel = loadJSON(VOICE_MODEL_KEY); voiceGate = new SpeechGate(voiceModel || {}); }
+});
+
 function feelVoice(rms, samples, rate) {
   const now = Date.now();
+  const style = feelStyle();
+  if (voiceModel && style === 'voice' && samples) return feelVoiceTrained(rms, samples, rate, now);
   const talking = voiceTalking(now) && !state.speaking;
   const tap = voice.push(rms, talking);
-  const style = feelStyle();
   const free = now > state.alertBuzzUntil; // alerts' own buzz always wins
   if (tap) {
     if (style === 'taps' && free) buzz(tap.ms);
@@ -427,6 +439,24 @@ function feelVoice(rms, samples, rate) {
     if (free) buzz(voiceBuzz(ratio, Math.round(samples.length / rate * 1000)));
     state.buzzing = true;
     showLipVoice(ratio >= 1.9 ? 'loud' : 'on');
+  } else if (state.buzzing) {
+    state.buzzing = false;
+    if (canVibrate && free) navigator.vibrate(0);
+    showLipVoice('');
+  }
+}
+
+function feelVoiceTrained(rms, samples, rate, now) {
+  const f = voiceFeats.push(samples, rate);
+  const talk = voiceGate.push(voiceProb(voiceModel, f) >= voiceModel.threshold) && !state.speaking;
+  if (talk) state.voiceAt = now;
+  voice.push(rms, talk);
+  const free = now > state.alertBuzzUntil;
+  const ratio = rms / voice.base;
+  if (talk && f[2] >= voiceModel.voicedMin) {
+    if (free) buzz(voiceBuzz(ratio >= voiceModel.loudRatio ? 9 : Math.min(ratio, 1.8), Math.round(samples.length / rate * 1000)));
+    state.buzzing = true;
+    showLipVoice(ratio >= voiceModel.loudRatio ? 'loud' : 'on');
   } else if (state.buzzing) {
     state.buzzing = false;
     if (canVibrate && free) navigator.vibrate(0);
@@ -738,7 +768,8 @@ $('replayWelcome').addEventListener('click', () => { close($('settings')); showS
 let eraseArmed = false;
 $('eraseAll').addEventListener('click', () => {
   if (!eraseArmed) { eraseArmed = true; $('eraseAll').textContent = 'Tap again to erase. This can\'t be undone.'; return; }
-  try { localStorage.removeItem(KEY); localStorage.removeItem(HKEY); } catch { /* ignore */ }
+  try { for (const k of [KEY, HKEY, VOICE_MODEL_KEY, 'echolens.lab.recs', 'echolens.lab.model']) localStorage.removeItem(k); } catch { /* ignore */ }
+  voiceModel = null; voiceGate = new SpeechGate();
   S = mergeSettings(null);
   S.onboarded = true; save();
   clearScreen();
@@ -918,6 +949,7 @@ function openLip() {
   $('lipScore').hidden = true;
   $('lipRing').className = '';
   $('lipState').textContent = canVibrate ? 'Waiting for someone to talk' : 'Waiting for someone to talk. This phone can\'t vibrate, so watch the circle at the edge of your view.';
+  $('lipModelNote').hidden = !voiceModel;
   lipTally();
   open($('lip'));
   renderLip();
