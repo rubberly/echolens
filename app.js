@@ -2,7 +2,7 @@ import {
   mergeSettings, parseNames, findName, highlightParts, SoundAlerter, Tagger, UnclearWatch, LoudDetector,
   Transcript, SOUND_TYPES, speechScore, speechErrorMessage, QUICK_PHRASES, SHOW_CARDS, DEMO_SCRIPT,
   DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps, voicing, voiceBuzz,
-  VoiceFeatures, voiceProb, SpeechGate,
+  SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES,
 } from './core.js';
 
 const MP_VERSION = '1.3.0';
@@ -33,7 +33,7 @@ const state = {
   recog: null, recogWanted: false, restarts: [],
   audio: null, classifier: null, classifierState: 'idle', micShared: true,
   wakeLock: null, sessionStart: 0, speaking: false, alertTimer: 0, torchBusy: false,
-  voiceAt: 0, alertBuzzUntil: 0, dotTimer: 0, lipMode: false, buzzing: false, lipShown: 0, lipScore: { got: 0, missed: 0 },
+  voiceAt: 0, alertBuzzUntil: 0, dotTimer: 0, lipMode: false, buzzing: false, lipShown: 0, lipScore: { got: 0, missed: 0 }, mlTalk: false, mlTop: '',
 };
 
 // ---------- small helpers ----------
@@ -390,13 +390,16 @@ function stopAudio() {
 function classify(samples, rate) {
   let results;
   try { results = state.classifier.classify(samples, rate); } catch { return; }
+  // all 521 scores: alerts and tags use the named ones, a trained model uses the whole set
   const best = new Map();
+  const vec = new Float32Array(YAMNET_CLASSES);
   for (const r of results || []) {
     for (const c of (r.classifications && r.classifications[0] && r.classifications[0].categories) || []) {
       if (!best.has(c.categoryName) || best.get(c.categoryName) < c.score) best.set(c.categoryName, c.score);
+      if (c.index >= 0 && c.index < YAMNET_CLASSES && c.score > vec[c.index]) vec[c.index] = c.score;
     }
   }
-  handleCategories([...best].map(([categoryName, score]) => ({ categoryName, score })));
+  handleCategories([...best].map(([categoryName, score]) => ({ categoryName, score })), vec);
 }
 
 // "Feel how people talk": a tap as each word starts, soft or strong by loudness.
@@ -408,14 +411,31 @@ function voiceTalking(now) {
 // Lip-reading mode always buzzes with the voice; otherwise the Settings choice decides.
 function feelStyle() { return state.lipMode ? 'voice' : S.voiceFeel ? S.feelStyle : ''; }
 
+
 // A model trained in the training lab (lab.html) on this phone, if one is switched on there.
-// It tells conversation apart from other noise block by block, which is sharper than the built-in rule.
-let voiceModel = loadJSON(VOICE_MODEL_KEY);
+// It sorts each half second of sound into the types you taught it (Talking, TV, dishes, traffic...),
+// using the AI sound model's 521 scores, and the buzz only runs while the type is Talking.
+function loadVoiceModel() {
+  const m = loadJSON(VOICE_MODEL_KEY);
+  return m && m.version === 2 && Array.isArray(m.classes) ? m : null;
+}
+let voiceModel = loadVoiceModel();
 let voiceGate = new SpeechGate(voiceModel || {});
-const voiceFeats = new VoiceFeatures();
 window.addEventListener('storage', (e) => {
-  if (e.key === VOICE_MODEL_KEY) { voiceModel = loadJSON(VOICE_MODEL_KEY); voiceGate = new SpeechGate(voiceModel || {}); }
+  if (e.key === VOICE_MODEL_KEY) { voiceModel = loadVoiceModel(); voiceGate = new SpeechGate(voiceModel || {}); state.mlTalk = false; }
 });
+
+// Every half second, with the sound model's scores: is this Talking, or another type?
+function classifyType(vec) {
+  if (!voiceModel || !vec) return;
+  const probs = soundTypeProbs(voiceModel, vec);
+  const ti = voiceModel.classes.indexOf(TALKING);
+  let top = 0;
+  for (let c = 1; c < probs.length; c++) if (probs[c] > probs[top]) top = c;
+  state.mlTop = probs[top] >= 0.5 ? voiceModel.classes[top] : '';
+  state.mlTalk = voiceGate.push(ti >= 0 && probs[ti] >= voiceModel.threshold);
+  if (state.mlTalk) state.voiceAt = Date.now();
+}
 
 function feelVoice(rms, samples, rate) {
   const now = Date.now();
@@ -446,25 +466,29 @@ function feelVoice(rms, samples, rate) {
   }
 }
 
+// With a trained model: the model decides WHEN it's conversation (every half second),
+// the voice itself decides the rhythm (each syllable, ~40 ms at a time).
 function feelVoiceTrained(rms, samples, rate, now) {
-  const f = voiceFeats.push(samples, rate);
-  const talk = voiceGate.push(voiceProb(voiceModel, f) >= voiceModel.threshold) && !state.speaking;
-  if (talk) state.voiceAt = now;
+  const talk = state.mlTalk && !state.speaking;
   voice.push(rms, talk);
   const free = now > state.alertBuzzUntil;
   const ratio = rms / voice.base;
-  if (talk && f[2] >= voiceModel.voicedMin) {
+  const v = talk && rms > Math.max(voice.floor * 2, 0.008) ? voicing(samples, rate) : null;
+  if (v && v.clarity >= voiceModel.voicedMin) {
     if (free) buzz(voiceBuzz(ratio >= voiceModel.loudRatio ? 9 : Math.min(ratio, 1.8), Math.round(samples.length / rate * 1000)));
     state.buzzing = true;
     showLipVoice(ratio >= voiceModel.loudRatio ? 'loud' : 'on');
-  } else if (state.buzzing) {
-    state.buzzing = false;
-    if (canVibrate && free) navigator.vibrate(0);
-    showLipVoice('');
+  } else {
+    if (state.buzzing) {
+      state.buzzing = false;
+      if (canVibrate && free) navigator.vibrate(0);
+    }
+    showLipVoice('', talk ? '' : state.mlTop);
   }
 }
 
-function handleCategories(categories) {
+function handleCategories(categories, vec) {
+  classifyType(vec);
   if (speechScore(categories) >= 0.3) state.voiceAt = Date.now();
   const captionsOn = S.captions && state.recogWanted;
   if (S.soundAlerts) {
@@ -481,7 +505,7 @@ function handleCategories(categories) {
 
 async function loadClassifier() {
   if (state.classifier || state.classifierState === 'loading') return;
-  if (!S.soundAlerts && !S.soundTags && !S.voiceFeel && !S.voiceTone) return;
+  if (!S.soundAlerts && !S.soundTags && !S.voiceFeel && !S.voiceTone && !voiceModel && !state.lipMode) return;
   state.classifierState = 'loading';
   renderWatch();
   try {
@@ -489,8 +513,8 @@ async function loadClassifier() {
     const files = await mp.FilesetResolver.forAudioTasks(`${MP_BASE}/wasm`);
     state.classifier = await mp.AudioClassifier.createFromOptions(files, {
       baseOptions: { modelAssetPath: YAMNET_URL },
-      maxResults: 10,
-      scoreThreshold: 0.15,
+      maxResults: -1, // all 521 scores, for a model trained in the lab
+      scoreThreshold: 0,
     });
     state.classifierState = 'ready';
   } catch (err) {
@@ -932,10 +956,10 @@ function renderLip() {
   for (const l of lines) box.appendChild(el('p', '', l.text));
   if (transcript.interim) box.appendChild(el('p', 'lip-interim', transcript.interim));
 }
-function showLipVoice(kind) {
+function showLipVoice(kind, hearing = '') {
   if (!$('lip').open) return;
   $('lipRing').className = kind;
-  $('lipState').textContent = kind ? (kind === 'loud' ? 'Talking loudly' : 'Talking') : 'Pause';
+  $('lipState').textContent = kind ? (kind === 'loud' ? 'Talking loudly' : 'Talking') : hearing ? `Hearing: ${hearing}. Not buzzing` : 'Pause';
 }
 function lipTally() {
   const { got, missed } = state.lipScore;
@@ -950,6 +974,7 @@ function openLip() {
   $('lipRing').className = '';
   $('lipState').textContent = canVibrate ? 'Waiting for someone to talk' : 'Waiting for someone to talk. This phone can\'t vibrate, so watch the circle at the edge of your view.';
   $('lipModelNote').hidden = !voiceModel;
+  if (voiceModel) $('lipModelNote').textContent = `Using your training: ${voiceModel.classes.length} types of sound, buzzing only for Talking.`;
   lipTally();
   open($('lip'));
   renderLip();

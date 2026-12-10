@@ -312,6 +312,17 @@ body.lab-page { display: block; overflow: auto; height: auto; min-height: 100%; 
 #ring.on { background: var(--text); border-color: var(--text); transform: scale(1.4); }
 #ring.loud { background: var(--accent-text); border-color: var(--accent-text); transform: scale(2); }
 .lab-import { display: grid; place-items: center; cursor: pointer; }
+.type-counts { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-weight: 700; }
+.type-counts .need { font-weight: 400; color: var(--attention); }
+.per-type, .type-bars { list-style: none; padding: 0; margin: 6px 0 0; }
+.per-type li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin-bottom: 8px; }
+.per-type li .lab-progress { grid-column: 1 / -1; margin: 4px 0 0; }
+.type-bars li { margin-bottom: 6px; font-size: 15px; color: var(--muted); }
+.type-bars li.talk { color: var(--text); font-weight: 700; }
+.type-bars .lab-progress { margin: 3px 0 0; height: 6px; }
+.type-bars li:not(.talk) .lab-progress div { background: var(--dim); }
+.lab-plain { padding-left: 20px; margin: 6px 0 0; color: var(--muted); }
+.yam-top { font-size: 15px; color: var(--muted); min-height: 1.4em; }
 
 /* History */
 .hist-item { border-top: 1px solid var(--line); padding: 14px 0; }

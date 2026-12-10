@@ -4,7 +4,8 @@ import {
   findName, parseNames, highlightParts, mergeSettings, SoundAlerter, Transcript, LoudDetector,
   speechErrorMessage, isUnsure, editDistance, SOUND_TYPES, DEFAULT_SETTINGS, DEMO_SCRIPT,
   Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT, VoiceFeel, wordTaps, VOICE_TAP_MS, lineToText, voicing, voiceBuzz,
-  VoiceFeatures, trainVoiceModel, voiceProb, scoreVoiceModel, splitRecordings, SpeechGate, FEATURE_NAMES,
+  sparseScores, denseScores, recordingClass, trainSoundTypes, soundTypeProbs, talkingProb, scoreSoundTypes,
+  splitRecordings, SpeechGate, TALKING, YAMNET_CLASSES,
 } from '../core.js';
 
 test('name is found in plain speech', () => {
@@ -298,85 +299,95 @@ test('voice buzz: loud is one steady buzz, quiet is pulsed and lighter than norm
   assert.equal(normal.length % 2, 1, 'pattern ends on a buzz, not a gap');
 });
 
-// ----- made-up audio for the training tests (48 kHz, 2048-sample blocks like the app) -----
+// ----- made-up sound-model scores for the training tests -----
+// Each type lights up its own AudioSet scores (as YAMNet does), with overlap where real sounds overlap:
+// TV has speech in it too, the kitchen has some clinks that look like "glass".
 function rng(s) { return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
-function makeAudio(kind, seconds, seedNum) {
-  const R = rng(seedNum), rate = 48000, n = Math.round(seconds * rate);
-  const out = new Float32Array(n);
-  let phase = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / rate;
-    let x = (R() - 0.5) * 0.004; // room
-    if (kind === 'talk') {
-      // syllables: ~170 ms voiced, ~90 ms gap, pitch wandering 110-220 Hz, loudness varying
-      const syl = Math.floor(t / 0.26), inSyl = (t % 0.26) < 0.17;
-      const f0 = 150 + 50 * Math.sin(syl * 1.7) + 20 * Math.sin(t * 9);
-      phase += 2 * Math.PI * f0 / rate;
-      if (inSyl) {
-        const env = Math.sin(Math.PI * (t % 0.26) / 0.17) * (0.5 + 0.5 * Math.abs(Math.sin(syl * 2.3)));
-        x += env * (0.12 * Math.sin(phase) + 0.06 * Math.sin(2 * phase) + 0.03 * Math.sin(3 * phase));
-      } else if ((t % 0.26) < 0.2 && syl % 3 === 0) x += (R() - 0.5) * 0.05; // an "s" now and then
-    } else if (kind === 'hum') { // fan motor, fridge, a held music note
-      phase += 2 * Math.PI * 220 / rate;
-      x += 0.1 * Math.sin(phase) + 0.05 * Math.sin(2 * phase);
-    } else if (kind === 'noise') { // traffic, running water
-      x += (R() - 0.5) * 0.15;
-    } else if (kind === 'clinks') { // dishes: short sharp hits
-      if ((t % 0.7) < 0.02) x += (R() - 0.5) * 0.6;
-    }
-    out[i] = x;
+const PROFILES = {
+  Talking: { 0: 0.75, 1: 0.35, 2: 0.2 },                 // Speech, Conversation, Narration
+  'TV or music': { 132: 0.6, 0: 0.3, 137: 0.25 },        // Music, some speech, Television
+  'Kitchen and dishes': { 433: 0.4, 435: 0.35, 441: 0.2 },
+  'Fan or air conditioning': { 341: 0.45, 506: 0.3 },
+};
+function frames(type, count, seed) {
+  const R = rng(seed), out = [];
+  for (let f = 0; f < count; f++) {
+    const cats = [];
+    for (const [i, s] of Object.entries(PROFILES[type])) cats.push({ index: Number(i), score: Math.max(0, Math.min(1, s + (R() - 0.5) * 0.4)) });
+    for (let k = 0; k < 6; k++) cats.push({ index: Math.floor(R() * 521), score: R() * 0.15 }); // background clutter
+    out.push(sparseScores(cats));
   }
   return out;
 }
-function featureRows(kind, seconds, seedNum) {
-  const a = makeAudio(kind, seconds, seedNum), vf = new VoiceFeatures(), rows = [];
-  for (let i = 0; i + 2048 <= a.length; i += 2048) rows.push(vf.push(a.subarray(i, i + 2048), 48000));
-  return rows.slice(12);
+function recordingsOf(perType, seed) {
+  const recs = [];
+  for (const type of Object.keys(PROFILES)) {
+    for (let k = 0; k < perType; k++) {
+      recs.push({ talk: type === TALKING, kind: type === TALKING ? 'One person, close' : type, frames: frames(type, 15, seed++) });
+    }
+  }
+  return recs;
 }
+const examples = list => {
+  const X = [], labels = [];
+  for (const r of list) for (const f of r.frames) { X.push(denseScores(f)); labels.push(recordingClass(r)); }
+  return { X, labels };
+};
 
-test('voice features: one number per feature, and talk has a syllable beat that a steady hum lacks', () => {
-  const talk = featureRows('talk', 3, 3), hum = featureRows('hum', 3, 4);
-  assert.equal(talk[0].length, FEATURE_NAMES.length);
-  const avg = (rows, j) => rows.reduce((s, r) => s + r[j], 0) / rows.length;
-  assert.ok(avg(talk, 6) > avg(hum, 6) * 3, `beat talk ${avg(talk, 6)} vs hum ${avg(hum, 6)}`);
+test('sound-model scores are stored small and come back the same', () => {
+  const s = sparseScores([{ index: 3, score: 0.5 }, { index: 1, score: 0.001 }, { index: 520, score: 0.12345 }]);
+  assert.deepEqual(s, [[3, 0.5], [520, 0.123]]);
+  const d = denseScores(s);
+  assert.equal(d.length, YAMNET_CLASSES);
+  assert.ok(Math.abs(d[520] - 0.123) < 1e-6);
+  assert.equal(d[1], 0);
 });
 
-test('training learns talk from hum, noise and clinks, on recordings it never saw', () => {
-  const recs = [];
-  let seedN = 11;
-  for (let k = 0; k < 5; k++) {
-    recs.push({ talk: true, rows: featureRows('talk', 4, seedN++) });
-    for (const kind of ['hum', 'noise', 'clinks']) recs.push({ talk: false, rows: featureRows(kind, 4, seedN++) });
-  }
+test('every kind of talking is one type; other sounds are their own types', () => {
+  assert.equal(recordingClass({ talk: true, kind: 'Across a table' }), TALKING);
+  assert.equal(recordingClass({ talk: false, kind: 'TV or music' }), 'TV or music');
+});
+
+test('training sorts talking, TV, dishes and fan apart, on recordings it never saw', () => {
+  const recs = recordingsOf(8, 50);
   const split = splitRecordings(recs);
   assert.equal(split.heldOut, true);
-  const rows = list => { const X = [], y = []; for (const r of list) for (const x of r.rows) { X.push(x); y.push(r.talk ? 1 : 0); } return { X, y }; };
-  const tr = rows(split.train), te = rows(split.test);
-  const model = trainVoiceModel(tr.X, tr.y);
-  const s = scoreVoiceModel(model, te.X, te.y);
-  assert.ok(s.accuracy >= 0.85, JSON.stringify(s));
-  assert.ok(s.falseBuzz <= 0.1, 'rarely buzzes for noise: ' + JSON.stringify(s));
-  const p = voiceProb(model, te.X[0]);
-  assert.ok(p >= 0 && p <= 1);
-  assert.equal(model.w.length, FEATURE_NAMES.length);
-  assert.ok(JSON.stringify(model).length < 2000, 'small enough to store and share');
+  const tr = examples(split.train), te = examples(split.test);
+  const model = trainSoundTypes(tr.X, tr.labels);
+  assert.equal(model.classes[0], TALKING, 'Talking listed first');
+  assert.equal(model.classes.length, 4);
+  const s = scoreSoundTypes(model, te.X, te.labels);
+  assert.ok(s.accuracy >= 0.9, JSON.stringify({ acc: s.accuracy, mix: s.mixups }));
+  assert.ok(s.falseBuzz <= 0.08, 'TV with speech in it mostly does not buzz: ' + s.falseBuzz);
+  assert.ok(s.missed <= 0.1, 'talking is caught: ' + s.missed);
+  for (const c of s.perClass) assert.ok(c.right >= 0.8, `${c.name} ${c.right}`);
+  const p = soundTypeProbs(model, te.X[0]);
+  assert.ok(Math.abs(p.reduce((a, b) => a + b, 0) - 1) < 1e-9, 'chances add up to 100%');
+  assert.ok(talkingProb(model, denseScores(frames(TALKING, 1, 999)[0])) > 0.5);
+  assert.ok(talkingProb(model, denseScores(frames('Fan or air conditioning', 1, 998)[0])) < 0.5);
+  assert.ok(JSON.stringify(model).length < 60000, 'small enough to store on the phone');
 });
 
-test('split keeps every 5th recording for testing, or reuses all when there are too few', () => {
-  const few = [{ talk: true }, { talk: false }];
-  assert.equal(splitRecordings(few).heldOut, false);
-  const many = Array.from({ length: 10 }, (_, i) => ({ talk: i % 2 === 0 }));
-  const s = splitRecordings(many);
-  assert.equal(s.test.length, 2);
-  assert.equal(s.train.length, 8);
+test('the results name what it mixes up', () => {
+  const model = trainSoundTypes(...Object.values(examples(recordingsOf(3, 7))), { epochs: 5 });
+  const s = scoreSoundTypes(model, ...Object.values(examples(recordingsOf(1, 900))));
+  for (const m of s.mixups) assert.ok(m.was !== m.heardAs && m.times > 0);
+  assert.equal(s.confusion.length, model.classes.length);
 });
 
-test('speech gate: needs a few blocks to start, rides over short gaps, then stops', () => {
-  const g = new SpeechGate({ attack: 2, hold: 3 });
-  assert.equal(g.push(true), false, 'one block is not enough (a single clink)');
+test('split holds back every 4th recording of each type, or uses all when there are too few', () => {
+  assert.equal(splitRecordings([{ talk: true, kind: 'a' }, { talk: false, kind: 'Fan' }]).heldOut, false);
+  const s = splitRecordings(recordingsOf(4, 1));
+  assert.equal(s.heldOut, true);
+  assert.equal(s.test.length, 4);
+  assert.equal(s.train.length, 12);
+});
+
+test('speech gate: starts on talking, rides over short pauses, then stops', () => {
+  const g = new SpeechGate({ attack: 2, hold: 2 });
+  assert.equal(g.push(true), false, 'one half-second is not enough');
   assert.equal(g.push(true), true);
-  assert.equal(g.push(false), true, 'gap between words');
-  assert.equal(g.push(false), true);
+  assert.equal(g.push(false), true, 'pause between words');
   assert.equal(g.push(false), true);
   assert.equal(g.push(false), false, 'longer silence stops it');
 });

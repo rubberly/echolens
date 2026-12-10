@@ -507,129 +507,164 @@ export const DEMO_SCRIPT = [
   { at: 18500, end: true },
 ];
 
-// ---------- training the lip-reading buzz ----------
-// The training lab records labeled examples (someone talking / anything else), learns a small model
-// that tells conversation apart from other noise, and the lip-reading buzz then only follows conversation.
+// ---------- training the lip-reading buzz (machine learning) ----------
+// Transfer learning: YAMNet, a neural network trained on millions of sound clips, describes every
+// half second of sound as 521 scores (speech, music, dishes, engine, fan, ...). The training lab records
+// labeled examples of each type of sound in your own places, and trains a classifier on top of those
+// scores that sorts sound into your types. The lip-reading buzz only runs while the type is Talking.
 
-export const FEATURE_NAMES = ['loudness', 'above the room', 'humming', 'pitch', 'hiss', 'low tones', 'syllable beat', 'pitch movement'];
+export const YAMNET_CLASSES = 521;
+export const TALKING = 'Talking';
 
-function std(a) {
-  if (a.length < 2) return 0;
-  const m = a.reduce((s, x) => s + x, 0) / a.length;
-  return Math.sqrt(a.reduce((s, x) => s + (x - m) * (x - m), 0) / a.length);
+// Keeps only the scores that matter (most of the 521 are near zero), so recordings stay small.
+// categories: [{ index, score }] from the sound model. Returns [[index, score], ...].
+export function sparseScores(categories, min = 0.005) {
+  const out = [];
+  for (const c of categories || []) if (c.score >= min) out.push([c.index, Math.round(c.score * 1000) / 1000]);
+  return out.sort((a, b) => a[0] - b[0]);
 }
 
-// Describes each short block of audio (about 40 ms) with numbers the model learns from.
-// Keeps a little history, because speech has a beat (syllables 4-8 times a second) and a moving pitch,
-// while most noise is steady or random.
-export class VoiceFeatures {
-  constructor() { this.floor = 0.005; this.logs = []; this.pitches = []; this.lp = 0; this.quiet = 0; }
-  push(samples, rate) {
-    const n = samples.length;
-    const a = Math.exp(-2 * Math.PI * 1000 / rate); // keeps sound below about 1 kHz
-    let sum = 0, low = 0, zc = 0;
-    for (let i = 0; i < n; i++) {
-      const x = samples[i];
-      sum += x * x;
-      if (i && (x >= 0) !== (samples[i - 1] >= 0)) zc++;
-      this.lp = (1 - a) * x + a * this.lp;
-      low += this.lp * this.lp;
-    }
-    const rms = Math.sqrt(sum / n);
-    this.floor = rms < this.floor ? this.floor * 0.9 + rms * 0.1 : this.floor * 0.995 + rms * 0.005;
-    const v = rms > 0.002 ? voicing(samples, rate) : { clarity: 0, pitch: 0 };
-    const lr = Math.log10(rms + 1e-6);
-    this.logs.push(lr);
-    if (this.logs.length > 12) this.logs.shift();
-    if (v.clarity >= 0.5) {
-      this.quiet = 0;
-      this.pitches.push(v.pitch);
-      if (this.pitches.length > 12) this.pitches.shift();
-    } else if (++this.quiet > 12) this.pitches = []; // half a second with no voice: start fresh
-    return [
-      lr,
-      Math.log10((rms + 1e-6) / (this.floor + 1e-6)),
-      v.clarity,
-      v.clarity >= 0.5 ? v.pitch / 400 : 0,
-      zc / n,
-      sum > 0 ? low / sum : 0,
-      std(this.logs),
-      this.pitches.length >= 3 ? std(this.pitches) / 100 : 0,
-    ].map(x => Math.round(x * 10000) / 10000);
-  }
+export function denseScores(sparse, n = YAMNET_CLASSES) {
+  const v = new Float32Array(n);
+  for (const [i, s] of sparse || []) if (i >= 0 && i < n) v[i] = s;
+  return v;
 }
 
-// Logistic regression, trained on this phone. X: feature rows, y: 1 = conversation, 0 = anything else.
-// Classes are weighted equally, so recording more noise than talk (or the other way) doesn't tip it.
-export function trainVoiceModel(X, y, { epochs = 400, lr = 0.2, l2 = 0.001 } = {}) {
-  const n = X.length, d = X[0].length;
-  const mean = new Array(d).fill(0), sd = new Array(d).fill(0);
-  for (const r of X) for (let j = 0; j < d; j++) mean[j] += r[j] / n;
-  for (const r of X) for (let j = 0; j < d; j++) sd[j] += (r[j] - mean[j]) ** 2 / n;
-  for (let j = 0; j < d; j++) sd[j] = Math.sqrt(sd[j]) || 1;
-  const Z = X.map(r => r.map((v, j) => (v - mean[j]) / sd[j]));
-  const pos = y.filter(Boolean).length, neg = n - pos;
-  const cw = [n / (2 * Math.max(1, neg)), n / (2 * Math.max(1, pos))];
-  const w = new Array(d).fill(0);
-  let b = 0;
+// Which sound type a recording teaches: every kind of talking is one type, Talking.
+export function recordingClass(r) { return r.talk ? TALKING : r.kind; }
+
+// Softmax regression (a one-layer neural network) on the sound model's scores.
+// X: dense score vectors, labels: class names. Only the scores that are ever active in the examples
+// are used (up to maxDims, the most varied ones), which keeps training fast on a phone.
+// Types are weighted equally, so recording more of one type doesn't tip the answers toward it.
+export function trainSoundTypes(X, labels, { epochs = 250, lr = 0.5, l2 = 0.002, maxDims = 160 } = {}) {
+  const classes = [...new Set(labels)].sort((a, b) => (a === TALKING ? -1 : b === TALKING ? 1 : a.localeCompare(b)));
+  const K = classes.length, n = X.length, D = X[0].length;
+  const y = labels.map(l => classes.indexOf(l));
+
+  // choose the inputs: scores that move between examples
+  const mean0 = new Float64Array(D), var0 = new Float64Array(D);
+  for (const x of X) for (let j = 0; j < D; j++) mean0[j] += x[j] / n;
+  for (const x of X) for (let j = 0; j < D; j++) var0[j] += (x[j] - mean0[j]) ** 2 / n;
+  const dims = [...Array(D).keys()].filter(j => var0[j] > 1e-6).sort((a, b) => var0[b] - var0[a]).slice(0, maxDims).sort((a, b) => a - b);
+  const d = dims.length;
+  const mean = dims.map(j => mean0[j]), sd = dims.map(j => Math.sqrt(var0[j]) || 1);
+  const Z = X.map(x => dims.map((j, k) => (x[j] - mean[k]) / sd[k]));
+
+  const count = new Array(K).fill(0);
+  y.forEach(c => count[c]++);
+  const cw = count.map(c => n / (K * Math.max(1, c)));
+  const W = Array.from({ length: K }, () => new Float64Array(d));
+  const b = new Float64Array(K);
+  const p = new Float64Array(K);
   for (let e = 0; e < epochs; e++) {
-    const gw = new Array(d).fill(0);
-    let gb = 0;
+    const gW = Array.from({ length: K }, () => new Float64Array(d));
+    const gb = new Float64Array(K);
     for (let i = 0; i < n; i++) {
-      let z = b;
-      for (let j = 0; j < d; j++) z += w[j] * Z[i][j];
-      const err = (1 / (1 + Math.exp(-z)) - y[i]) * cw[y[i] ? 1 : 0];
-      for (let j = 0; j < d; j++) gw[j] += err * Z[i][j];
-      gb += err;
+      const z = Z[i];
+      let mx = -Infinity;
+      for (let c = 0; c < K; c++) {
+        let s = b[c];
+        const w = W[c];
+        for (let k = 0; k < d; k++) s += w[k] * z[k];
+        p[c] = s;
+        if (s > mx) mx = s;
+      }
+      let sum = 0;
+      for (let c = 0; c < K; c++) { p[c] = Math.exp(p[c] - mx); sum += p[c]; }
+      const wt = cw[y[i]];
+      for (let c = 0; c < K; c++) {
+        const g = (p[c] / sum - (c === y[i] ? 1 : 0)) * wt;
+        if (!g) continue;
+        const gw = gW[c];
+        for (let k = 0; k < d; k++) gw[k] += g * z[k];
+        gb[c] += g;
+      }
     }
-    for (let j = 0; j < d; j++) w[j] -= lr * (gw[j] / n + l2 * w[j]);
-    b -= lr * gb / n;
+    for (let c = 0; c < K; c++) {
+      for (let k = 0; k < d; k++) W[c][k] -= lr * (gW[c][k] / n + l2 * W[c][k]);
+      b[c] -= lr * gb[c] / n;
+    }
   }
   const r4 = x => Math.round(x * 10000) / 10000;
   return {
-    version: 1, features: FEATURE_NAMES, mean: mean.map(r4), std: sd.map(r4), w: w.map(r4), b: r4(b),
-    threshold: 0.5, attack: 2, hold: 6, voicedMin: 0.6, loudRatio: 1.9,
-    examples: { talk: pos, other: neg }, trainedAt: Date.now(),
+    version: 2, kind: 'sound-types', classes, dims, mean: mean.map(r4), std: sd.map(r4),
+    W: W.map(w => Array.from(w, r4)), b: Array.from(b, r4),
+    threshold: 0.5, attack: 1, hold: 2, voicedMin: 0.6, loudRatio: 1.9,
+    examples: Object.fromEntries(classes.map((c, i) => [c, count[i]])), trainedAt: Date.now(),
   };
 }
 
-// Chance (0..1) that a block is part of a conversation.
-export function voiceProb(model, x) {
-  let z = model.b;
-  for (let j = 0; j < model.w.length; j++) z += model.w[j] * (x[j] - model.mean[j]) / model.std[j];
-  return 1 / (1 + Math.exp(-z));
-}
-
-// How the model does on examples: accuracy, how often it would buzz with nobody talking,
-// and how often it would stay still while someone talks.
-export function scoreVoiceModel(model, X, y, threshold = model.threshold) {
-  let ok = 0, fb = 0, negs = 0, miss = 0, poss = 0;
-  X.forEach((x, i) => {
-    const p = voiceProb(model, x) >= threshold;
-    if (p === !!y[i]) ok++;
-    if (y[i]) { poss++; if (!p) miss++; } else { negs++; if (p) fb++; }
-  });
-  return { accuracy: X.length ? ok / X.length : 0, falseBuzz: negs ? fb / negs : 0, missed: poss ? miss / poss : 0, n: X.length };
-}
-
-// Holds every 5th recording back for testing, so the score shows how it does on sounds it hasn't learned from.
-export function splitRecordings(recs) {
-  const train = [], test = [];
-  const seen = { 1: 0, 0: 0 };
-  for (const r of recs) {
-    const k = r.talk ? 1 : 0;
-    seen[k]++;
-    (seen[k] % 5 === 0 ? test : train).push(r);
+// Chance of each sound type for one half second of sound (dense scores). Same order as model.classes.
+export function soundTypeProbs(model, x) {
+  const K = model.classes.length, p = new Array(K);
+  let mx = -Infinity;
+  for (let c = 0; c < K; c++) {
+    let s = model.b[c];
+    const w = model.W[c];
+    for (let k = 0; k < model.dims.length; k++) s += w[k] * (x[model.dims[k]] - model.mean[k]) / model.std[k];
+    p[c] = s;
+    if (s > mx) mx = s;
   }
-  const has = (list, k) => list.some(r => !!r.talk === !!k);
-  if (!has(test, 1) || !has(test, 0)) return { train: recs, test: recs, heldOut: false };
-  return { train, test, heldOut: true };
+  let sum = 0;
+  for (let c = 0; c < K; c++) { p[c] = Math.exp(p[c] - mx); sum += p[c]; }
+  return p.map(v => v / sum);
 }
 
-// Smooths the model's block-by-block answers: it must hear talking for a few blocks before buzzing starts
-// (no buzz for a single clink), and short gaps between words don't switch it off.
+export function talkingProb(model, x) {
+  const i = model.classes.indexOf(TALKING);
+  return i < 0 ? 0 : soundTypeProbs(model, x)[i];
+}
+
+// How the model does on examples: overall, per type, which types it mixes up,
+// how often it would buzz with nobody talking, and how often it would miss talking.
+export function scoreSoundTypes(model, X, labels, threshold = model.threshold) {
+  const K = model.classes.length;
+  const confusion = Array.from({ length: K }, () => new Array(K).fill(0));
+  let ok = 0, fb = 0, negs = 0, miss = 0, poss = 0;
+  const ti = model.classes.indexOf(TALKING);
+  X.forEach((x, i) => {
+    const p = soundTypeProbs(model, x);
+    let top = 0;
+    for (let c = 1; c < K; c++) if (p[c] > p[top]) top = c;
+    const truth = model.classes.indexOf(labels[i]);
+    if (truth < 0) return;
+    confusion[truth][top]++;
+    if (truth === top) ok++;
+    const buzz = ti >= 0 && p[ti] >= threshold;
+    if (truth === ti) { poss++; if (!buzz) miss++; } else { negs++; if (buzz) fb++; }
+  });
+  const perClass = model.classes.map((name, c) => {
+    const total = confusion[c].reduce((a, v) => a + v, 0);
+    return { name, total, right: total ? confusion[c][c] / total : 0 };
+  });
+  const mixups = [];
+  for (let a = 0; a < K; a++) for (let c = 0; c < K; c++) {
+    if (a !== c && confusion[a][c]) mixups.push({ was: model.classes[a], heardAs: model.classes[c], times: confusion[a][c] });
+  }
+  mixups.sort((m1, m2) => m2.times - m1.times);
+  const n = confusion.flat().reduce((a, v) => a + v, 0);
+  return { accuracy: n ? ok / n : 0, falseBuzz: negs ? fb / negs : 0, missed: poss ? miss / poss : 0, perClass, mixups, confusion, n };
+}
+
+// Holds back every 4th recording of each type for testing, so the score shows how it does on sound
+// it hasn't learned from. With too few recordings it tests on everything (and says so).
+export function splitRecordings(recs, classOf = recordingClass) {
+  const train = [], test = [], seen = {};
+  for (const r of recs) {
+    const k = classOf(r);
+    seen[k] = (seen[k] || 0) + 1;
+    (seen[k] % 4 === 0 ? test : train).push(r);
+  }
+  const types = Object.keys(seen);
+  const ok = types.length >= 2 && types.every(t => test.some(r => classOf(r) === t) && train.some(r => classOf(r) === t));
+  return ok ? { train, test, heldOut: true } : { train: recs, test: recs, heldOut: false };
+}
+
+// Smooths the model's answers (one every half second): it must hear talking for `attack` answers before
+// buzzing starts, and `hold` answers of something else are ridden over, so pauses between words don't stop it.
 export class SpeechGate {
-  constructor({ attack = 2, hold = 6 } = {}) { this.attack = attack; this.hold = hold; this.run = 0; this.off = 0; this.on = false; }
+  constructor({ attack = 1, hold = 2 } = {}) { this.attack = attack; this.hold = hold; this.run = 0; this.off = 0; this.on = false; }
   push(talk) {
     if (talk) { this.run++; this.off = 0; if (this.run >= this.attack) this.on = true; }
     else { this.run = 0; if (this.on && ++this.off > this.hold) this.on = false; }

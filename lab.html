@@ -15,8 +15,8 @@
 <body data-theme="dark" class="lab-page">
 <header class="lab-head">
   <p class="lab-kicker">EchoLens · training, not for app users</p>
-  <h1>Train the lip-reading buzz</h1>
-  <p class="lab-lead">Teach the phone what a conversation sounds like, so it buzzes along with people talking and stays still for everything else: TV, dishes, traffic, the phone in your pocket.</p>
+  <h1>Teach it the sounds of a conversation</h1>
+  <p class="lab-lead">An AI sound model (YAMNet, trained on millions of clips) describes every half second of sound as 521 scores. Here you record examples of each type of sound in your own places, and train a classifier on top of it to sort them: talking, TV, dishes, traffic, fan. Lip-reading mode then buzzes only for <strong>Talking</strong>.</p>
   <div class="row">
     <button class="primary grow" id="micBtn">Turn on the microphone</button>
     <a class="secondary lab-link" href="./">Back to the app</a>
@@ -27,12 +27,12 @@
 <main class="lab-main">
   <section class="lab-card" aria-labelledby="h1s">
     <p class="step-num">Step 1</p>
-    <h2 id="h1s">Record examples</h2>
-    <p class="hint">Each recording is 8 seconds. Get at least 6 of each, as different as you can: different people, distances and rooms. Nothing is kept as sound, only measurements of it.</p>
+    <h2 id="h1s">Record each type of sound</h2>
+    <p class="hint">8 seconds each. Get at least 4 recordings of every type you add, as different as you can (people, distances, rooms). Only the sound model's scores are kept, never the sound.</p>
 
     <div class="lab-rec">
       <div class="lab-rec-col">
-        <label class="field"><span>Someone talking</span>
+        <label class="field"><span>Talking</span>
           <select id="talkKind">
             <option>One person, close</option><option>Across a table</option><option>Two people talking</option>
             <option>Quiet voice</option><option>Loud voice</option><option>Phone or video call</option><option>Talking with noise behind</option>
@@ -41,20 +41,20 @@
         <button class="primary" id="recTalk">Record talking</button>
       </div>
       <div class="lab-rec-col">
-        <label class="field"><span>Not talking</span>
+        <label class="field"><span>Another type of sound</span>
           <select id="otherKind">
             <option>Quiet room</option><option>TV or music</option><option>Kitchen and dishes</option><option>Traffic or outside</option>
-            <option>Typing or touching the phone</option><option>Footsteps and doors</option><option>Fan or air conditioning</option><option>Other noise</option>
+            <option>Typing or touching the phone</option><option>Footsteps and doors</option><option>Fan or air conditioning</option><option>Water running</option>
           </select>
         </label>
-        <button class="secondary" id="recOther">Record not talking</button>
+        <button class="secondary" id="recOther">Record this type</button>
       </div>
     </div>
     <div class="lab-progress" aria-hidden="true"><div id="recBar"></div></div>
     <p id="recNote" class="hint" aria-live="polite"></p>
-    <p id="counts" class="lab-counts"></p>
+    <ul id="typeCounts" class="type-counts"></ul>
     <details class="lab-details">
-      <summary>Recordings</summary>
+      <summary>All recordings</summary>
       <ul id="recList" class="lab-list"></ul>
     </details>
   </section>
@@ -64,23 +64,28 @@
     <h2 id="h2s">Train</h2>
     <button class="primary" id="trainBtn" disabled>Train on my recordings</button>
     <p id="trainNote" class="hint" aria-live="polite"></p>
-    <div id="results" class="lab-results" hidden>
-      <div class="stat"><span class="big" id="rAcc">—</span><span>right overall</span></div>
-      <div class="stat"><span class="big" id="rFalse">—</span><span>buzzes when nobody talks</span></div>
-      <div class="stat"><span class="big" id="rMiss">—</span><span>still while someone talks</span></div>
+    <div id="results" hidden>
+      <div class="lab-results">
+        <div class="stat"><span class="big" id="rAcc">—</span><span>types right</span></div>
+        <div class="stat"><span class="big" id="rFalse">—</span><span>buzzes when nobody talks</span></div>
+        <div class="stat"><span class="big" id="rMiss">—</span><span>misses talking</span></div>
+      </div>
+      <p id="testedOn" class="hint"></p>
+      <h3>Each type</h3>
+      <ul id="perType" class="per-type"></ul>
+      <h3>What it mixes up</h3>
+      <ul id="mixups" class="lab-plain"></ul>
     </div>
-    <p id="testedOn" class="hint"></p>
-    <p id="clues" class="hint"></p>
 
     <h3>Fine-tune</h3>
-    <label class="field"><span>How sure before it buzzes: <strong id="thOut"></strong></span>
-      <input id="th" type="range" min="0.2" max="0.95" step="0.05">
+    <label class="field"><span>How sure it must be that it's talking: <strong id="thOut"></strong></span>
+      <input id="th" type="range" min="0.3" max="0.95" step="0.05">
     </label>
-    <label class="field"><span>Talking must last <strong id="atOut"></strong> before buzzing starts</span>
-      <input id="at" type="range" min="1" max="8" step="1">
+    <label class="field"><span>Starts buzzing after <strong id="atOut"></strong> of talking</span>
+      <input id="at" type="range" min="1" max="4" step="1">
     </label>
-    <label class="field"><span>Keep going through gaps up to <strong id="hoOut"></strong></span>
-      <input id="ho" type="range" min="0" max="15" step="1">
+    <label class="field"><span>Keeps going through pauses up to <strong id="hoOut"></strong></span>
+      <input id="ho" type="range" min="0" max="6" step="1">
     </label>
     <label class="field"><span>Buzz on voice "humming" above <strong id="vmOut"></strong></span>
       <input id="vm" type="range" min="0.3" max="0.9" step="0.05">
@@ -93,16 +98,17 @@
   <section class="lab-card" aria-labelledby="h3s">
     <p class="step-num">Step 3</p>
     <h2 id="h3s">Try it live</h2>
-    <p class="hint">Talk, then make other noise. Watch whether the circle follows only the talking.</p>
+    <p class="hint">Talk, then make other sounds. The bars show which type it thinks it hears. The circle shows when it would buzz.</p>
     <div class="lab-live">
       <div class="lip-pulse" aria-hidden="true"><span id="ring"></span></div>
       <div class="lab-meter-wrap">
-        <p class="label">Conversation: <strong id="probOut">—</strong></p>
-        <div class="lab-progress"><div id="probBar"></div></div>
-        <p class="label">Last 10 seconds, time spent buzzing</p>
-        <p class="lab-compare">Before training: <strong id="oldPct">—</strong> · Trained: <strong id="newPct">—</strong></p>
+        <p class="label">Your types</p>
+        <ul id="liveTypes" class="type-bars"><li class="hint">Train first.</li></ul>
       </div>
     </div>
+    <p class="label">The AI sound model hears</p>
+    <p id="yamTop" class="yam-top">—</p>
+    <p class="lab-compare">Last 10 seconds buzzing — before training: <strong id="oldPct">—</strong> · trained: <strong id="newPct">—</strong></p>
     <label class="toggle"><input type="checkbox" id="labBuzz"><span>Buzz this phone while trying</span></label>
   </section>
 
@@ -116,7 +122,7 @@
       <label class="secondary grow lab-import" tabindex="0">Import<input id="importFile" type="file" accept="application/json,.json" class="sr-only" tabindex="-1"></label>
       <button class="danger grow" id="wipeBtn">Erase</button>
     </div>
-    <p class="hint">Export saves your recordings and the trained model as a file. Send it to your developer to build it into the app for everyone.</p>
+    <p class="hint">Export saves your recordings and the trained model as a file. Send it to your developer to build it into the app for everyone. Recordings from other phones can be imported and trained together.</p>
   </section>
 </main>
 
