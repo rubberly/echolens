@@ -338,6 +338,8 @@ function genFrames(type, count, s) {
     'TV or music': { 132: 0.6, 0: 0.3, 137: 0.25 },
     'Kitchen and dishes': { 433: 0.4, 435: 0.35, 441: 0.2 },
     'Fan or air conditioning': { 341: 0.45, 506: 0.3 },
+    'Doorbell or knock': { 349: 0.6, 350: 0.3, 353: 0.2 },
+    Laughter: { 13: 0.6, 14: 0.3, 16: 0.2 },
   }[type];
   const out = [];
   for (let f = 0; f < count; f++) {
@@ -420,7 +422,7 @@ function voicedBlock() {
 
   await page.click('#useIt');
   const used = await page.evaluate(() => JSON.parse(localStorage.getItem('echolens.voiceModel')));
-  check('"Use this training" hands the model to the app', used && used.version === 2 && used.classes.length === 4);
+  check('"Use this training" hands the model to the app', used && used.version === 3 && used.roles.Talking.role === 'talk' && used.classes.length === 4);
 
   // the app's lip-reading mode now uses it
   await page.goto(BASE + '?nosw=1', { waitUntil: 'networkidle0' });
@@ -449,6 +451,84 @@ function voicedBlock() {
     appFeel.fan.buzzes === 0 && appFeel.dishes.buzzes === 0 && /Hearing: Fan/.test(appFeel.fan.state), JSON.stringify(appFeel));
   await shot(page, '23-lip-trained');
   check('no JavaScript errors (lab)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  await page.ctx.close();
+}
+
+// ---------- 3b2. The lab trains every part: alerts, caption tags, everyday noise, your name ----------
+{
+  const page = await phonePage();
+  await page.goto(BASE + 'lab.html', { waitUntil: 'networkidle0' });
+  const groups = await page.$$eval('#otherKind optgroup', gs => gs.map(g => g.label + ':' + g.children.length));
+  check('lab offers alerts, caption tags and everyday noise to record', groups.length === 3 && groups.some(g => /^Alerts:8/.test(g)) && groups.some(g => /^Caption tags:6/.test(g)), groups.join(' | '));
+  await page.select('#otherKind', 'Doorbell or knock');
+  check('lab says what a type will do', /door alert/.test(await text(page, '#otherRole')), await text(page, '#otherRole'));
+
+  await page.evaluate(`window.genFrames = ${genFrames.toString()}`);
+  await page.evaluate(() => {
+    const recs = [];
+    let seed = 701;
+    for (const type of ['Talking', 'Doorbell or knock', 'Laughter', 'Fan or air conditioning']) {
+      for (let k = 0; k < 6; k++) recs.push({ id: seed, talk: type === 'Talking', kind: type === 'Talking' ? 'Across a table' : type, cls: type, at: Date.now(), frames: window.genFrames(type, 10, seed++) });
+    }
+    localStorage.setItem('echolens.lab.recs', JSON.stringify(recs));
+  });
+  await page.reload({ waitUntil: 'networkidle0' });
+  await page.click('#trainBtn');
+  for (let i = 0; i < 30 && !(await visible(page, '#results')); i++) await sleep(300);
+  check('results say what each type does', /Doorbell or knock → someone at the door alert/.test(await text(page, '#perType')) && /Laughter → \[laughter\] in captions/.test(await text(page, '#perType')),
+    await text(page, '#perType'));
+
+  await page.evaluate(`window.genFrames = ${genFrames.toString()}`);
+  const live = await page.evaluate(async () => {
+    const { denseScores } = await import('./core.js');
+    const hear = (type, seed) => { for (const f of window.genFrames(type, 4, seed)) window.__lab.onFrame(denseScores(f), f.map(([index, score]) => ({ index, score }))); };
+    hear('Doorbell or knock', 7101); hear('Laughter', 7102); hear('Fan or air conditioning', 7103);
+    return document.getElementById('liveEvents').textContent;
+  });
+  check('live: the lab shows the doorbell alert, the laughter tag and the fan left alone',
+    /Alert: Someone at the door/.test(live) && /Caption tag: \[laughter\]/.test(live) && /Left alone: Fan/.test(live), live);
+  await shot(page, '25-lab-every-part');
+  await page.click('#useIt');
+
+  // your name: tap the words the captions used for it
+  await page.$eval('#nameIn', el => { el.value = ''; });
+  await page.type('#nameIn', 'Lucas');
+  await page.evaluate(() => window.__lab.nameHeard('hey Lou cuss dinner is ready'));
+  const chips = await page.$$('#nameHeard .name-row button');
+  await chips[1].click(); await chips[2].click();
+  await page.click('#nameSave');
+  const names = await page.evaluate(() => JSON.parse(localStorage.getItem('echolens.settings')).names);
+  check('name step adds how captions spelled your name to name alerts', names.includes('Lucas') && names.includes('Lou cuss'), JSON.stringify(names));
+  await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+  const axeEvery = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(x => `${x.id}: ${x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
+  check('no WCAG AA problems in the lab (alerts, tags, name step)', axeEvery.length === 0, axeEvery.join(' | '));
+
+  // the app: the trained doorbell raises its alert, laughter becomes a tag, the name spelling alerts
+  await page.goto(BASE + '?nosw=1', { waitUntil: 'networkidle0' });
+  await page.evaluate(() => { const d = document.getElementById('welcome'); if (d.open) d.close(); });
+  await page.evaluate(`window.genFrames = ${genFrames.toString()}`);
+  const app = await page.evaluate(async () => {
+    const { denseScores } = await import('./core.js');
+    const E = window.__echo;
+    E.S.soundAlerts = true; E.S.soundTags = true; E.S.alertTypes.water = true;
+    const feed = (type, seed) => { for (const f of window.genFrames(type, 3, seed)) E.handleCategories([], denseScores(f)); };
+    feed('Doorbell or knock', 7201);
+    const alert = document.getElementById('alertTitle').textContent;
+    document.getElementById('alert').hidden = true;
+    feed('Laughter', 7202);
+    const tags = document.getElementById('captions').textContent;
+    // a fan that the built-in rules would call "water running": the training knows it's the fan
+    document.getElementById('alertTitle').textContent = '';
+    for (const f of window.genFrames('Fan or air conditioning', 4, 7203)) E.handleCategories([{ categoryName: 'Water tap, faucet', score: 0.9, index: 364 }], denseScores(f));
+    const fanAlert = document.getElementById('alertTitle').textContent;
+    E.onFinal('hey Lou cuss can you come here');
+    return { alert, tags, fanAlert, nameAlert: document.getElementById('alertTitle').textContent };
+  });
+  check('app: your trained doorbell raises the door alert', /door/i.test(app.alert), app.alert);
+  check('app: trained laughter goes into the captions', /laughter/.test(app.tags), app.tags.slice(-80));
+  check('app: noise you taught it holds back non-urgent built-in alerts', app.fanAlert === '', app.fanAlert);
+  check('app: the name spelling from the lab raises the name alert', /Lou cuss/.test(app.nameAlert), app.nameAlert);
+  check('no JavaScript errors (every part)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }
 
@@ -511,7 +591,7 @@ function voicedBlock() {
   await page.click('#transferBtn');
   await sleep(800);
   const first = JSON.parse(gh.content || '{}');
-  check('first transfer puts the model on the product site', gh.writes.length === 1 && !gh.writes[0].hadSha && gh.writes[0].branch === 'pages' && first.version === 2 && first.classes.length === 3,
+  check('first transfer puts the model on the product site', gh.writes.length === 1 && !gh.writes[0].hadSha && gh.writes[0].branch === 'pages' && first.version === 3 && first.classes.length === 3,
     JSON.stringify(gh.writes));
   check('lab confirms and shows what the site uses now', /^Sent\./.test(await text(page, '#transferNote')) && /3 types/.test(await text(page, '#productNow')), await text(page, '#transferNote'));
   await shot(page, '24-lab-transferred');

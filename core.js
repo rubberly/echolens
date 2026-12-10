@@ -531,7 +531,107 @@ export function denseScores(sparse, n = YAMNET_CLASSES) {
 }
 
 // Which sound type a recording teaches: every kind of talking is one type, Talking.
-export function recordingClass(r) { return r.talk ? TALKING : r.kind; }
+export function recordingClass(r) { return r.cls || (r.talk ? TALKING : r.kind); }
+
+// The types of sound the lab can be taught, and what each one does in the app:
+// talk = the lip-reading buzz follows it; alert = raises that sound alert; tag = writes it into the captions;
+// ignore = everyday noise it should learn to leave alone (fewer false alerts and buzzes).
+export const LAB_TYPES = [
+  { name: TALKING, role: 'talk', group: 'Conversation' },
+  { name: 'Smoke or fire alarm', role: 'alert', alert: 'alarm', group: 'Alerts' },
+  { name: 'Siren or car horn', role: 'alert', alert: 'siren', group: 'Alerts' },
+  { name: 'Glass breaking', role: 'alert', alert: 'glass', group: 'Alerts' },
+  { name: 'Doorbell or knock', role: 'alert', alert: 'doorbell', group: 'Alerts' },
+  { name: 'Baby crying', role: 'alert', alert: 'baby', group: 'Alerts' },
+  { name: 'Phone ringing', role: 'alert', alert: 'phone', group: 'Alerts' },
+  { name: 'Dog barking', role: 'alert', alert: 'dog', group: 'Alerts' },
+  { name: 'Water running', role: 'alert', alert: 'water', group: 'Alerts' },
+  { name: 'Laughter', role: 'tag', tag: 'laughter', group: 'Caption tags' },
+  { name: 'Applause', role: 'tag', tag: 'applause', group: 'Caption tags' },
+  { name: 'Music', role: 'tag', tag: 'music', group: 'Caption tags' },
+  { name: 'Singing', role: 'tag', tag: 'singing', group: 'Caption tags' },
+  { name: 'Crying', role: 'tag', tag: 'crying', group: 'Caption tags' },
+  { name: 'Coughing', role: 'tag', tag: 'coughing', group: 'Caption tags' },
+  { name: 'Quiet room', role: 'ignore', group: 'Everyday noise (leave alone)' },
+  { name: 'TV or music', role: 'ignore', group: 'Everyday noise (leave alone)' },
+  { name: 'Kitchen and dishes', role: 'ignore', group: 'Everyday noise (leave alone)' },
+  { name: 'Traffic or outside', role: 'ignore', group: 'Everyday noise (leave alone)' },
+  { name: 'Typing or touching the phone', role: 'ignore', group: 'Everyday noise (leave alone)' },
+  { name: 'Footsteps and doors', role: 'ignore', group: 'Everyday noise (leave alone)' },
+  { name: 'Fan or air conditioning', role: 'ignore', group: 'Everyday noise (leave alone)' },
+  { name: 'Running appliance', role: 'ignore', group: 'Everyday noise (leave alone)' },
+];
+
+export function roleOf(name) {
+  const t = LAB_TYPES.find(x => x.name === name);
+  if (!t) return { role: name === TALKING ? 'talk' : 'ignore' };
+  const r = { role: t.role };
+  if (t.alert) r.alert = t.alert;
+  if (t.tag) r.tag = t.tag;
+  return r;
+}
+
+// Words for what a type does, shown in the lab.
+export function roleWords(name) {
+  const r = roleOf(name);
+  if (r.role === 'talk') return 'lip-reading buzz';
+  if (r.role === 'alert') return `${SOUND_TYPES[r.alert].title.toLowerCase()} alert`;
+  if (r.role === 'tag') return `[${r.tag}] in captions`;
+  return 'left alone';
+}
+
+// Alerts and caption tags are short sounds: a doorbell lasts a second or two of an 8-second recording.
+// Only the half-seconds where the sound was actually there are kept (the louder ones), so the model
+// isn't taught that silence is a doorbell. levels: loudness of each half-second.
+export function keepSoundFrames(frames, levels) {
+  if (!frames.length || frames.length !== levels.length) return frames;
+  const sorted = [...levels].sort((a, b) => a - b);
+  const quiet = sorted[Math.floor(sorted.length * 0.2)];
+  const mid = sorted[Math.floor(sorted.length / 2)];
+  const cut = Math.max(quiet * 2.5, mid);
+  return frames.filter((_, i) => levels[i] >= cut && levels[i] > 0.003);
+}
+
+// Turns the trained model's answers into alerts and caption tags. Like the built-in alerts, a type must
+// be heard in 2 of the last 3 half-seconds (one odd moment doesn't buzz you). Tags wait 12 s before repeating;
+// alerts use the app's own cooldowns.
+export class TrainedEvents {
+  constructor({ now = () => Date.now() } = {}) { this.now = now; this.hist = []; this.last = {}; }
+  push(model, probs) {
+    const roles = model.roles || {};
+    const frame = new Set();
+    model.classes.forEach((c, i) => {
+      const r = roles[c];
+      if (!r) return;
+      if (r.role === 'alert' && probs[i] >= (model.alertMin ?? 0.6)) frame.add(c);
+      if (r.role === 'tag' && probs[i] >= (model.tagMin ?? 0.6)) frame.add(c);
+    });
+    this.hist.push(frame);
+    if (this.hist.length > 3) this.hist.shift();
+    const out = { alerts: [], tags: [] };
+    const t = this.now();
+    for (const c of frame) {
+      if (this.hist.filter(f => f.has(c)).length < 2) continue;
+      const r = roles[c];
+      if (r.role === 'alert') out.alerts.push(r.alert);
+      else {
+        if (this.last[c] !== undefined && t - this.last[c] < 12000) continue;
+        this.last[c] = t;
+        out.tags.push(r.tag);
+      }
+    }
+    return out;
+  }
+  reset() { this.hist = []; }
+}
+
+// True when the trained model is sure this is everyday noise you taught it to leave alone.
+export function isIgnoredNoise(model, probs, min = 0.6) {
+  let top = 0;
+  for (let c = 1; c < probs.length; c++) if (probs[c] > probs[top]) top = c;
+  const r = model.roles && model.roles[model.classes[top]];
+  return !!r && r.role === 'ignore' && probs[top] >= min;
+}
 
 // Softmax regression (a one-layer neural network) on the sound model's scores.
 // X: dense score vectors, labels: class names. Only the scores that are ever active in the examples
@@ -588,9 +688,10 @@ export function trainSoundTypes(X, labels, { epochs = 250, lr = 0.5, l2 = 0.002,
   }
   const r4 = x => Math.round(x * 10000) / 10000;
   return {
-    version: 2, kind: 'sound-types', classes, dims, mean: mean.map(r4), std: sd.map(r4),
+    version: 3, kind: 'sound-types', classes, roles: Object.fromEntries(classes.map(c => [c, roleOf(c)])),
+    dims, mean: mean.map(r4), std: sd.map(r4),
     W: W.map(w => Array.from(w, r4)), b: Array.from(b, r4),
-    threshold: 0.5, attack: 1, hold: 2, voicedMin: 0.6, loudRatio: 1.9,
+    threshold: 0.5, attack: 1, hold: 2, voicedMin: 0.6, loudRatio: 1.9, alertMin: 0.6, tagMin: 0.6,
     examples: Object.fromEntries(classes.map((c, i) => [c, count[i]])), trainedAt: Date.now(),
   };
 }

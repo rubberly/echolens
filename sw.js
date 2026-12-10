@@ -1,6 +1,6 @@
 // EchoLens service worker: the app opens offline after the first visit.
 // The sound model and its runtime are cached the first time sound alerts load.
-const VERSION = 'echolens-v7';
+const VERSION = 'echolens-v8';
 const RUNTIME = 'echolens-runtime';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'lab.html', 'lab.js'];

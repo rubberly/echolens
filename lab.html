@@ -15,8 +15,8 @@
 <body data-theme="dark" class="lab-page">
 <header class="lab-head">
   <p class="lab-kicker">EchoLens · training, not for app users</p>
-  <h1>Teach it the sounds of a conversation</h1>
-  <p class="lab-lead">An AI sound model (YAMNet, trained on millions of clips) describes every half second of sound as 521 scores. Here you record examples of each type of sound in your own places, and train a classifier on top of it to sort them: talking, TV, dishes, traffic, fan. Lip-reading mode then buzzes only for <strong>Talking</strong>.</p>
+  <h1>Teach EchoLens the sounds of your life</h1>
+  <p class="lab-lead">An AI sound model (YAMNet, trained on millions of clips) describes every half second of sound as 521 scores. Here you record examples of the sounds in your own places, and train a classifier on top of it that drives every part of EchoLens: the lip-reading buzz follows <strong>Talking</strong>, your own doorbell, alarm, baby or dog raise their <strong>alerts</strong>, laughter and applause become <strong>caption tags</strong>, and everyday noise you teach it (TV, fan, dishes) is <strong>left alone</strong>. You can also teach it how captions spell <strong>your name</strong>.</p>
   <div class="row">
     <button class="primary grow" id="micBtn">Turn on the microphone</button>
     <a class="secondary lab-link" href="./">Back to the app</a>
@@ -28,7 +28,7 @@
   <section class="lab-card" aria-labelledby="h1s">
     <p class="step-num">Step 1</p>
     <h2 id="h1s">Record each type of sound</h2>
-    <p class="hint">8 seconds each. Get at least 4 recordings of every type you add, as different as you can (people, distances, rooms). Only the sound model's scores are kept, never the sound.</p>
+    <p class="hint">8 seconds each. Get at least 4 recordings of every type you add, as different as you can (people, distances, rooms, your actual doorbell and alarm). For alerts and tags it's fine if the sound is only part of the 8 seconds: only the moments where it's there are kept. Only the sound model's scores are kept, never the sound.</p>
 
     <div class="lab-rec">
       <div class="lab-rec-col">
@@ -42,11 +42,9 @@
       </div>
       <div class="lab-rec-col">
         <label class="field"><span>Another type of sound</span>
-          <select id="otherKind">
-            <option>Quiet room</option><option>TV or music</option><option>Kitchen and dishes</option><option>Traffic or outside</option>
-            <option>Typing or touching the phone</option><option>Footsteps and doors</option><option>Fan or air conditioning</option><option>Water running</option>
-          </select>
+          <select id="otherKind"></select>
         </label>
+        <p id="otherRole" class="hint role-hint"></p>
         <button class="secondary" id="recOther">Record this type</button>
       </div>
     </div>
@@ -108,6 +106,8 @@
     </div>
     <p class="label">The AI sound model hears</p>
     <p id="yamTop" class="yam-top">—</p>
+    <p class="label">What EchoLens would do</p>
+    <ul id="liveEvents" class="lab-plain live-events"><li>Nothing yet.</li></ul>
     <p class="lab-compare">Last 10 seconds buzzing — before training: <strong id="oldPct">—</strong> · trained: <strong id="newPct">—</strong></p>
     <label class="toggle"><input type="checkbox" id="labBuzz"><span>Buzz this phone while trying</span></label>
   </section>
@@ -150,6 +150,22 @@
     <button class="primary" id="transferBtn" disabled>Transfer training to product site</button>
     <p id="transferNote" class="hint" aria-live="polite"></p>
     <button class="secondary" id="removeProductBtn" hidden>Remove the training from the product site</button>
+  </section>
+
+  <section class="lab-card" aria-labelledby="h6s">
+    <p class="step-num">Step 6</p>
+    <h2 id="h6s">Teach it your name</h2>
+    <p class="hint">Captions often spell names wrong ("Lucas" can come out as "Lou cuss" or "look us"). Have someone say a sentence with your name in it, a few times, different ways. Tap the words that were really your name, and EchoLens will alert for those too. This stays on this phone and is never sent to the product site.</p>
+    <label class="field"><span>Your name</span>
+      <input id="nameIn" type="text" autocomplete="off" placeholder="Sam">
+    </label>
+    <button class="primary" id="nameListen">Listen for my name</button>
+    <p id="nameNote" class="hint" aria-live="polite"></p>
+    <p class="label">Captions heard (tap the words that were your name)</p>
+    <div id="nameHeard" class="chips name-chips"><p class="hint">—</p></div>
+    <button class="secondary" id="nameSave" disabled>Add the tapped words to my name alerts</button>
+    <p class="label">Name alerts on this phone match</p>
+    <ul id="nameList" class="name-list"></ul>
   </section>
 </main>
 

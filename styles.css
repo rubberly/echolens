@@ -325,6 +325,14 @@ body.lab-page { display: block; overflow: auto; height: auto; min-height: 100%; 
 .product-now { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
 .lab-card ol.lab-plain li { margin-bottom: 4px; }
 #transferBtn, #removeProductBtn { margin-top: 10px; }
+.role-hint { margin: -2px 0 8px; }
+.live-events { min-height: 1.4em; }
+.live-events .ev-alert { color: var(--attention); font-weight: 700; }
+.live-events .ev-tag { color: var(--muted); }
+.name-chips { margin: 6px 0 10px; }
+.name-chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.name-list { list-style: none; padding: 0; margin: 4px 0 0; }
+.name-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); min-height: 50px; }
 .yam-top { font-size: 15px; color: var(--muted); min-height: 1.4em; }
 
 /* History */

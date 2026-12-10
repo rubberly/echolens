@@ -2,7 +2,7 @@ import {
   mergeSettings, parseNames, findName, highlightParts, SoundAlerter, Tagger, UnclearWatch, LoudDetector,
   Transcript, SOUND_TYPES, speechScore, speechErrorMessage, QUICK_PHRASES, SHOW_CARDS, DEMO_SCRIPT,
   DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps, voicing, voiceBuzz,
-  SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES,
+  SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise,
 } from './core.js';
 
 const MP_VERSION = '1.3.0';
@@ -417,7 +417,22 @@ function feelStyle() { return state.lipMode ? 'voice' : S.voiceFeel ? S.feelStyl
 // using the AI sound model's 521 scores, and the buzz only runs while the type is Talking.
 // The product's own training (voice-model.json on the site, sent from the lab with "Transfer training to
 // product site") is used on every phone. Training switched on in the lab on this phone takes its place here.
-function validModel(m) { return m && m.version === 2 && Array.isArray(m.classes) && Array.isArray(m.W) ? m : null; }
+function validModel(m) {
+  if (!m || ![2, 3].includes(m.version) || !Array.isArray(m.classes) || !Array.isArray(m.W)) return null;
+  if (!m.roles) m.roles = Object.fromEntries(m.classes.map(c => [c, roleOf(c)])); // version 2: talking only
+  return m;
+}
+const trainedEvents = new TrainedEvents();
+// e.g. " Also trained: 2 alerts, 1 caption tag, 3 noises it leaves alone."
+function trainedSummary() {
+  const r = Object.values(voiceModel.roles || {});
+  const n = role => r.filter(x => x.role === role).length;
+  const parts = [];
+  if (n('alert')) parts.push(`${n('alert')} alert${n('alert') > 1 ? 's' : ''}`);
+  if (n('tag')) parts.push(`${n('tag')} caption tag${n('tag') > 1 ? 's' : ''}`);
+  if (n('ignore')) parts.push(`${n('ignore')} nois${n('ignore') > 1 ? 'es' : 'e'} it leaves alone`);
+  return parts.length ? ` Also trained: ${parts.join(', ')}.` : '';
+}
 let localModel = validModel(loadJSON(VOICE_MODEL_KEY));
 let productModel = null;
 let voiceModel = null, voiceModelSource = '';
@@ -429,6 +444,7 @@ function pickVoiceModel() {
   voiceModelSource = localModel ? 'yours' : productModel ? 'product' : '';
   voiceGate = new SpeechGate(voiceModel || {});
   state.mlTalk = false;
+  trainedEvents.reset();
   if (voiceModel && state.audio) loadClassifier();
 }
 pickVoiceModel();
@@ -445,7 +461,7 @@ async function loadProductModel() {
 
 // Every half second, with the sound model's scores: is this Talking, or another type?
 function classifyType(vec) {
-  if (!voiceModel || !vec) return;
+  if (!voiceModel || !vec) return null;
   const probs = soundTypeProbs(voiceModel, vec);
   const ti = voiceModel.classes.indexOf(TALKING);
   let top = 0;
@@ -453,6 +469,7 @@ function classifyType(vec) {
   state.mlTop = probs[top] >= 0.5 ? voiceModel.classes[top] : '';
   state.mlTalk = voiceGate.push(ti >= 0 && probs[ti] >= voiceModel.threshold);
   if (state.mlTalk) state.voiceAt = Date.now();
+  return probs;
 }
 
 function feelVoice(rms, samples, rate) {
@@ -506,15 +523,28 @@ function feelVoiceTrained(rms, samples, rate, now) {
 }
 
 function handleCategories(categories, vec) {
-  classifyType(vec);
+  const probs = classifyType(vec);
   if (speechScore(categories) >= 0.3) state.voiceAt = Date.now();
   const captionsOn = S.captions && state.recogWanted;
+  // The training (lab) adds your own sounds as alerts and tags, and knows your everyday noise:
+  // when it's sure a sound is noise it was taught to leave alone, only urgent alerts (alarm, siren,
+  // glass) still come from the built-in rules. Urgent sounds are never held back.
+  const trained = probs ? trainedEvents.push(voiceModel, probs) : { alerts: [], tags: [] };
+  const noise = probs ? isIgnoredNoise(voiceModel, probs) : false;
   if (S.soundAlerts) {
     const enabled = { ...S.alertTypes };
     if (captionsOn) enabled.speech = false; // "someone is talking" only matters while captions are off
-    for (const f of alerter.push(categories, enabled)) raiseAlert(f.type);
+    if (noise) for (const k of Object.keys(enabled)) if (SOUND_TYPES[k] && SOUND_TYPES[k].level !== 'urgent') enabled[k] = false;
+    const fired = alerter.push(categories, enabled).map(f => f.type);
+    for (const t of trained.alerts) if (enabled[t] !== false && S.alertTypes[t] && !fired.includes(t) && alerter.fire(t)) fired.push(t);
+    for (const t of fired) raiseAlert(t);
   }
-  if (S.soundTags) for (const t of tagger.push(categories)) addTag(t, false);
+  if (S.soundTags) {
+    const tags = noise ? [] : tagger.push(categories);
+    if (noise) tagger.push([]);
+    for (const t of trained.tags) if (!tags.includes(t)) tags.push(t);
+    for (const t of tags) addTag(t, false);
+  }
   if (captionsOn && unclear.push(speechScore(categories))) {
     $('unclear').hidden = false;
     scrollDown(false);
@@ -992,7 +1022,7 @@ function openLip() {
   $('lipRing').className = '';
   $('lipState').textContent = canVibrate ? 'Waiting for someone to talk' : 'Waiting for someone to talk. This phone can\'t vibrate, so watch the circle at the edge of your view.';
   $('lipModelNote').hidden = !voiceModel;
-  if (voiceModel) $('lipModelNote').textContent = `Using ${voiceModelSource === 'yours' ? 'your training on this phone' : 'EchoLens\'s trained sound types'}: ${voiceModel.classes.length} types of sound, buzzing only for Talking.`;
+  if (voiceModel) $('lipModelNote').textContent = `Using ${voiceModelSource === 'yours' ? 'your training on this phone' : 'EchoLens\'s trained sound types'}: ${voiceModel.classes.length} types of sound, buzzing only for Talking.${trainedSummary()}`;
   lipTally();
   open($('lip'));
   renderLip();

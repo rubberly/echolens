@@ -1,10 +1,14 @@
-// EchoLens training lab: machine learning for the lip-reading buzz.
+// EchoLens training lab: machine learning for every part of EchoLens that listens.
 // YAMNet (a neural network trained on millions of sound clips) turns each half second of sound into
 // 521 scores. Here you record labeled examples of the types of sound in your own places, and train a
-// classifier on top of those scores (transfer learning). The buzz then follows only the type "Talking".
+// classifier on top of those scores (transfer learning). Each type has a job in the app: Talking drives
+// the lip-reading buzz, alert types raise their alerts, tag types go into the captions, and everyday
+// noise is learned so it's left alone. The name step teaches name alerts how captions spell your name.
 import {
   sparseScores, denseScores, recordingClass, trainSoundTypes, soundTypeProbs, scoreSoundTypes,
   splitRecordings, SpeechGate, TALKING, voicing, voiceBuzz, VoiceFeel,
+  LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise,
+  mergeSettings, findName, SOUND_TYPES,
 } from './core.js';
 
 const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@1.3.0';
@@ -28,7 +32,14 @@ const oldCount = recs.filter(r => !Array.isArray(r.frames)).length;
 recs = recs.filter(r => Array.isArray(r.frames));
 if (oldCount) store(REC_KEY, recs);
 let model = load(LAB_MODEL_KEY, null);
-if (model && model.version !== 2) { model = null; localStorage.removeItem(LAB_MODEL_KEY); }
+function okModel(m) {
+  if (!m || ![2, 3].includes(m.version) || !Array.isArray(m.classes)) return null;
+  if (!m.roles) m.roles = Object.fromEntries(m.classes.map(c => [c, roleOf(c)]));
+  return m;
+}
+model = okModel(model);
+if (!model) localStorage.removeItem(LAB_MODEL_KEY);
+const events = new TrainedEvents();
 
 const audio = { ctx: null, stream: null, proc: null };
 let classifier = null, classifierState = 'idle';
@@ -71,7 +82,9 @@ function classify(samples, rate) {
     }
   }
   const cats = [...best.values()];
-  onFrame(denseScores(sparseScores(cats)), cats);
+  let sum = 0;
+  for (let i = samples.length - Math.round(rate * 0.5); i < samples.length; i++) sum += samples[i] * samples[i];
+  onFrame(denseScores(sparseScores(cats)), cats, Math.sqrt(sum / Math.round(rate * 0.5)));
 }
 
 // ---------- microphone ----------
@@ -121,9 +134,10 @@ function micOff() {
 $('micBtn').addEventListener('click', () => (audio.ctx ? micOff() : micOn()));
 
 // ---------- every half second: what type of sound is this? ----------
-function onFrame(vec, categories) {
+function onFrame(vec, categories, level = 0) {
   if (recording) {
     recording.frames.push(sparseScores(categories));
+    recording.levels.push(level);
     if (Date.now() >= recording.until) finishRecording();
   }
   const top = [...(categories || [])].sort((a, b) => b.score - a.score).slice(0, 3)
@@ -132,8 +146,30 @@ function onFrame(vec, categories) {
   if (!model) return;
   const probs = soundTypeProbs(model, vec);
   const ti = model.classes.indexOf(TALKING);
+  const wasTalking = talkOn;
   talkOn = gate.push(ti >= 0 && probs[ti] >= model.threshold);
   renderLive(probs);
+  // what the app would do with this half second
+  const ev = events.push(model, probs);
+  if (talkOn && !wasTalking) logEvent('Buzzing along with talking', 'ev-talk');
+  for (const a of ev.alerts) logEvent(`Alert: ${SOUND_TYPES[a] ? SOUND_TYPES[a].title : a}`, "ev-alert");
+  for (const t of ev.tags) logEvent(`Caption tag: [${t}]`, 'ev-tag');
+  if (!talkOn && isIgnoredNoise(model, probs)) {
+    let top = 0;
+    for (let c = 1; c < probs.length; c++) if (probs[c] > probs[top]) top = c;
+    if (lastIgnored !== model.classes[top]) logEvent(`Left alone: ${model.classes[top]}`, 'ev-ignore');
+    lastIgnored = model.classes[top];
+  } else lastIgnored = '';
+}
+let lastIgnored = '';
+function logEvent(text, cls) {
+  const ul = $('liveEvents');
+  if (ul.firstElementChild && ul.firstElementChild.textContent === 'Nothing yet.') ul.textContent = '';
+  const li = document.createElement('li');
+  li.className = cls;
+  li.textContent = `${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}  ${text}`;
+  ul.prepend(li);
+  while (ul.children.length > 6) ul.lastChild.remove();
 }
 
 function renderLive(probs) {
@@ -198,11 +234,14 @@ async function startRecording(talk) {
   }
   const kind = talk ? $('talkKind').value : $('otherKind').value;
   // the first half second is skipped: it's often the tap on the button
-  recording = { talk, kind, frames: [], until: Date.now() + REC_SECONDS * 1000 + 500, skip: 1 };
+  const cls = talk ? TALKING : kind;
+  recording = { talk, kind, cls, frames: [], levels: [], until: Date.now() + REC_SECONDS * 1000 + 500, skip: 1 };
   $('recTalk').disabled = $('recOther').disabled = true;
   $('recNote').textContent = talk
     ? `Recording talking (${kind.toLowerCase()}). Keep talking normally for ${REC_SECONDS} seconds.`
-    : `Recording "${kind}". Make sure nobody talks for ${REC_SECONDS} seconds.`;
+    : roleOf(kind).role === 'ignore'
+      ? `Recording "${kind}". Make sure nobody talks for ${REC_SECONDS} seconds.`
+      : `Recording "${kind}". Make the sound now (ring the bell, press the alarm's test button...). Nobody talks.`;
   const started = Date.now();
   const tick = () => {
     if (!recording) return;
@@ -222,11 +261,20 @@ function finishRecording() {
   recording = null;
   $('recBar').style.width = '0';
   $('recTalk').disabled = $('recOther').disabled = false;
-  const frames = r.frames.slice(r.skip);
-  if (frames.length < 4) { $('recNote').textContent = 'That recording was too short. Try again.'; return; }
-  recs.unshift({ id: Date.now(), talk: r.talk, kind: r.kind, at: Date.now(), frames });
+  let frames = r.frames.slice(r.skip);
+  const levels = r.levels.slice(r.skip);
+  const role = roleOf(r.cls).role;
+  const all = frames.length;
+  if (role === 'alert' || role === 'tag') frames = keepSoundFrames(frames, levels);
+  if (frames.length < 2 || all < 4) {
+    $('recNote').textContent = role === 'alert' || role === 'tag'
+      ? `The sound wasn't clear enough in that recording. Make "${r.cls}" louder or closer, and try again.`
+      : 'That recording was too short. Try again.';
+    return;
+  }
+  recs.unshift({ id: Date.now(), talk: r.talk, kind: r.kind, cls: r.cls, at: Date.now(), frames });
   store(REC_KEY, recs);
-  $('recNote').textContent = `Saved: ${r.talk ? 'Talking' : r.kind} (${frames.length} half-seconds).`;
+  $('recNote').textContent = `Saved: ${r.cls} (${frames.length === all ? frames.length + ' half-seconds' : `kept ${frames.length} of ${all} half-seconds, where the sound was`}).`;
   renderRecs();
 }
 $('recTalk').addEventListener('click', () => startRecording(true));
@@ -245,9 +293,9 @@ function renderRecs() {
     if (counts[t] < 4) { const s = document.createElement('span'); s.className = 'need'; s.textContent = ` (record ${4 - counts[t]} more)`; li.appendChild(s); }
     ul.appendChild(li);
   }
-  const ready = (counts[TALKING] || 0) >= 2 && types.filter(t => t !== TALKING && counts[t] >= 2).length >= 1;
+  const ready = types.filter(t => counts[t] >= 2).length >= 2;
   $('trainBtn').disabled = !ready;
-  if (!ready) $('trainNote').textContent = 'To train: at least 2 recordings of Talking and 2 of at least one other type.';
+  if (!ready) $('trainNote').textContent = 'To train: at least 2 recordings each of 2 or more types (for example Talking and TV or music).';
   else if (!model) $('trainNote').textContent = '';
   const list = $('recList');
   list.textContent = '';
@@ -286,6 +334,7 @@ $('trainBtn').addEventListener('click', () => {
     model = { ...trainSoundTypes(tr.X, tr.labels), ...keep };
     store(LAB_MODEL_KEY, model);
     gate = new SpeechGate(model);
+    events.reset();
     $('trainBtn').disabled = false;
     $('trainNote').textContent = `Trained on ${tr.X.length} half-seconds from ${split.train.length} recordings, ${model.classes.length} types, in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
     showResults();
@@ -315,7 +364,7 @@ function showResults() {
     if (!c.total) continue;
     const li = document.createElement('li');
     const name = document.createElement('span');
-    name.textContent = c.name;
+    name.textContent = `${c.name} → ${roleWords(c.name)}`;
     const val = document.createElement('strong');
     val.textContent = Math.round(c.right * 100) + '%';
     const bar = document.createElement('div');
@@ -369,7 +418,7 @@ for (const [id, key, fmt] of SLIDERS) {
 // ---------- use, export, import, erase ----------
 function syncUse() {
   const inUse = load(USE_KEY, null);
-  const ok = inUse && inUse.version === 2;
+  const ok = !!okModel(inUse);
   $('useIt').checked = !!ok;
   $('useIt').disabled = !model;
   $('useNote').textContent = ok
@@ -383,7 +432,7 @@ $('useIt').addEventListener('change', () => {
 });
 
 $('exportBtn').addEventListener('click', () => {
-  const data = { app: 'EchoLens', kind: 'voice-training', version: 2, features: 'yamnet-521-sparse', exportedAt: new Date().toISOString(), model, recordings: recs };
+  const data = { app: 'EchoLens', kind: 'voice-training', version: 3, features: 'yamnet-521-sparse', exportedAt: new Date().toISOString(), model, recordings: recs };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   a.download = `echolens-voice-training-${new Date().toISOString().slice(0, 10)}.json`;
@@ -398,7 +447,7 @@ $('importFile').addEventListener('change', async () => {
   if (!file) return;
   try {
     const data = JSON.parse(await file.text());
-    if (data.kind !== 'voice-training' || data.version !== 2 || !Array.isArray(data.recordings)) throw new Error('not ours');
+    if (data.kind !== 'voice-training' || ![2, 3].includes(data.version) || !Array.isArray(data.recordings)) throw new Error('not ours');
     const have = new Set(recs.map(r => r.id));
     const added = data.recordings.filter(r => !have.has(r.id) && Array.isArray(r.frames));
     recs = [...added, ...recs];
@@ -501,7 +550,7 @@ $('transferBtn').addEventListener('click', async () => {
     for (let attempt = 0; attempt < 2; attempt++) {
       const sha = await currentSha();
       const res = await ghFetch('PUT', {
-        message: `Voice training for lip-reading (${label})${sha ? ', replacing the previous one' : ''}`,
+        message: `EchoLens sound training (${label})${sha ? ', replacing the previous one' : ''}`,
         content: toBase64(JSON.stringify(sent)),
         branch: GH.branch,
         ...(sha ? { sha } : {}),
@@ -555,11 +604,133 @@ async function checkProduct() {
   try {
     const res = await fetch(`${GH.path}?t=${Date.now()}`, { cache: 'no-store' });
     const m = res.ok ? await res.json().catch(() => null) : null;
-    showProduct(m && m.version === 2 ? m : null, false);
+    showProduct(okModel(m), false);
   } catch {
     $('productNow').textContent = 'Couldn\'t check (no connection).';
   }
 }
+
+// ---------- the list of types to record ----------
+(function fillTypes() {
+  const sel = $('otherKind');
+  const groups = new Map();
+  for (const t of LAB_TYPES) {
+    if (t.role === 'talk') continue;
+    if (!groups.has(t.group)) {
+      const g = document.createElement('optgroup');
+      g.label = t.group;
+      groups.set(t.group, g);
+      sel.appendChild(g);
+    }
+    const o = document.createElement('option');
+    o.textContent = t.name;
+    groups.get(t.group).appendChild(o);
+  }
+  const hint = () => {
+    const r = roleOf(sel.value);
+    $('otherRole').textContent = r.role === 'alert'
+      ? `Teaches the ${SOUND_TYPES[r.alert].title.toLowerCase()} alert your own sound. Record the real thing.`
+      : r.role === 'tag' ? `Teaches the [${r.tag}] caption tag.` : 'Teaches it to leave this noise alone: no buzz, no alerts.';
+  };
+  sel.addEventListener('change', hint);
+  hint();
+})();
+
+// ---------- your name (this phone only) ----------
+// Captions misspell names. Listening to people say your name shows how the captions on this phone spell it,
+// and the words you tap become extra name-alert matches in this phone's EchoLens settings.
+const SETTINGS_KEY = 'echolens.settings';
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function appSettings() { return mergeSettings(load(SETTINGS_KEY, null)); }
+$('nameIn').value = appSettings().names[0] || '';
+let nameRecog = null;
+function renderNameList() {
+  const ul = $('nameList');
+  ul.textContent = '';
+  const names = appSettings().names;
+  if (!names.length) { const li = document.createElement('li'); li.className = 'hint'; li.textContent = 'No name set yet.'; ul.appendChild(li); }
+  for (const n of names) {
+    const li = document.createElement('li');
+    const t = document.createElement('span');
+    t.textContent = n;
+    const del = document.createElement('button');
+    del.className = 'secondary small-btn';
+    del.textContent = 'Remove';
+    del.setAttribute('aria-label', `Stop alerting for "${n}"`);
+    del.addEventListener('click', () => {
+      const s = appSettings();
+      s.names = s.names.filter(x => x !== n);
+      store(SETTINGS_KEY, s);
+      renderNameList();
+    });
+    li.append(t, del);
+    ul.appendChild(li);
+  }
+}
+// One sentence the captions heard: each word is a button; words that already match are pressed.
+function nameHeard(text) {
+  const box = $('nameHeard');
+  if (box.firstElementChild && box.firstElementChild.tagName === 'P') box.textContent = '';
+  const row = document.createElement('div');
+  row.className = 'name-row';
+  const known = [$('nameIn').value.trim(), ...appSettings().names].filter(Boolean);
+  for (const w of String(text).split(/\s+/).filter(Boolean)) {
+    const b = document.createElement('button');
+    b.textContent = w;
+    b.setAttribute('aria-pressed', String(!!findName(w, known)));
+    b.addEventListener('click', () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); syncNameSave(); });
+    row.appendChild(b);
+  }
+  box.prepend(row);
+  while (box.children.length > 5) box.lastChild.remove();
+  syncNameSave();
+}
+function syncNameSave() {
+  $('nameSave').disabled = !document.querySelector('#nameHeard button[aria-pressed="true"]');
+}
+$('nameListen').addEventListener('click', () => {
+  if (nameRecog) { nameRecog.stop(); return; }
+  if (!SR) { $('nameNote').textContent = 'This browser can\'t make captions. Use Chrome on Android or Safari on iPhone.'; return; }
+  if (!$('nameIn').value.trim()) { $('nameNote').textContent = 'Type your name first.'; $('nameIn').focus(); return; }
+  const r = new SR();
+  r.lang = appSettings().language;
+  r.continuous = true;
+  r.interimResults = false;
+  r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) nameHeard(e.results[i][0].transcript); };
+  r.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') $('nameNote').textContent = 'Captions stopped (' + e.error + '). Tap Listen again.'; };
+  r.onend = () => { nameRecog = null; $('nameListen').textContent = 'Listen for my name'; };
+  try { r.start(); } catch { return; }
+  nameRecog = r;
+  $('nameListen').textContent = 'Stop listening';
+  $('nameNote').textContent = 'Listening. Ask someone to say a sentence with your name, like "Sam, dinner is ready." Turn the microphone at the top off first if nothing appears.';
+});
+$('nameSave').addEventListener('click', () => {
+  // pressed words next to each other are one phrase ("Lou cuss")
+  const found = [];
+  for (const row of document.querySelectorAll('#nameHeard .name-row')) {
+    let cur = [];
+    for (const b of row.querySelectorAll('button')) {
+      if (b.getAttribute('aria-pressed') === 'true') cur.push(b.textContent.replace(/[^\p{L}\p{N}'\- ]/gu, ''));
+      else if (cur.length) { found.push(cur.join(' ')); cur = []; }
+    }
+    if (cur.length) found.push(cur.join(' '));
+  }
+  const s = appSettings();
+  const typed = $('nameIn').value.trim();
+  const all = [...s.names];
+  for (const n of [typed, ...found]) {
+    if (n && !all.some(x => x.toLowerCase() === n.toLowerCase())) all.push(n);
+  }
+  s.names = all.slice(0, 12);
+  store(SETTINGS_KEY, s);
+
+  $('nameNote').textContent = `Name alerts on this phone now match ${s.names.length} spellings.` + (all.length > 12 ? ' (12 is the most.)' : '');
+  document.querySelectorAll('#nameHeard button[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  syncNameSave();
+  renderNameList();
+
+});
+renderNameList();
 
 // ---------- start ----------
 syncTransfer();
@@ -571,10 +742,10 @@ showResults();
 if (oldCount) $('recNote').textContent = `${oldCount} recordings from the first version of the lab were removed: they didn't use the AI sound model. Please record again.`;
 if (!canVibrate) $('labBuzz').parentElement.querySelector('span').textContent = 'Buzz this phone while trying (this phone can\'t vibrate)';
 const oldUse = load(USE_KEY, null);
-if (oldUse && oldUse.version !== 2) { localStorage.removeItem(USE_KEY); syncUse(); }
+if (oldUse && !okModel(oldUse)) { localStorage.removeItem(USE_KEY); syncUse(); }
 
 // Test hooks for the automated tests.
 window.__lab = {
-  onBlock, onFrame, loadClassifier, get recs() { return recs; }, get model() { return model; },
+  onBlock, onFrame, loadClassifier, nameHeard, get recs() { return recs; }, get model() { return model; },
   get classifierState() { return classifierState; }, get talkOn() { return talkOn; },
 };

@@ -5,7 +5,7 @@ import {
   speechErrorMessage, isUnsure, editDistance, SOUND_TYPES, DEFAULT_SETTINGS, DEMO_SCRIPT,
   Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT, VoiceFeel, wordTaps, VOICE_TAP_MS, lineToText, voicing, voiceBuzz,
   sparseScores, denseScores, recordingClass, trainSoundTypes, soundTypeProbs, talkingProb, scoreSoundTypes,
-  splitRecordings, SpeechGate, TALKING, YAMNET_CLASSES,
+  splitRecordings, SpeechGate, TALKING, YAMNET_CLASSES, LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise,
 } from '../core.js';
 
 test('name is found in plain speech', () => {
@@ -395,4 +395,51 @@ test('speech gate: starts on talking, rides over short pauses, then stops', () =
 test('show cards exist and are short', () => {
   assert.ok(SHOW_CARDS.length >= 4);
   for (const c of SHOW_CARDS) assert.ok(c.label && c.text.length < 140);
+});
+
+// ----- training every part: alerts, caption tags, everyday noise -----
+test('every lab type has a job, and alert types point at real alerts', () => {
+  for (const t of LAB_TYPES) {
+    const r = roleOf(t.name);
+    assert.ok(['talk', 'alert', 'tag', 'ignore'].includes(r.role), t.name);
+    if (r.role === 'alert') assert.ok(SOUND_TYPES[r.alert], t.name);
+    if (r.role === 'tag') assert.ok(Object.values(AMBIENT).some(a => a.tag === r.tag), t.name);
+  }
+  assert.equal(roleWords('Doorbell or knock'), 'someone at the door alert');
+  assert.equal(roleWords('Laughter'), '[laughter] in captions');
+  assert.equal(roleWords('Fan or air conditioning'), 'left alone');
+  assert.equal(roleWords(TALKING), 'lip-reading buzz');
+});
+
+test('a short sound keeps only the moments it was there', () => {
+  const fr = [...Array(16)].map((_, i) => [[i, 0.5]]);
+  const levels = fr.map((_, i) => (i === 6 || i === 7 || i === 8 ? 0.2 : 0.01));
+  const kept = keepSoundFrames(fr, levels);
+  assert.deepEqual(kept.map(f => f[0][0]), [6, 7, 8]);
+});
+
+test('a trained doorbell raises the doorbell alert after 2 of 3 half-seconds; tags wait before repeating', () => {
+  let t = 0;
+  const ev = new TrainedEvents({ now: () => t });
+  const classes = ['Talking', 'Doorbell or knock', 'Laughter', 'Fan or air conditioning'];
+  const model = { classes, roles: Object.fromEntries(classes.map(c => [c, roleOf(c)])) };
+  assert.deepEqual(ev.push(model, [0.1, 0.8, 0.05, 0.05]).alerts, []);
+  assert.deepEqual(ev.push(model, [0.1, 0.8, 0.05, 0.05]).alerts, ['doorbell']);
+  ev.reset();
+  ev.push(model, [0.1, 0.1, 0.7, 0.1]);
+  assert.deepEqual(ev.push(model, [0.1, 0.1, 0.7, 0.1]).tags, ['laughter']);
+  t = 5000;
+  assert.deepEqual(ev.push(model, [0.1, 0.1, 0.7, 0.1]).tags, []);
+  t = 13000;
+  assert.deepEqual(ev.push(model, [0.1, 0.1, 0.7, 0.1]).tags, ['laughter']);
+  assert.equal(isIgnoredNoise(model, [0.1, 0.05, 0.05, 0.8]), true);
+  assert.equal(isIgnoredNoise(model, [0.8, 0.05, 0.05, 0.1]), false);
+});
+
+test('training gives every type its role, so the app knows what each does', () => {
+  const { X, labels } = examples(recordingsOf(4, 11));
+  const m = trainSoundTypes(X, labels, { epochs: 60 });
+  assert.equal(m.version, 3);
+  assert.equal(m.roles[TALKING].role, 'talk');
+  assert.equal(m.roles['Kitchen and dishes'].role, 'ignore');
 });
