@@ -421,7 +421,7 @@ async function openLab(page) {
   const page = await phonePage();
   await page.goto(BASE + '?nosw=1', { waitUntil: 'networkidle0' });
   await page.evaluate(() => localStorage.setItem('echolens.settings', JSON.stringify({ onboarded: true })));
-  await page.reload({ waitUntil: 'networkidle0' }); for (let i = 0; i < 40 && !(await visible(page, '#labContent')); i++) await sleep(150);
+  await page.reload({ waitUntil: 'networkidle0' });
 
   await page.click('#settingsBtn');
   await sleep(300);
@@ -435,7 +435,7 @@ async function openLab(page) {
   await shot(page, '11-settings-contrast');
   await page.click('#settings [data-close]');
 
-  await page.reload({ waitUntil: 'networkidle0' }); for (let i = 0; i < 40 && !(await visible(page, '#labContent')); i++) await sleep(150);
+  await page.reload({ waitUntil: 'networkidle0' });
   const s = await page.evaluate(() => window.__echo.S);
   check('settings survive a reload', s.textSize === 44 && s.theme === 'contrast' && s.names[0] === 'Maya' && s.saveHistory, JSON.stringify({ t: s.textSize, th: s.theme, n: s.names }));
   check('welcome does not show again after setup', !(await page.$eval('#welcome', d => d.open)));
