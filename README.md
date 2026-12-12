@@ -1,5 +1,7 @@
 # EchoLens app
 
+Why it exists: see [PROBLEM-STATEMENT.md](PROBLEM-STATEMENT.md).
+
 Live captions and sound alerts for deaf and hard-of-hearing people, as an installable web app (PWA).
 It is the software half of the EchoLens glasses: the same captions and alerts, on a phone.
 
@@ -11,6 +13,9 @@ It is the software half of the EchoLens glasses: the same captions and alerts, o
 - **Training lab** (`lab.html`, for building the product, linked at the bottom of Settings): machine learning for the lip-reading buzz. YAMNet (a neural network trained on AudioSet) turns each half second of sound into 521 scores; you record 8-second examples of each type of sound (talking, TV or music, dishes, traffic, fan...), and a softmax classifier is trained on those scores on the phone (transfer learning). It reports accuracy per type, what it mixes up and how often it would buzz with nobody talking, on recordings it did not learn from. Live view shows the type it hears. Switched on, lip-reading mode buzzes only while the type is Talking (the voice still sets the rhythm). Export/import the recordings and model. Only the sound model's scores are stored, never audio.
   The lab trains every part: Talking (lip-reading buzz), your own alert sounds, caption tags, everyday noise to leave alone, and (on this phone) how captions spell your name.
   The lab is behind a password. On first use the owner pastes a fine-grained GitHub token (Contents: read and write on this repository only) and picks a password; the token is encrypted with the password (AES-GCM, PBKDF2-SHA256 600k rounds) and stored on the site as `lab-key.json`. After that, every training (and slider change) is written to `voice-model.json` on the `pages` branch by itself, replacing the old one; Remove puts the "no training" placeholder back. The page is public, so the password is the real lock: without it the token can't be decrypted. Phones load the training when EchoLens opens; training switched on in the lab on a phone takes its place there. Because the lab commits to `pages`, merge `origin/pages` before pushing code there.
+- **Who is talking**: in a group, each line is labelled Voice A, Voice B... from the pitch and brightness of the voice while it was spoken (on the phone), and a new voice starts a new block. Labels appear once two voices are heard; tap one to name it ("Mom").
+- **While you were away**: if the screen goes off or you switch apps while listening, coming back shows the alerts, name calls and talking you missed, with a button to jump to the captions from then.
+- **Urgent alerts wait for you**: alarm, siren and glass keep buzzing and flashing every 8 seconds until "I've seen it". With a help contact in Settings, they also offer "Text Mom": the messages app opens with the alarm written in; you tap send.
 - **Sounds in the captions**, the way TV captions do it: [laughter], [applause], [music], [door], [alarm].
 - **"Move closer" hint** when someone is clearly talking but no words are coming through.
 - **Sound alerts** (alarm, siren or horn, glass breaking, door, baby crying, phone, dog, water) with vibration, a screen flash and, on Android Chrome, an optional camera-light blink. Every sound has its own vibration, and Settings has a "Feel" button for each one so you can learn them.

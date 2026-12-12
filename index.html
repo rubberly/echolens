@@ -46,7 +46,19 @@
       <p class="alert-title" id="alertTitle"></p>
       <p class="alert-detail" id="alertDetail"></p>
     </div>
-    <button id="alertClose" class="alert-ok">OK</button>
+    <div class="alert-actions">
+      <a id="alertHelp" class="alert-help" hidden>Text my help contact</a>
+      <button id="alertClose" class="alert-ok">OK</button>
+    </div>
+  </div>
+
+  <div id="away" class="away-card" hidden>
+    <p class="away-title" id="awayTitle" role="status"></p>
+    <ul id="awayList" class="away-list"></ul>
+    <div class="row">
+      <button class="secondary grow" id="awayShow">Show captions from then</button>
+      <button class="primary" id="awayOk">OK</button>
+    </div>
   </div>
 
   <section id="captions" class="captions" role="log" aria-live="polite" aria-label="Live captions" tabindex="-1">
@@ -134,6 +146,16 @@
 </dialog>
 
 <!-- Settings -->
+<dialog id="voiceDlg" class="sheet small-sheet" aria-labelledby="voiceNameTitle">
+  <div class="sheet-head"><h2 id="voiceNameTitle">Who is this voice?</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <form id="voiceNameForm" class="sheet-body">
+    <label class="field"><span>Name (leave empty for "Voice A")</span>
+      <input id="voiceNameIn" type="text" autocomplete="off" maxlength="24">
+    </label>
+    <button class="primary" type="submit">Save</button>
+  </form>
+</dialog>
+
 <dialog id="settings" class="sheet" aria-labelledby="sTitle">
   <div class="sheet-head"><h2 id="sTitle">Settings</h2><button class="icon-btn" data-close aria-label="Close settings"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="sheet-body">
@@ -168,6 +190,8 @@
 
     <h3>How people talk</h3>
     <label class="toggle"><input type="checkbox" id="optVoiceTone"><span>Mark lines said loudly or quietly</span></label>
+    <label class="toggle"><input type="checkbox" id="optVoices"><span>Tell voices apart (Voice A, Voice B)</span></label>
+    <p class="hint">In a group, each line gets a label for whose voice it was, from how high or low the voice is. It's a guess, so tap a label to give it a name ("Mom"). Labels appear once two voices are heard.</p>
     <label class="toggle"><input type="checkbox" id="optVoiceFeel"><span>Feel how people talk</span></label>
     <p class="hint">A light tap as each word starts, so you feel the rhythm. Soft taps mean they're talking quietly, strong ones mean they're loud. It only taps while someone is talking, and stops for alerts. It's a lot of buzzing, so it starts off.</p>
     <div class="field"><span>How it feels</span>
@@ -193,6 +217,14 @@
     <p class="hint" id="torchNote">Useful when the phone is face down. Works in Chrome on Android. The first time, the phone asks to use the camera. It only turns on the light; it doesn't take pictures.</p>
     <p class="hint">Each sound has its own buzz. Tap <strong>Feel</strong> to learn it.</p>
     <ul id="typeList" class="type-list"></ul>
+    <h3>Help with urgent alerts</h3>
+    <p class="hint">Urgent alerts (alarm, siren, glass breaking) keep buzzing and flashing until you tap "I've seen it". If you add someone here, the alert also has a button that writes them a text: "my phone heard a smoke alarm, please check on me". You still tap send. Kept on this phone only.</p>
+    <label class="field"><span>Their name</span>
+      <input id="helpName" type="text" autocomplete="off" placeholder="Mom">
+    </label>
+    <label class="field"><span>Their phone number</span>
+      <input id="helpNumber" type="tel" autocomplete="off" placeholder="+1 555 123 4567">
+    </label>
 
     <h3>Phone</h3>
     <label class="toggle"><input type="checkbox" id="optAwake"><span>Keep the screen on while listening</span></label>

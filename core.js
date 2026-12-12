@@ -18,6 +18,9 @@ export const DEFAULT_SETTINGS = {
   showCard: '',
   voiceFeel: false,        // tap for each word, soft or strong by how loud people talk (off: it's a lot of buzzing)
   voiceTone: true,         // mark lines said loudly or quietly
+  voices: true,            // tell voices apart (Voice A, Voice B...) in group conversations
+  helpName: '',            // someone to text when an urgent alert goes off (kept on this phone only)
+  helpNumber: '',
   feelStyle: 'taps',       // taps: one tap per word | voice: buzz the whole time their voice hums
   alertTypes: {
     alarm: true, siren: true, glass: true, doorbell: true, baby: true,
@@ -113,6 +116,8 @@ export function mergeSettings(saved) {
   if (!['dark', 'light', 'contrast'].includes(s.theme)) s.theme = 'dark';
   if (typeof s.showCard !== 'string') s.showCard = '';
   if (!['taps', 'voice'].includes(s.feelStyle)) s.feelStyle = 'taps';
+  if (typeof s.helpName !== 'string') s.helpName = '';
+  if (typeof s.helpNumber !== 'string') s.helpNumber = '';
   return s;
 }
 
@@ -494,16 +499,16 @@ export const QUICK_PHRASES = [
 // Scripted conversation for the demo: no microphone needed.
 export const DEMO_SCRIPT = [
   { at: 700,   interim: 'Hi there' },
-  { at: 1700,  final: 'Hi there, thanks for coming in today.', confidence: 0.94 },
+  { at: 1700,  final: 'Hi there, thanks for coming in today.', confidence: 0.94, voice: 'A' },
   { at: 2900,  interim: 'Can I get you' },
-  { at: 4000,  final: 'Can I get you something to drink while you wait?', confidence: 0.9 },
+  { at: 4000,  final: 'Can I get you something to drink while you wait?', confidence: 0.9, voice: 'A' },
   { at: 5600,  sound: 'doorbell' },
-  { at: 7000,  final: 'Oh, that\'s the door. One second.', confidence: 0.88, tone: 'quiet' },
+  { at: 7000,  final: 'Oh, that\'s the door. One second.', confidence: 0.88, tone: 'quiet', voice: 'A' },
   { at: 9200,  interim: '{name} are you' },
-  { at: 10400, final: '{name}, are you ready? The doctor can see you now.', confidence: 0.83, tone: 'loud' },
+  { at: 10400, final: '{name}, are you ready? The doctor can see you now.', confidence: 0.83, tone: 'loud', voice: 'B' },
   { at: 11600, tag: 'laughter' },
   { at: 13400, sound: 'alarm' },
-  { at: 16200, final: 'Sorry, that alarm is only a test. No need to leave.', confidence: 0.55 },
+  { at: 16200, final: 'Sorry, that alarm is only a test. No need to leave.', confidence: 0.55, voice: 'A' },
   { at: 18500, end: true },
 ];
 
@@ -783,4 +788,95 @@ export function parseModelFile(text) {
     try { const o = JSON.parse(line); if (o && typeof o === 'object' && o.version >= 2) found = o; } catch { /* skip */ }
   }
   return found;
+}
+
+// ---------- who is talking ----------
+// A rough voice print for each caption line: the voice's pitch (in semitones, so a man's and a woman's voice
+// sit far apart) and how bright it sounds. Gathered from the voiced moments while the line was spoken.
+const semis = hz => 12 * Math.log2(hz / 100);
+export class VoicePrint {
+  constructor() { this.reset(); }
+  reset() { this.pitches = []; this.bright = []; }
+  // samples: one block of sound (~40 ms); floor: the room's quiet level, so background hum isn't measured
+  push(samples, rate, rms, floor = 0) {
+    if (rms < Math.max(0.006, floor * 2.5)) return;
+    const v = voicing(samples, rate);
+    if (!v.voiced || v.pitch < 70 || v.pitch > 420) return;
+    let d = 0, e = 0;
+    for (let i = 1; i < samples.length; i++) { const x = samples[i] - samples[i - 1]; d += x * x; e += samples[i] * samples[i]; }
+    this.pitches.push(semis(v.pitch));
+    this.bright.push(e > 0 ? Math.sqrt(d / e) : 0);
+  }
+  // The print for the words just spoken, or null if too little voice was heard to tell.
+  take() {
+    const n = this.pitches.length;
+    if (n < 6) { this.reset(); return null; }
+    const mid = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+    const p = { pitch: mid(this.pitches), bright: mid(this.bright), n };
+    this.reset();
+    return p;
+  }
+}
+
+// Sorts lines into voices (A, B, C, D). A print close to a known voice is that voice, otherwise a new one.
+// It's a guess from how the voices sound, not who they are: the app says so, and you can name them.
+export const VOICE_IDS = ['A', 'B', 'C', 'D'];
+export class SpeakerTracker {
+  constructor({ near = 2.6 } = {}) { this.near = near; this.voices = []; }
+  dist(v, p) { return Math.abs(v.pitch - p.pitch) + Math.abs(v.bright - p.bright) * 6; }
+  assign(p) {
+    if (!p) return null;
+    let best = null, bd = Infinity;
+    for (const v of this.voices) { const d = this.dist(v, p); if (d < bd) { bd = d; best = v; } }
+    if (!best || (bd > this.near && this.voices.length < VOICE_IDS.length)) {
+      best = { id: VOICE_IDS[this.voices.length], pitch: p.pitch, bright: p.bright, n: 0 };
+      this.voices.push(best);
+    }
+    const w = Math.min(best.n, 12);
+    best.pitch = (best.pitch * w + p.pitch) / (w + 1);
+    best.bright = (best.bright * w + p.bright) / (w + 1);
+    best.n++;
+    return best.id;
+  }
+  get count() { return this.voices.length; }
+  reset() { this.voices = []; }
+}
+
+// ---------- while you were away ----------
+// While the app is out of sight (screen off, another app), alerts, your name and speech are noted;
+// coming back shows what happened, so nothing important is missed.
+export class AwayLog {
+  constructor() { this.since = null; this.events = []; }
+  leave(t) { if (this.since === null) { this.since = t; this.events = []; } }
+  get away() { return this.since !== null; }
+  // ev: { kind: 'alert', title, level, at } | { kind: 'name', text, at } | { kind: 'line', at }
+  note(ev) { if (this.since !== null) this.events.push(ev); }
+  back(t) {
+    if (this.since === null) return null;
+    const since = this.since, events = this.events;
+    this.since = null; this.events = [];
+    if (t - since < 15000) return null;
+    const alerts = events.filter(e => e.kind === 'alert');
+    const names = events.filter(e => e.kind === 'name');
+    const lines = events.filter(e => e.kind === 'line').length;
+    if (!alerts.length && !names.length && !lines) return null;
+    return { since, minutes: Math.max(1, Math.round((t - since) / 60000)), alerts, names, lines, urgent: alerts.some(a => a.level === 'urgent') };
+  }
+}
+export function awayItems(s) {
+  const out = [];
+  for (const a of s.alerts) out.push({ text: `${a.title} at ${timeLabel(a.at)}`, level: a.level });
+  for (const n of s.names) out.push({ text: `Someone said “${n.text}” at ${timeLabel(n.at)}`, level: 'attention' });
+  if (s.lines) out.push({ text: `${s.lines} line${s.lines > 1 ? 's' : ''} of talking`, level: 'info' });
+  return out;
+}
+
+// ---------- help for urgent alerts ----------
+// A text message to someone you chose, for alarms you may not be able to deal with alone.
+// The phone's messages app opens with it written; you still tap send.
+export function helpMessageLink(number, title, at) {
+  const num = String(number || '').replace(/[^\d+]/g, '');
+  if (num.replace(/\D/g, '').length < 3) return '';
+  const body = `EchoLens: my phone heard "${title}" at ${timeLabel(at)}. I'm deaf or hard of hearing and may not hear it. Please check on me.`;
+  return `sms:${num}?&body=${encodeURIComponent(body)}`;
 }

@@ -248,12 +248,92 @@ async function openLab(page) {
   check('demo marks the called-out line as "said loudly"', /said loudly/.test(await text(page, '#lines .line.loud')));
   check('demo marks the aside as "said quietly"', /said quietly/.test(await text(page, '#lines .line.quiet')));
   check('demo writes [laughter] into the captions',/\[laughter\]/.test(await text(page, '#lines')));
+  check('demo labels the two voices', /Voice A/.test(await text(page, '#lines')) && /Voice B/.test(await text(page, '#lines')));
   await sleep(6000);
   check('demo ends with an invitation to start', /demo/.test(await text(page, '#noticeText')) && await visible(page, '#noticeAction'));
   check('demo did not save "Alex" as your name', (await page.evaluate(() => JSON.stringify(window.__echo.S.names))) === '[]');
   check('demo never turned on the microphone', await page.evaluate(() => window.__echo.state.audio === null && !window.__echo.state.listening));
   await shot(page, '09-demo-end');
   check('no JavaScript errors (demo)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  await page.ctx.close();
+}
+
+// ---------- 2b. Who is talking, while you were away, urgent alerts that wait for you ----------
+{
+  const page = await phonePage();
+  await page.goto(BASE + '?nosw=1', { waitUntil: 'networkidle0' });
+  await page.evaluate(() => { const d = document.getElementById('welcome'); if (d.open) d.close(); });
+
+  // who is talking: lines get voice labels once two voices are heard
+  await page.evaluate(() => {
+    const E = window.__echo;
+    E.onFinal('Hi, thanks for coming in.', 0.9, '', 'A');
+    E.onFinal('Can I get you a drink?', 0.9, '', 'A');
+  });
+  check('one voice: no labels yet', (await page.$$('#lines .voice-chip')).length === 0);
+  await page.evaluate(() => window.__echo.onFinal('Yes please, some water.', 0.9, '', 'B'));
+  const chips = await page.$$eval('#lines .voice-chip', bs => bs.map(b => b.textContent));
+  check('two voices: every line says whose voice it was', chips.join(',') === 'Voice A,Voice A,Voice B', chips.join(','));
+  check('a new voice starts a new block', await page.$eval('#lines .line:last-child', p => p.classList.contains('turn')));
+  await page.click('#lines .line:first-child .voice-chip');
+  await sleep(150);
+  check('tapping a label asks who it is', await page.$eval('#voiceDlg', d => d.open) && /Voice A/.test(await text(page, '#voiceNameTitle')));
+  await page.type('#voiceNameIn', 'Nurse');
+  await page.click('#voiceNameForm button[type="submit"]');
+  await sleep(150);
+  const named = await page.$$eval('#lines .voice-chip', bs => bs.map(b => b.textContent));
+  check('naming a voice relabels all its lines', named.join(',') === 'Nurse,Nurse,Voice B', named.join(','));
+  await shot(page, '10-voices');
+
+  // urgent alert: keeps going until "I've seen it", with a text to the help contact
+  await page.evaluate(() => { const E = window.__echo; E.S.helpName = 'Mom'; E.S.helpNumber = '+1 555 123 4567'; });
+  const urgent = await page.evaluate(async () => {
+    const got = [];
+    navigator.vibrate = p => { got.push(p); return true; };
+    window.__echo.raiseAlert('alarm');
+    const first = got.length;
+    await new Promise(r => setTimeout(r, 8400));
+    return { first, later: got.length, ok: document.getElementById('alertClose').textContent, help: document.getElementById('alertHelp').getAttribute('href'),
+      helpText: document.getElementById('alertHelp').textContent, helpShown: !document.getElementById('alertHelp').hidden };
+  });
+  check('urgent alert keeps buzzing until you say you saw it', urgent.later > urgent.first && urgent.ok === 'I\'ve seen it', JSON.stringify(urgent));
+  check('urgent alert offers to text your help contact', urgent.helpShown && urgent.helpText === 'Text Mom' && /^sms:\+15551234567\?&body=.*alarm/i.test(urgent.help), urgent.help);
+  await shot(page, '11-urgent-help');
+  await page.click('#alertClose');
+  const after = await page.evaluate(async () => {
+    const got = [];
+    navigator.vibrate = p => { got.push(p); return true; };
+    await new Promise(r => setTimeout(r, 8400));
+    return got.filter(p => Array.isArray(p)).length;
+  });
+  check('"I\'ve seen it" stops it', after === 0 && !(await visible(page, '#alert')), String(after));
+  const doorHelp = await page.evaluate(() => { window.__echo.raiseAlert('doorbell'); return !document.getElementById('alertHelp').hidden; });
+  check('non-urgent alerts don\'t offer the help text', doorHelp === false);
+  await page.click('#alertClose');
+
+  // while you were away
+  const awayShown = await page.evaluate(() => {
+    const E = window.__echo, t0 = Date.now() - 6 * 60000;
+    E.away.leave(t0);
+    E.raiseAlert('doorbell');
+    E.onFinal('Sam, your taxi is here.', 0.9, '', 'B');
+    E.cameBack(Date.now());
+    return { shown: !document.getElementById('away').hidden, text: document.getElementById('away').textContent };
+  });
+  check('coming back shows what happened while you were away', awayShown.shown && /While you were away \(6 min\)/.test(awayShown.text) && /Someone at the door at/.test(awayShown.text) && /1 line of talking/.test(awayShown.text),
+    awayShown.text);
+  await shot(page, '12-away');
+  await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+  const ax = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(x => `${x.id}: ${x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
+  check('no WCAG AA problems with voices, help and away cards', ax.length === 0, ax.join(' | '));
+  await page.click('#awayOk');
+  check('OK closes the away card', !(await visible(page, '#away')));
+
+  // settings
+  await page.click('#settingsBtn');
+  await sleep(200);
+  check('settings has "Tell voices apart" (on) and the help contact', await page.$eval('#optVoices', c => c.checked) && (await page.$eval('#helpName', i => i.value)) === 'Mom');
+  check('no JavaScript errors (voices, away, urgent)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }
 

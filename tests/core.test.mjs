@@ -5,7 +5,7 @@ import {
   speechErrorMessage, isUnsure, editDistance, SOUND_TYPES, DEFAULT_SETTINGS, DEMO_SCRIPT,
   Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT, VoiceFeel, wordTaps, VOICE_TAP_MS, lineToText, voicing, voiceBuzz,
   sparseScores, denseScores, recordingClass, trainSoundTypes, soundTypeProbs, talkingProb, scoreSoundTypes,
-  splitRecordings, SpeechGate, TALKING, YAMNET_CLASSES, LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise,
+  splitRecordings, SpeechGate, TALKING, YAMNET_CLASSES, LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise, VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink,
 } from '../core.js';
 
 test('name is found in plain speech', () => {
@@ -450,4 +450,67 @@ test('the product site file still works if training was pasted under the old tex
   const two = '{"version":0,"note":"old"}\n{"version":3,"classes":["Talking","Fan"]}';
   assert.deepEqual(parseModelFile(two).classes, ['Talking', 'Fan']);
   assert.equal(parseModelFile('nonsense'), null);
+});
+
+// ----- who is talking -----
+// a made-up voice: a pitch with a few harmonics, gliding a little like real speech
+function voiceBlock(hz, k, rate = 48000) {
+  const a = new Float32Array(2048), f = hz * (1 + 0.03 * Math.sin(k / 3));
+  for (let i = 0; i < a.length; i++) {
+    const t = i / rate;
+    a[i] = 0.2 * Math.sin(2 * Math.PI * f * t) + 0.1 * Math.sin(4 * Math.PI * f * t) + 0.05 * Math.sin(6 * Math.PI * f * t);
+  }
+  return a;
+}
+function printOf(hz, blocks = 20) {
+  const vp = new VoicePrint();
+  for (let k = 0; k < blocks; k++) vp.push(voiceBlock(hz, k), 48000, 0.15, 0.01);
+  return vp.take();
+}
+test('a voice print needs enough voice, and puts a low and a high voice far apart', () => {
+  const vp = new VoicePrint();
+  vp.push(voiceBlock(120, 0), 48000, 0.15, 0.01);
+  assert.equal(vp.take(), null);                       // one block is too little to tell
+  const quiet = new VoicePrint();
+  for (let k = 0; k < 20; k++) quiet.push(voiceBlock(120, k), 48000, 0.003, 0.01);
+  assert.equal(quiet.take(), null);                    // background hum is not a voice
+  const low = printOf(110), high = printOf(220);
+  assert.ok(Math.abs((high.pitch - low.pitch) - 12) < 1.5, `${low.pitch} ${high.pitch}`); // an octave is 12 semitones
+});
+test('lines from the same voice stay one voice; a different voice is a new one', () => {
+  const t = new SpeakerTracker();
+  assert.equal(t.assign(printOf(110)), 'A');
+  assert.equal(t.assign(printOf(115)), 'A');
+  assert.equal(t.assign(printOf(220)), 'B');
+  assert.equal(t.assign(printOf(108)), 'A');
+  assert.equal(t.assign(printOf(150)), 'C');
+  assert.equal(t.assign(null), null);
+  assert.equal(t.count, 3);
+});
+
+// ----- while you were away -----
+test('coming back lists the alerts, your name and talking you missed', () => {
+  const log = new AwayLog();
+  log.note({ kind: 'alert', title: 'Door', level: 'attention', at: 0 }); // not away yet: not counted
+  log.leave(1000);
+  log.note({ kind: 'alert', title: 'Smoke or fire alarm', level: 'urgent', at: 60000 });
+  log.note({ kind: 'name', text: 'Sam', at: 90000 });
+  log.note({ kind: 'line', at: 91000 });
+  log.note({ kind: 'line', at: 92000 });
+  const s = log.back(5 * 60000);
+  assert.equal(s.minutes, 5);
+  assert.equal(s.urgent, true);
+  const items = awayItems(s).map(i => i.text);
+  assert.match(items[0], /Smoke or fire alarm at/);
+  assert.match(items[1], /Someone said “Sam”/);
+  assert.equal(items[2], '2 lines of talking');
+  assert.equal(log.back(6 * 60000), null);              // already shown
+  log.leave(0); log.note({ kind: 'line', at: 1 });
+  assert.equal(log.back(5000), null);                   // a few seconds away is not "away"
+});
+test('the help text opens the messages app with the alarm written, and needs a number', () => {
+  const link = helpMessageLink('+1 (555) 123-4567', 'Smoke or fire alarm', 0);
+  assert.match(link, /^sms:\+15551234567\?&body=/);
+  assert.match(decodeURIComponent(link), /heard "Smoke or fire alarm"/);
+  assert.equal(helpMessageLink('', 'x', 0), '');
 });

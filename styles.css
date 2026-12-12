@@ -365,3 +365,34 @@ body.lab-page { display: block; overflow: auto; height: auto; min-height: 100%; 
 .lab-gate h1 { margin: 6px 0 18px; }
 .lab-gate form { display: grid; gap: 12px; }
 body.lab-page.locked { min-height: 100vh; }
+
+/* who is talking */
+.line .voice-chip {
+  display: inline-block; font: 700 14px/1 var(--font); letter-spacing: .02em; color: var(--text);
+  background: transparent; border: 2px solid var(--vc, var(--line)); border-radius: 999px;
+  padding: 6px 10px; min-height: 32px; margin: 0 10px 4px 0; vertical-align: .3em; cursor: pointer;
+}
+.line.v-A { --vc: var(--info); }
+.line.v-B { --vc: var(--attention); }
+.line.v-C { --vc: var(--accent); }
+.line.v-D { --vc: var(--urgent); }
+.line[class*=" v-"] { border-left: 4px solid var(--vc); padding-left: 12px; }
+.line[class*=" v-"] .time { display: inline; margin-right: 8px; }
+.small-sheet { max-width: 420px; }
+
+/* urgent alert: help contact */
+.alert-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.alert-help {
+  display: grid; place-items: center; min-height: 50px; padding: 0 12px; border-radius: 8px;
+  background: var(--urgent-ink); color: var(--urgent); font-weight: 700; font-size: 17px; text-decoration: none; text-align: center;
+}
+
+/* while you were away */
+.away-card {
+  flex: none; margin: 10px 12px 0; padding: 14px; border-radius: var(--r); background: var(--raised);
+  border-left: 8px solid var(--info); animation: drop .2s ease-out;
+}
+.away-card.urgent { border-left-color: var(--urgent); }
+.away-title { font-size: 21px; font-weight: 700; margin-bottom: 6px; }
+.away-list { margin: 0 0 12px; padding-left: 20px; font-size: 18px; line-height: 1.4; }
+.away-list .away-urgent { font-weight: 700; }

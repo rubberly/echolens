@@ -3,6 +3,7 @@ import {
   Transcript, SOUND_TYPES, speechScore, speechErrorMessage, QUICK_PHRASES, SHOW_CARDS, DEMO_SCRIPT,
   DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps, voicing, voiceBuzz,
   SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise, parseModelFile,
+  VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink,
 } from './core.js';
 
 const MP_VERSION = '1.3.0';
@@ -28,12 +29,16 @@ const tagger = new Tagger();
 const voice = new VoiceFeel();
 const unclear = new UnclearWatch();
 const loud = new LoudDetector();
+const voicePrint = new VoicePrint();
+const speakers = new SpeakerTracker();
+const away = new AwayLog();
 const state = {
   listening: false, demo: false, demoTimers: [],
   recog: null, recogWanted: false, restarts: [],
   audio: null, classifier: null, classifierState: 'idle', micShared: true,
   wakeLock: null, sessionStart: 0, speaking: false, alertTimer: 0, torchBusy: false,
   voiceAt: 0, alertBuzzUntil: 0, dotTimer: 0, lipMode: false, buzzing: false, lipShown: 0, lipScore: { got: 0, missed: 0 }, mlTalk: false, mlTop: '',
+  voiceSet: new Set(), voiceNames: {}, urgentTimer: 0,
 };
 
 // ---------- small helpers ----------
@@ -121,6 +126,13 @@ function fillLineEl(p, line) {
   }
   p.appendChild(el('span', 'time', timeLabel(line.at)));
   if (line.you) p.appendChild(el('span', 'who', 'You'));
+  else if (line.voice && voicesShown()) {
+    const chip = el('button', 'voice-chip v-' + line.voice, voiceLabel(line.voice));
+    chip.setAttribute('aria-label', `${voiceLabel(line.voice)}. Tap to name this voice`);
+    chip.addEventListener('click', () => nameVoice(line.voice));
+    p.appendChild(chip);
+    p.classList.add('v-' + line.voice);
+  }
   const txt = el('span', 'txt');
   if (line.you) txt.textContent = line.text;
   else {
@@ -144,6 +156,7 @@ function addLineEl(line, extraCls = '') {
   $('emptyState').hidden = true;
   if (lastLineEl && !line.tag) lastLineEl.classList.remove('latest');
   const p = el('p', 'line ' + extraCls);
+  p.dataset.at = line.at;
   if (line.tag) p.classList.add('tag');
   else p.classList.add('latest');
   if (line.you) p.classList.add('you');
@@ -157,6 +170,26 @@ function addLineEl(line, extraCls = '') {
   renderLip();
   return p;
 }
+
+// ---------- who is talking ----------
+// Labels only appear once two different voices have been heard: one voice needs no label.
+function voicesShown() { return S.voices && state.voiceSet.size >= 2; }
+function voiceLabel(id) { return state.voiceNames[id] || `Voice ${id}`; }
+function nameVoice(id) {
+  $('voiceNameIn').value = state.voiceNames[id] || '';
+  $('voiceNameTitle').textContent = `Who is Voice ${id}?`;
+  $('voiceDlg').dataset.voice = id;
+  open($('voiceDlg'));
+  $('voiceNameIn').focus();
+}
+$('voiceNameForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = $('voiceDlg').dataset.voice, name = $('voiceNameIn').value.trim().slice(0, 24);
+  if (name) state.voiceNames[id] = name; else delete state.voiceNames[id];
+  close($('voiceDlg'));
+  rerenderLines();
+});
+function forgetVoices() { speakers.reset(); voicePrint.reset(); state.voiceSet = new Set(); state.voiceNames = {}; }
 
 function addTag(text, alerted) {
   if (!text) return;
@@ -175,7 +208,7 @@ function onInterim(text) {
   renderLip();
 }
 
-function onFinal(text, confidence, demoTone) {
+function onFinal(text, confidence, demoTone, demoVoice) {
   if (state.speaking) return;
   const r = transcript.addFinal(text, confidence);
   $('interim').textContent = '';
@@ -185,6 +218,21 @@ function onFinal(text, confidence, demoTone) {
   // how it was said: from the voice's loudness while these words were spoken
   const tone = demoTone !== undefined ? demoTone : (state.audio ? voice.takeTone() : '');
   if (!r.replaced || tone) r.line.tone = tone;
+  // who said it: a new voice also starts a new block, even without a pause
+  let newVoice = false;
+  if (!r.replaced) {
+    const id = demoVoice !== undefined ? demoVoice : (S.voices && state.audio ? speakers.assign(voicePrint.take()) : null);
+    if (id) {
+      const prev = [...transcript.lines].reverse().find(l => l !== r.line && !l.tag && !l.you);
+      if (prev && prev.voice && prev.voice !== id) r.line.newTurn = true;
+      r.line.voice = id;
+      const before = state.voiceSet.size;
+      state.voiceSet.add(id);
+      newVoice = before < 2 && state.voiceSet.size >= 2;
+    }
+    away.note({ kind: 'line', at: r.line.at });
+  } else voicePrint.reset();
+  if (newVoice && S.voices) { rerenderLines(); checkName(text); return; }
   if (r.replaced && lastLineEl) { fillLineEl(lastLineEl, r.line); renderF2F(); renderLip(); }
   else addLineEl(r.line);
   checkName(text);
@@ -202,7 +250,7 @@ function activeNames() { return state.demo && !S.names.length ? ['Alex'] : S.nam
 function checkName(text) {
   if (!S.alertTypes.name || !activeNames().length) return;
   const hit = findName(text, activeNames());
-  if (hit && alerter.fire('name')) raiseAlert('name', hit);
+  if (hit && alerter.fire('name')) { raiseAlert('name', hit); away.note({ kind: 'name', text: hit, at: Date.now() }); }
 }
 
 function rerenderLines() {
@@ -238,6 +286,23 @@ function raiseAlert(type, name) {
   scrollDown(false);
   clearTimeout(state.alertTimer);
   if (lvl !== 'urgent') state.alertTimer = setTimeout(() => { a.hidden = true; }, 8000);
+  if (type !== 'name') away.note({ kind: 'alert', title: def.title, level: lvl, at: Date.now() });
+  // urgent: keeps buzzing and flashing every 8 seconds until you tap "I've seen it" (up to 3 minutes),
+  // and offers to text the person you chose in Settings
+  const help = lvl === 'urgent' ? helpMessageLink(S.helpNumber, def.title, Date.now()) : '';
+  $('alertHelp').hidden = !help;
+  if (help) { $('alertHelp').href = help; $('alertHelp').textContent = `Text ${S.helpName || 'my help contact'}`; }
+  $('alertClose').textContent = lvl === 'urgent' ? 'I\'ve seen it' : 'OK';
+  clearInterval(state.urgentTimer);
+  if (lvl === 'urgent') {
+    let n = 0;
+    state.urgentTimer = setInterval(() => {
+      if (a.hidden || ++n > 22) { clearInterval(state.urgentTimer); return; }
+      buzz(def.vibrate);
+      if (S.flash) flashScreen(lvl);
+      if (S.torch) blinkTorch(4);
+    }, 8000);
+  }
   buzz(def.vibrate);
   state.alertBuzzUntil = Date.now() + def.vibrate.reduce((a, b) => a + b, 0) + 300; // voice taps wait
   if (S.flash) flashScreen(lvl);
@@ -339,7 +404,7 @@ function handleSpeechError(code) {
 async function getMic() {
   return navigator.mediaDevices.getUserMedia({
     // automatic gain would even out loud and quiet voices, so it's off when the app needs to tell them apart
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: !(S.voiceFeel || S.voiceTone || state.lipMode), channelCount: 1 },
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: !(S.voiceFeel || S.voiceTone || S.voices || state.lipMode), channelCount: 1 },
   });
 }
 
@@ -360,6 +425,7 @@ async function startAudio(stream) {
     const rms = Math.sqrt(sum / input.length);
     $('meterFill').style.width = Math.min(100, Math.round(Math.sqrt(rms) * 220)) + '%';
     feelVoice(rms, input, rate);
+    if (S.voices && !state.speaking) voicePrint.push(input, rate, rms, voice.floor);
     if (input.length >= win.length) { win.set(input.subarray(input.length - win.length)); filled = win.length; }
     else { win.copyWithin(0, input.length); win.set(input, win.length - input.length); filled = Math.min(win.length, filled + input.length); }
     if (state.classifier) {
@@ -614,7 +680,7 @@ async function startListening() {
   } else if (S.captions && !SR) {
     notice('This browser can\'t make captions. Use Chrome (Android or computer) or Safari (iPhone). Sound alerts still work here.', { sticky: true });
   }
-  if (S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone || state.lipMode) await startAudio(stream);
+  if (S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone || S.voices || state.lipMode) await startAudio(stream);
   else stream.getTracks().forEach(t => t.stop());
   keepAwake();
   setStatus();
@@ -641,10 +707,32 @@ async function keepAwake() {
 function releaseAwake() { if (state.wakeLock) { state.wakeLock.release().catch(() => {}); state.wakeLock = null; } }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !state.listening) return;
+  if (document.hidden) { if (state.listening) away.leave(Date.now()); return; }
+  cameBack();
+  if (!state.listening) return;
   keepAwake();
   if (state.recogWanted && !state.recog) startRecognition();
   if (state.audio && state.audio.ctx.state === 'suspended') state.audio.ctx.resume().catch(() => {});
+});
+// ---------- while you were away ----------
+function cameBack(now = Date.now()) {
+  const s = away.back(now);
+  if (!s) return;
+  $('awayTitle').textContent = `While you were away (${s.minutes} min)`;
+  const ul = $('awayList');
+  ul.textContent = '';
+  for (const it of awayItems(s)) ul.appendChild(el('li', 'away-' + it.level, it.text));
+  $('away').className = 'away-card' + (s.urgent ? ' urgent' : '');
+  $('away').dataset.since = s.since;
+  $('away').hidden = false;
+  if (s.urgent) { buzz(SOUND_TYPES.alarm.vibrate); if (S.flash) flashScreen('urgent'); }
+}
+$('awayOk').addEventListener('click', () => { $('away').hidden = true; });
+$('awayShow').addEventListener('click', () => {
+  const since = Number($('away').dataset.since);
+  const first = [...$('lines').children].find(p => Number(p.dataset.at) >= since);
+  $('away').hidden = true;
+  if (first) first.scrollIntoView({ block: 'start' });
 });
 window.addEventListener('pagehide', () => { if (state.listening) saveSession(); });
 
@@ -653,6 +741,7 @@ function startDemo() {
   if (state.listening) stopListening();
   stopDemo(false);
   state.demo = true;
+  forgetVoices();
   const name = activeNames()[0] || 'Alex';
   notice('Demo: the microphone is off. Watch the captions and alerts.', { tone: 'info', sticky: true });
   for (const step of DEMO_SCRIPT) {
@@ -660,7 +749,7 @@ function startDemo() {
       if (step.interim) onInterim(step.interim.replace('{name}', name));
       if (step.final) {
         const words = step.final.replace('{name}', name);
-        onFinal(words, step.confidence, step.tone || '');
+        onFinal(words, step.confidence, step.tone || '', step.voice);
         if (S.voiceFeel) buzz(wordTaps(words, step.tone));
       }
       if (step.tag) addTag(step.tag, false);
@@ -733,7 +822,9 @@ function openSettings() {
   $('langSelect').value = S.language;
   for (const [id, key] of [['optCaptions', 'captions'], ['optTags', 'soundTags'], ['optUnsure', 'showUnsure'], ['optBold', 'boldText'],
     ['optSound', 'soundAlerts'], ['optVibrate', 'vibrate'], ['optFlash', 'flash'], ['optTorch', 'torch'],
-    ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone']]) $(id).checked = !!S[key];
+    ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optVoices', 'voices']]) $(id).checked = !!S[key];
+  $('helpName').value = S.helpName;
+  $('helpNumber').value = S.helpNumber;
   $('namesInput').value = S.names.join(', ');
   $('optVibrate').disabled = !canVibrate;
   $('vibrateNote').textContent = canVibrate ? '' : 'This browser can\'t vibrate (iPhones don\'t allow it). Keep "Flash the screen" on.';
@@ -807,10 +898,13 @@ function voiceSettingChanged() {
   if (!state.listening || !state.micShared) return;
   // the microphone is reopened so loud and quiet voices aren't evened out by automatic gain
   if (state.audio) stopAudio();
-  if (S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone) getMic().then(startAudio).catch(() => {});
+  if (S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone || S.voices) getMic().then(startAudio).catch(() => {});
 }
 bindToggle('optVoiceFeel', 'voiceFeel', () => { voiceSettingChanged(); if (S.voiceFeel) tryVoiceFeel(); });
 bindToggle('optVoiceTone', 'voiceTone', () => { voiceSettingChanged(); rerenderLines(); });
+bindToggle('optVoices', 'voices', () => { voiceSettingChanged(); rerenderLines(); });
+$('helpName').addEventListener('change', e => { S.helpName = e.target.value.trim().slice(0, 30); save(); });
+$('helpNumber').addEventListener('change', e => { S.helpNumber = e.target.value.trim().slice(0, 24); save(); });
 // A sample: "Hi, how ARE you?" said normally, with the last two words loud, then a whisper.
 function tryVoiceFeel() {
   const n = wordTaps('Hi, how', ''), l = wordTaps('are you?', 'loud'), q = wordTaps('see you later', 'quiet');
@@ -853,6 +947,7 @@ $('eraseAll').addEventListener('click', () => {
 function clearScreen() {
   if (state.listening) saveSession();
   transcript.clear();
+  forgetVoices();
   $('lines').textContent = '';
   lastLineEl = null;
   $('emptyState').hidden = false;
@@ -883,7 +978,7 @@ $('mainBtn').addEventListener('click', () => {
   else if (state.listening) stopListening();
   else startListening();
 });
-$('alertClose').addEventListener('click', () => { $('alert').hidden = true; });
+$('alertClose').addEventListener('click', () => { $('alert').hidden = true; clearInterval(state.urgentTimer); if (canVibrate) navigator.vibrate(0); });
 $('noticeClose').addEventListener('click', () => notice(null));
 
 // ---------- type, cards, speak ----------
@@ -1126,5 +1221,5 @@ if ('serviceWorker' in navigator && params.get('nosw') !== '1') {
 window.__echo = {
   get S() { return S; }, state, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
-  onFinal, onInterim, raiseAlert, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
+  onFinal, onInterim, raiseAlert, away, cameBack, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

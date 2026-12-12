@@ -1,0 +1,50 @@
+# EchoLens: problem statement
+
+## The problem
+
+Deaf and hard-of-hearing people miss the sounds that hearing people rely on without thinking: what is being said around them, who is saying it, and the sounds that need action, like a smoke alarm, a doorbell, a baby crying or someone calling their name.
+
+The World Health Organization estimates that over 430 million people (more than 5% of the world's population) need rehabilitation for disabling hearing loss, and that this could rise to over 700 million by 2050. Most of them do not have a sign-language interpreter or a captioner with them in daily life. Hearing aids and cochlear implants help many people, but not everyone can use them, and they still struggle in noise and in groups.
+
+The tools that do exist solve one piece at a time:
+- **Caption apps** show words, but not who said them, how they were said, or the sounds around them.
+- **Alert devices** (flashing smoke alarms, doorbell lights) are each bought and installed separately, cover only the sounds they were built for, and only work at home.
+- **Lip-reading** works face to face but misses rhythm, stress and word boundaries, and fails as soon as the speaker turns away.
+
+So a deaf person in a group conversation can't tell who is talking. If they look away, they don't know what they missed. And when an alarm goes off while they are asleep, alone, or focused on something else, nothing makes sure they actually noticed.
+
+## Who it is for
+
+- People born deaf who rely on reading.
+- People who lost their hearing later in life and lip-read, often older adults who are not fluent in sign language.
+- People with hearing loss in specific situations: noisy places, groups, at night.
+
+## The goal
+
+One device and app that turns the sound around a person into information they can see and feel, in real time, privately, and without needing an interpreter.
+
+## What EchoLens does about it
+
+| Need | EchoLens |
+|---|---|
+| Know what is being said | Live captions, big and readable, with words it may have misheard marked |
+| Know who is talking in a group | Lines labelled by voice (Voice A, Voice B), which the user can rename ("Mom") |
+| Know how it was said | "said loudly" or "said quietly", and vibration that follows the speaker's voice for lip-readers |
+| Notice important sounds | On-device AI sound alerts (alarm, siren, glass, door, baby, phone, dog, water, your name), each with its own vibration pattern and a screen or camera-light flash |
+| Not miss urgent danger | Urgent alerts keep going until the user confirms they saw them, with one tap to text a chosen contact |
+| Catch up after looking away | "While you were away": a list of the alerts, name calls and talking that were missed |
+| Fit each person's own home | A training lab that teaches the AI the person's own doorbell, alarm and everyday noises (transfer learning on YAMNet), sent to every phone automatically |
+| Answer back | Type or speak a reply, show it large, or use a face-to-face split screen |
+
+## Measures of success
+
+- Sound alerts: correct type, and how often it alerts for nothing. The training lab reports both on recordings it did not learn from.
+- Captions: words right, and how often unclear lines are marked.
+- Voices: lines given to the right speaker in two- and three-person conversations.
+- People: whether deaf and hard-of-hearing users feel they missed less, in their own words.
+
+## Limits we are honest about
+
+- Captions use the phone browser's speech service. In Chrome this sends audio to Google; Safari uses Apple's. Sound alerts run on the phone.
+- Telling voices apart is a guess from voice pitch. It works best for voices that sound clearly different.
+- EchoLens is a helper, not a certified safety device. Smoke alarms and other safety equipment must stay in place.
