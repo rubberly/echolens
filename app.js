@@ -4,6 +4,7 @@ import {
   DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps, voicing, voiceBuzz,
   SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise, parseModelFile,
   VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink,
+  soundDirection, directionWords, DirectionTrack, NIGHT_SOUNDS, nightStage,
 } from './core.js';
 
 const MP_VERSION = '1.3.0';
@@ -32,6 +33,8 @@ const loud = new LoudDetector();
 const voicePrint = new VoicePrint();
 const speakers = new SpeakerTracker();
 const away = new AwayLog();
+const dirLine = new DirectionTrack();   // where the words of the current line came from
+const dirRecent = new DirectionTrack(); // where the latest sounds came from (alerts)
 const state = {
   listening: false, demo: false, demoTimers: [],
   recog: null, recogWanted: false, restarts: [],
@@ -126,6 +129,14 @@ function fillLineEl(p, line) {
   }
   p.appendChild(el('span', 'time', timeLabel(line.at)));
   if (line.you) p.appendChild(el('span', 'who', 'You'));
+  const dw = !line.you && !line.tag && S.direction ? directionWords(line.dir) : null;
+  if (dw) {
+    const arrow = el('span', 'dir-arrow', dw.arrow);
+    arrow.setAttribute('aria-label', `From ${dw.text}`);
+    arrow.title = dw.text;
+    p.appendChild(arrow);
+  }
+  if (line.you) { /* label added above */ }
   else if (line.voice && voicesShown()) {
     const chip = el('button', 'voice-chip v-' + line.voice, voiceLabel(line.voice));
     chip.setAttribute('aria-label', `${voiceLabel(line.voice)}. Tap to name this voice`);
@@ -221,7 +232,15 @@ function onFinal(text, confidence, demoTone, demoVoice) {
   // who said it: a new voice also starts a new block, even without a pause
   let newVoice = false;
   if (!r.replaced) {
-    const id = demoVoice !== undefined ? demoVoice : (S.voices && state.audio ? speakers.assign(voicePrint.take()) : null);
+    const dir = S.direction ? dirLine.take() : null;
+    if (dir) r.line.dir = dir;
+    let id = null;
+    if (demoVoice !== undefined) id = demoVoice;
+    else if (S.voices && state.audio) {
+      const print = voicePrint.take();
+      if (print && dir) print.angle = dir.angle;
+      id = speakers.assign(print);
+    }
     if (id) {
       const prev = [...transcript.lines].reverse().find(l => l !== r.line && !l.tag && !l.you);
       if (prev && prev.voice && prev.voice !== id) r.line.newTurn = true;
@@ -231,7 +250,7 @@ function onFinal(text, confidence, demoTone, demoVoice) {
       newVoice = before < 2 && state.voiceSet.size >= 2;
     }
     away.note({ kind: 'line', at: r.line.at });
-  } else voicePrint.reset();
+  } else { voicePrint.reset(); const d = S.direction ? dirLine.take() : null; if (d && !r.line.dir) r.line.dir = d; }
   if (newVoice && S.voices) { rerenderLines(); checkName(text); return; }
   if (r.replaced && lastLineEl) { fillLineEl(lastLineEl, r.line); renderF2F(); renderLip(); }
   else addLineEl(r.line);
@@ -275,18 +294,24 @@ function flashScreen(level) {
 
 function raiseAlert(type, name) {
   const def = SOUND_TYPES[type];
-  if (!def || !S.alertTypes[type]) return;
+  const nightSound = state.night && NIGHT_SOUNDS.includes(type);
+  if (!def || (state.night ? !nightSound : !S.alertTypes[type])) return;
   const lvl = def.level;
+  const dw = type !== 'name' && S.direction ? directionWords(recentDirection()) : null;
   useIcon($('alertIcon'), def.icon);
   $('alertTitle').textContent = type === 'name' && name ? `Someone said “${name}”` : def.title;
-  $('alertDetail').textContent = `${type === 'name' ? 'In the captions below' : def.detail} · ${timeLabel(Date.now())}`;
+  $('alertDetail').textContent = `${type === 'name' ? 'In the captions below' : def.detail}${dw ? ' · ' + dw.text : ''} · ${timeLabel(Date.now())}`;
+  $('alertDir').hidden = !dw;
+  if (dw) { $('alertDir').textContent = dw.arrow; $('alertDir').setAttribute('aria-label', `From ${dw.text}`); }
+  notifyWatch(type === 'name' && name ? `Someone said “${name}”` : def.title, dw ? `${def.detail}, ${dw.text}` : def.detail, lvl, def.vibrate, type);
+  if (state.night) { nightAlarm(type, def, dw); return; }
   const a = $('alert');
   a.className = 'alert ' + lvl;
   a.hidden = false;
   scrollDown(false);
   clearTimeout(state.alertTimer);
   if (lvl !== 'urgent') state.alertTimer = setTimeout(() => { a.hidden = true; }, 8000);
-  if (type !== 'name') away.note({ kind: 'alert', title: def.title, level: lvl, at: Date.now() });
+  if (type !== 'name') away.note({ kind: 'alert', title: dw ? `${def.title} (${dw.text})` : def.title, level: lvl, at: Date.now() });
   // urgent: keeps buzzing and flashing every 8 seconds until you tap "I've seen it" (up to 3 minutes),
   // and offers to text the person you chose in Settings
   const help = lvl === 'urgent' ? helpMessageLink(S.helpNumber, def.title, Date.now()) : '';
@@ -404,7 +429,9 @@ function handleSpeechError(code) {
 async function getMic() {
   return navigator.mediaDevices.getUserMedia({
     // automatic gain would even out loud and quiet voices, so it's off when the app needs to tell them apart
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: !(S.voiceFeel || S.voiceTone || S.voices || state.lipMode), channelCount: 1 },
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: !(S.voiceFeel || S.voiceTone || S.voices || state.lipMode),
+      // the EchoLens glasses give 2 or 4 microphones (left and right arm), which tell where a sound came from
+      channelCount: S.direction ? { ideal: 4 } : 1 },
   });
 }
 
@@ -414,31 +441,66 @@ async function startAudio(stream) {
   const ctx = new AC();
   if (ctx.state === 'suspended') { try { await ctx.resume(); } catch { /* ignore */ } }
   const src = ctx.createMediaStreamSource(stream);
-  const proc = ctx.createScriptProcessor(2048, 1, 1);
+  const track = stream.getAudioTracks()[0];
+  const chans = Math.max(1, Math.min(4, (track && track.getSettings && track.getSettings().channelCount) || 1));
+  const proc = ctx.createScriptProcessor(2048, chans, 1);
+  proc.channelCountMode = 'explicit';
+  proc.channelInterpretation = 'discrete';
+  state.micChannels = chans;
+  renderDirectionNote();
   const rate = ctx.sampleRate;
-  const win = new Float32Array(Math.round(rate * 0.975));
-  let filled = 0, sinceClassify = 0;
   proc.onaudioprocess = (ev) => {
-    const input = ev.inputBuffer.getChannelData(0);
+    const channels = [];
+    for (let c = 0; c < ev.inputBuffer.numberOfChannels; c++) channels.push(ev.inputBuffer.getChannelData(c));
+    audioBlock(channels, rate);
+  };
+  src.connect(proc);
+  proc.connect(ctx.destination); // the processor only runs when connected; it outputs silence
+  state.audio = { ctx, src, proc, stream };
+  loadClassifier();
+}
+
+// One block of sound (~40 ms) from the microphone: every channel, if there are several.
+const audioWin = { win: null, filled: 0, since: 0 };
+function audioBlock(channels, rate) {
+    const input = channels[0];
+    if (!audioWin.win || audioWin.rate !== rate) { audioWin.win = new Float32Array(Math.round(rate * 0.975)); audioWin.filled = 0; audioWin.since = 0; audioWin.rate = rate; }
+    const win = audioWin.win;
     let sum = 0;
     for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
     const rms = Math.sqrt(sum / input.length);
     $('meterFill').style.width = Math.min(100, Math.round(Math.sqrt(rms) * 220)) + '%';
     feelVoice(rms, input, rate);
     if (S.voices && !state.speaking) voicePrint.push(input, rate, rms, voice.floor);
+    // where it came from: only for clear sounds, louder than the room
+    if (S.direction && channels.length >= 2 && rms > Math.max(voice.floor * 3, 0.01)) {
+      const d = soundDirection(channels, rate, { spacing: 0.14 });
+      if (d) {
+        if (S.swapSides) d.angle = -d.angle;
+        dirLine.push(d); dirRecent.push(d); state.dirAt = Date.now();
+        if (!state.dirSeen) { state.dirSeen = true; renderDirectionNote(); }
+      }
+    }
+    let filled = audioWin.filled;
     if (input.length >= win.length) { win.set(input.subarray(input.length - win.length)); filled = win.length; }
     else { win.copyWithin(0, input.length); win.set(input, win.length - input.length); filled = Math.min(win.length, filled + input.length); }
+    audioWin.filled = filled;
     if (state.classifier) {
-      sinceClassify += input.length;
-      if (filled === win.length && sinceClassify >= rate * 0.5) { sinceClassify = 0; classify(win.slice(), rate); }
+      audioWin.since += input.length;
+      if (filled === win.length && audioWin.since >= rate * 0.5) { audioWin.since = 0; classify(win.slice(), rate); }
     } else if (S.soundAlerts && state.classifierState === 'failed' && loud.push(rms) && alerter.fire('loud')) {
       raiseAlert('loud');
     }
-  };
-  src.connect(proc);
-  proc.connect(ctx.destination); // the processor only runs when connected; it outputs silence
-  state.audio = { ctx, src, proc, stream };
-  loadClassifier();
+}
+// The direction of the last second or so (for alerts), if it's recent.
+function recentDirection() { return Date.now() - (state.dirAt || 0) < 2500 ? dirRecent.peek() : null; }
+function renderDirectionNote() {
+  const n = $('directionNote');
+  if (!n) return;
+  if (!S.direction) { n.textContent = ''; return; }
+  n.textContent = state.micChannels >= 2
+    ? `Using ${state.micChannels} microphones. Alerts and voices show which side they came from${state.micChannels >= 4 ? ', and front or behind' : ''}.`
+    : 'Needs EchoLens glasses or another microphone with a left and right side (plugged in by USB-C or Bluetooth). This phone gives one microphone, so no direction yet.';
 }
 
 function stopAudio() {
@@ -599,6 +661,7 @@ function handleCategories(categories, vec) {
   const noise = probs ? isIgnoredNoise(voiceModel, probs) : false;
   if (S.soundAlerts) {
     const enabled = { ...S.alertTypes };
+    if (state.night) for (const k of Object.keys(enabled)) enabled[k] = NIGHT_SOUNDS.includes(k);
     if (captionsOn) enabled.speech = false; // "someone is talking" only matters while captions are off
     if (noise) for (const k of Object.keys(enabled)) if (SOUND_TYPES[k] && SOUND_TYPES[k].level !== 'urgent') enabled[k] = false;
     const fired = alerter.push(categories, enabled).map(f => f.type);
@@ -674,13 +737,13 @@ async function startListening() {
   notice(null);
   heardWords();
 
-  if (S.captions && SR) {
+  if (S.captions && SR && !state.night) {
     state.recogWanted = true;
     startRecognition();
   } else if (S.captions && !SR) {
     notice('This browser can\'t make captions. Use Chrome (Android or computer) or Safari (iPhone). Sound alerts still work here.', { sticky: true });
   }
-  if (S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone || S.voices || state.lipMode) await startAudio(stream);
+  if (S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone || S.voices || state.lipMode || state.night) await startAudio(stream);
   else stream.getTracks().forEach(t => t.stop());
   keepAwake();
   setStatus();
@@ -714,6 +777,104 @@ document.addEventListener('visibilitychange', () => {
   if (state.recogWanted && !state.recog) startRecognition();
   if (state.audio && state.audio.ctx.state === 'suspended') state.audio.ctx.resume().catch(() => {});
 });
+// ---------- alerts on the watch ----------
+// A phone notification for each alert: a watch connected to the phone shows it and buzzes.
+async function notifyWatch(title, body, level, vibrate, type) {
+  if (!(S.notify || state.night) || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const opts = { body, tag: 'echolens-' + type, renotify: true, requireInteraction: level === 'urgent', vibrate, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { at: Date.now() } };
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (reg) await reg.showNotification(title, opts);
+    else new Notification(title, opts);
+    state.notified = (state.notified || 0) + 1;
+  } catch { /* some browsers only allow notifications from an installed app */ }
+}
+async function askNotify() {
+  if (!('Notification' in window)) { $('notifyNote').textContent = 'This browser can\'t show notifications. On iPhone, add EchoLens to the Home Screen first (Share → Add to Home Screen).'; return false; }
+  if (Notification.permission === 'granted') return true;
+  if (Notification.permission === 'denied') { $('notifyNote').textContent = 'Notifications are blocked for this site. Allow them in the browser\'s site settings.'; return false; }
+  return (await Notification.requestPermission()) === 'granted';
+}
+
+// ---------- night guard ----------
+let nightTimers = [], nightStartedMic = false, nightClock = 0;
+async function startNight() {
+  close($('settings'));
+  state.night = true;
+  $('nightAlarm').hidden = true;
+  $('nightIdle').hidden = false;
+  document.body.classList.add('night-on');
+  open($('night'));
+  const tick = () => { $('nightClock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+  tick(); clearInterval(nightClock); nightClock = setInterval(tick, 15000);
+  const watch = await askNotify();
+  $('nightWatch').textContent = watch ? 'Alerts also go to your watch as notifications.' : '';
+  if (!state.listening) { nightStartedMic = true; await startListening(); }
+  else {
+    nightStartedMic = false;
+    if (state.recog) stopRecognition(); // captions rest for the night
+    state.recogWanted = false;
+    if (!state.audio && state.micShared) await getMic().then(startAudio).catch(() => {});
+  }
+  if (state.audio) loadClassifier();
+  keepAwake();
+  $('nightMicNote').textContent = state.listening ? '' : 'The microphone isn\'t on, so night guard can\'t listen. Allow the microphone and try again.';
+}
+function stopNight() {
+  nightAwake();
+  state.night = false;
+  clearInterval(nightClock);
+  document.body.classList.remove('night-on');
+  close($('night'));
+  if (nightStartedMic) stopListening();
+  else if (state.listening && S.captions && SR) { state.recogWanted = true; startRecognition(); }
+}
+// An alert at night: the screen becomes the alarm, and it grows until "I'm awake".
+function nightAlarm(type, def, dw) {
+  for (const t of nightTimers) clearTimeout(t);
+  nightTimers = [];
+  const t0 = Date.now();
+  away.note({ kind: 'alert', title: def.title, level: 'urgent', at: t0 });
+  $('nightIdle').hidden = true;
+  $('nightAlarm').hidden = false;
+  $('nightAlarmTitle').textContent = def.title;
+  $('nightAlarmDetail').textContent = `${def.detail} · ${timeLabel(t0)}`;
+  $('nightArrow').hidden = !dw;
+  if (dw) { $('nightArrow').textContent = dw.arrow; $('nightArrow').setAttribute('aria-label', `From ${dw.text}`); $('nightAlarmDetail').textContent += ` · ${dw.text}`; }
+  const help = helpMessageLink(S.helpNumber, def.title, t0);
+  $('nightHelp').hidden = true;
+  if (help) { $('nightHelp').href = help; $('nightHelp').textContent = `Text ${S.helpName || 'my help contact'}`; }
+  const stage = () => {
+    if ($('nightAlarm').hidden) return;
+    const st = nightStage(Date.now() - t0);
+    $('night').dataset.stage = st;
+    if (st === 1) { buzz(def.vibrate); flashScreen('urgent'); $('nightStage').textContent = ''; }
+    if (st === 2) { buzz([1200, 200, 1200, 200, 1200]); $('nightStage').textContent = 'Still going. Tap "I\'m awake".'; }
+    if (st >= 2 && S.torch) blinkTorch(6);
+    if (st === 3) {
+      $('nightHelp').hidden = !help;
+      $('nightStage').textContent = help ? `Nobody has answered for a minute. Tap to text ${S.helpName || 'your help contact'}.` : 'Nobody has answered for a minute. Add a help contact in Settings so EchoLens can offer to text them.';
+      if (!state.nightAsked) { state.nightAsked = true; notifyWatch('Still not answered', `${def.title}: wake up and check`, 'urgent', [1500, 300, 1500], 'night-help'); }
+    }
+    nightTimers.push(setTimeout(stage, st >= 2 ? 2500 : 5000));
+  };
+  state.nightAsked = false;
+  stage();
+}
+function nightAwake() {
+  for (const t of nightTimers) clearTimeout(t);
+  nightTimers = [];
+  if (canVibrate) navigator.vibrate(0);
+  delete $('night').dataset.stage;
+  $('nightAlarm').hidden = true;
+  $('nightIdle').hidden = false;
+}
+$('nightBtn').addEventListener('click', startNight);
+$('nightFromSettings').addEventListener('click', startNight);
+$('nightStop').addEventListener('click', stopNight);
+$('nightAwake').addEventListener('click', nightAwake);
+$('night').addEventListener('cancel', e => e.preventDefault()); // the Back key must not end night guard by accident
+
 // ---------- while you were away ----------
 function cameBack(now = Date.now()) {
   const s = away.back(now);
@@ -824,6 +985,8 @@ function openSettings() {
     ['optSound', 'soundAlerts'], ['optVibrate', 'vibrate'], ['optFlash', 'flash'], ['optTorch', 'torch'],
     ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optVoices', 'voices']]) $(id).checked = !!S[key];
   $('helpName').value = S.helpName;
+  for (const [id, key] of [['optNotify', 'notify'], ['optDirection', 'direction'], ['optSwapSides', 'swapSides']]) $(id).checked = !!S[key];
+  renderDirectionNote();
   $('helpNumber').value = S.helpNumber;
   $('namesInput').value = S.names.join(', ');
   $('optVibrate').disabled = !canVibrate;
@@ -903,6 +1066,12 @@ function voiceSettingChanged() {
 bindToggle('optVoiceFeel', 'voiceFeel', () => { voiceSettingChanged(); if (S.voiceFeel) tryVoiceFeel(); });
 bindToggle('optVoiceTone', 'voiceTone', () => { voiceSettingChanged(); rerenderLines(); });
 bindToggle('optVoices', 'voices', () => { voiceSettingChanged(); rerenderLines(); });
+bindToggle('optNotify', 'notify', async () => {
+  if (S.notify && !(await askNotify())) { S.notify = false; $('optNotify').checked = false; save(); }
+  else if (S.notify) notifyWatch('Alerts on your watch are on', 'This is how EchoLens alerts will look.', 'info', [200], 'test');
+});
+bindToggle('optDirection', 'direction', () => { renderDirectionNote(); voiceSettingChanged(); rerenderLines(); });
+bindToggle('optSwapSides', 'swapSides', rerenderLines);
 $('helpName').addEventListener('change', e => { S.helpName = e.target.value.trim().slice(0, 30); save(); });
 $('helpNumber').addEventListener('change', e => { S.helpNumber = e.target.value.trim().slice(0, 24); save(); });
 // A sample: "Hi, how ARE you?" said normally, with the last two words loud, then a whisper.
@@ -1221,5 +1390,5 @@ if ('serviceWorker' in navigator && params.get('nosw') !== '1') {
 window.__echo = {
   get S() { return S; }, state, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
-  onFinal, onInterim, raiseAlert, away, cameBack, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
+  onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

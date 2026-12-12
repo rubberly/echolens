@@ -26,6 +26,7 @@
   </div>
   <p id="status" class="status" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="statusText">Paused</span></p>
   <nav class="top-actions" aria-label="Menu">
+    <button id="nightBtn" class="icon-btn" aria-label="Night guard"><svg aria-hidden="true"><use href="#i-moon"/></svg></button>
     <button id="lipBtn" class="icon-btn" aria-label="Lip-reading mode"><svg aria-hidden="true"><use href="#i-lips"/></svg></button>
     <button id="historyBtn" class="icon-btn" aria-label="Saved conversations"><svg aria-hidden="true"><use href="#i-history"/></svg></button>
     <button id="settingsBtn" class="icon-btn" aria-label="Settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
@@ -42,6 +43,7 @@
   <!-- Sound alert: sits above the captions so it never covers them -->
   <div id="alert" class="alert" role="alert" hidden>
     <svg class="alert-icon" aria-hidden="true"><use id="alertIcon" href="#i-loud"/></svg>
+    <p class="alert-dir" id="alertDir" hidden></p>
     <div class="alert-body">
       <p class="alert-title" id="alertTitle"></p>
       <p class="alert-detail" id="alertDetail"></p>
@@ -146,6 +148,26 @@
 </dialog>
 
 <!-- Settings -->
+<dialog id="night" class="night" aria-labelledby="nightTitle">
+  <div id="nightIdle" class="night-idle">
+    <p class="night-clock" id="nightClock" aria-hidden="true">00:00</p>
+    <h2 id="nightTitle">Night guard is on</h2>
+    <p class="night-sub">Listening only for the sounds worth waking up for: smoke or fire alarm, siren, glass breaking, a baby crying, the door. No captions.</p>
+    <p class="night-sub">If you don't answer an alert, it gets stronger: after 30 seconds the screen strobes and the buzz doesn't stop; after a minute it asks for help.</p>
+    <p class="night-sub" id="nightWatch"></p>
+    <p class="night-sub" id="nightMicNote" role="status"></p>
+    <button class="secondary" id="nightStop">Stop night guard</button>
+  </div>
+  <div id="nightAlarm" class="night-alarm" hidden role="alert">
+    <p class="night-arrow" id="nightArrow" hidden></p>
+    <p class="night-alarm-title" id="nightAlarmTitle"></p>
+    <p class="night-alarm-detail" id="nightAlarmDetail"></p>
+    <button class="night-awake" id="nightAwake">I'm awake</button>
+    <a class="night-help" id="nightHelp" hidden>Text my help contact</a>
+    <p class="night-stage" id="nightStage"></p>
+  </div>
+</dialog>
+
 <dialog id="voiceDlg" class="sheet small-sheet" aria-labelledby="voiceNameTitle">
   <div class="sheet-head"><h2 id="voiceNameTitle">Who is this voice?</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <form id="voiceNameForm" class="sheet-body">
@@ -217,6 +239,14 @@
     <p class="hint" id="torchNote">Useful when the phone is face down. Works in Chrome on Android. The first time, the phone asks to use the camera. It only turns on the light; it doesn't take pictures.</p>
     <p class="hint">Each sound has its own buzz. Tap <strong>Feel</strong> to learn it.</p>
     <ul id="typeList" class="type-list"></ul>
+    <label class="toggle"><input type="checkbox" id="optNotify"><span>Alerts on my watch</span></label>
+    <p class="hint" id="notifyNote">Each alert also shows as a phone notification, so a watch connected to this phone buzzes on your wrist (Android watches, and on iPhone once EchoLens is added to the Home Screen). It also works while EchoLens is in the background, as long as it's still listening.</p>
+    <label class="toggle"><input type="checkbox" id="optDirection"><span>Show where sounds come from</span></label>
+    <p class="hint" id="directionNote"></p>
+    <label class="toggle"><input type="checkbox" id="optSwapSides"><span>Swap left and right</span></label>
+    <h3>Night guard</h3>
+    <p class="hint">For sleeping: the phone on the nightstand listens only for alarms, sirens, glass, a baby or the door, and keeps getting stronger until you wake up. Put it on a charger.</p>
+    <button class="secondary" id="nightFromSettings">Start night guard</button>
     <h3>Help with urgent alerts</h3>
     <p class="hint">Urgent alerts (alarm, siren, glass breaking) keep buzzing and flashing until you tap "I've seen it". If you add someone here, the alert also has a button that writes them a text: "my phone heard a smoke alarm, please check on me". You still tap send. Kept on this phone only.</p>
     <label class="field"><span>Their name</span>
@@ -336,6 +366,7 @@
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
     <symbol id="i-lips" viewBox="0 0 24 24"><path d="M2.5 12c2.5-3.5 5-5 7-4.2.9.4 1.6.4 2.5 0s1.6-.4 2.5 0c2 .8 4.5.7 7 4.2-2.7 3.8-6 5.8-9.5 5.8S5.2 15.8 2.5 12z"/><path d="M2.5 12c3 1.3 6.3 1.8 9.5 1.8s6.5-.5 9.5-1.8"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
     <symbol id="i-history" viewBox="0 0 24 24"><path d="M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3 4v4h4"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>

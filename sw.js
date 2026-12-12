@@ -1,6 +1,6 @@
 // EchoLens service worker: the app opens offline after the first visit.
 // The sound model and its runtime are cached the first time sound alerts load.
-const VERSION = 'echolens-v10';
+const VERSION = 'echolens-v11';
 const RUNTIME = 'echolens-runtime';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'lab.html', 'lab.js'];
@@ -36,4 +36,15 @@ self.addEventListener('fetch', (e) => {
       return res;
     }));
   }
+});
+
+// Tapping an alert notification (on the phone or the watch) brings EchoLens to the front.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const app = all.find(c => new URL(c.url).pathname.endsWith('/') || c.url.includes('index.html'));
+    if (app) return app.focus();
+    return self.clients.openWindow('./');
+  })());
 });

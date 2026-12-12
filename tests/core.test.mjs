@@ -5,7 +5,7 @@ import {
   speechErrorMessage, isUnsure, editDistance, SOUND_TYPES, DEFAULT_SETTINGS, DEMO_SCRIPT,
   Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT, VoiceFeel, wordTaps, VOICE_TAP_MS, lineToText, voicing, voiceBuzz,
   sparseScores, denseScores, recordingClass, trainSoundTypes, soundTypeProbs, talkingProb, scoreSoundTypes,
-  splitRecordings, SpeechGate, TALKING, YAMNET_CLASSES, LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise, VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink,
+  splitRecordings, SpeechGate, TALKING, YAMNET_CLASSES, LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise, VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink, soundDirection, directionWords, DirectionTrack, nightStage, NIGHT_SOUNDS,
 } from '../core.js';
 
 test('name is found in plain speech', () => {
@@ -513,4 +513,52 @@ test('the help text opens the messages app with the alarm written, and needs a n
   assert.match(link, /^sms:\+15551234567\?&body=/);
   assert.match(decodeURIComponent(link), /heard "Smoke or fire alarm"/);
   assert.equal(helpMessageLink('', 'x', 0), '');
+});
+
+// ----- where a sound came from -----
+// a noise burst reaching each microphone after its own delay (in samples)
+function arrive(delays, n = 2048, seed = 7) {
+  const noise = [];
+  let s = seed;
+  for (let i = 0; i < n + 80; i++) { s = (s * 16807) % 2147483647; noise.push(s / 2147483647 - 0.5); }
+  // each microphone also has its own faint hiss, as real ones do
+  return delays.map((d, m) => { let h = 1000 + m * 7919; return Float32Array.from({ length: n }, (_, i) => { h = (h * 16807) % 2147483647; return noise[i + 40 - d] + 0.03 * (h / 2147483647 - 0.5); }); });
+}
+test('two microphones: the side that hears it first is where it came from', () => {
+  const left = soundDirection(arrive([0, 16]), 48000);   // right mic hears it 16 samples (0.33 ms) later
+  const right = soundDirection(arrive([16, 0]), 48000);
+  const ahead = soundDirection(arrive([0, 0]), 48000);
+  assert.ok(left.angle < -45, String(left.angle));
+  assert.ok(right.angle > 45, String(right.angle));
+  assert.ok(Math.abs(ahead.angle) < 10, String(ahead.angle));
+  assert.equal(directionWords(left).text, 'on your left');
+  assert.equal(directionWords(right).arrow, '→');
+});
+test('one microphone copied to both sides gives no direction', () => {
+  const [a] = arrive([0]);
+  assert.equal(soundDirection([a, a], 48000), null);
+  assert.equal(soundDirection([a], 48000), null);
+});
+test('four microphones also tell front from behind', () => {
+  // [left front, left back, right front, right back]; from behind: back mics first
+  const behind = soundDirection(arrive([4, 0, 4, 0]), 48000);
+  const front = soundDirection(arrive([0, 4, 0, 4]), 48000);
+  assert.equal(behind.behind, true);
+  assert.equal(front.behind, false);
+  assert.equal(directionWords(behind).text, 'behind you');
+  assert.equal(directionWords(front).text, 'in front of you');
+});
+test('a line takes the usual direction of its moments, ignoring odd ones', () => {
+  const t = new DirectionTrack();
+  for (const a of [-60, -62, 40, -58, -61]) t.push({ angle: a, behind: null });
+  assert.equal(t.take().angle, -60);
+  assert.equal(t.take(), null);
+});
+
+// ----- night guard -----
+test('night guard: only sounds worth waking for, and it gets stronger', () => {
+  assert.ok(NIGHT_SOUNDS.includes('alarm') && NIGHT_SOUNDS.includes('baby') && !NIGHT_SOUNDS.includes('dog'));
+  assert.equal(nightStage(0), 1);
+  assert.equal(nightStage(31000), 2);
+  assert.equal(nightStage(61000), 3);
 });

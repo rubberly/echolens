@@ -19,6 +19,9 @@ export const DEFAULT_SETTINGS = {
   voiceFeel: false,        // tap for each word, soft or strong by how loud people talk (off: it's a lot of buzzing)
   voiceTone: true,         // mark lines said loudly or quietly
   voices: true,            // tell voices apart (Voice A, Voice B...) in group conversations
+  notify: false,           // also show alerts as notifications (a connected watch buzzes)
+  direction: true,         // with 2 or 4 microphones (EchoLens glasses): show where sounds come from
+  swapSides: false,        // if the microphones are plugged in the other way round
   helpName: '',            // someone to text when an urgent alert goes off (kept on this phone only)
   helpNumber: '',
   feelStyle: 'taps',       // taps: one tap per word | voice: buzz the whole time their voice hums
@@ -823,18 +826,25 @@ export class VoicePrint {
 export const VOICE_IDS = ['A', 'B', 'C', 'D'];
 export class SpeakerTracker {
   constructor({ near = 2.6 } = {}) { this.near = near; this.voices = []; }
-  dist(v, p) { return Math.abs(v.pitch - p.pitch) + Math.abs(v.bright - p.bright) * 6; }
+  // With the glasses' microphones, where the voice came from helps too: two similar voices on
+  // different sides of the table are still two people.
+  dist(v, p) {
+    let d = Math.abs(v.pitch - p.pitch) + Math.abs(v.bright - p.bright) * 6;
+    if (typeof v.angle === 'number' && typeof p.angle === 'number') d += Math.abs(v.angle - p.angle) / 25;
+    return d;
+  }
   assign(p) {
     if (!p) return null;
     let best = null, bd = Infinity;
     for (const v of this.voices) { const d = this.dist(v, p); if (d < bd) { bd = d; best = v; } }
     if (!best || (bd > this.near && this.voices.length < VOICE_IDS.length)) {
-      best = { id: VOICE_IDS[this.voices.length], pitch: p.pitch, bright: p.bright, n: 0 };
+      best = { id: VOICE_IDS[this.voices.length], pitch: p.pitch, bright: p.bright, angle: p.angle, n: 0 };
       this.voices.push(best);
     }
     const w = Math.min(best.n, 12);
     best.pitch = (best.pitch * w + p.pitch) / (w + 1);
     best.bright = (best.bright * w + p.bright) / (w + 1);
+    if (typeof p.angle === 'number') best.angle = typeof best.angle === 'number' ? (best.angle * w + p.angle) / (w + 1) : p.angle;
     best.n++;
     return best.id;
   }
@@ -879,4 +889,122 @@ export function helpMessageLink(number, title, at) {
   if (num.replace(/\D/g, '').length < 3) return '';
   const body = `EchoLens: my phone heard "${title}" at ${timeLabel(at)}. I'm deaf or hard of hearing and may not hear it. Please check on me.`;
   return `sms:${num}?&body=${encodeURIComponent(body)}`;
+}
+
+// ---------- where a sound came from ----------
+// The glasses have microphones on both arms (about 14 cm apart). Sound from the left reaches the left
+// microphone a fraction of a millisecond before the right one; that delay gives the direction.
+// GCC-PHAT: cross-correlate the two channels with every frequency weighted equally, so the delay
+// stands out even in a room with echoes.
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const a = i + k, b = a + len / 2;
+        const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+      }
+    }
+  }
+}
+// Delay of b behind a, in samples (positive: the sound reached a first), and how clear the peak is.
+export function gccDelay(a, b, maxLag) {
+  let n = 1;
+  while (n < a.length * 2) n <<= 1;
+  const ar = new Float64Array(n), ai = new Float64Array(n), br = new Float64Array(n), bi = new Float64Array(n);
+  for (let i = 0; i < a.length; i++) { ar[i] = a[i]; br[i] = b[i]; }
+  fft(ar, ai); fft(br, bi);
+  for (let k = 0; k < n; k++) {
+    // conj(A) * B, normalized
+    const r = ar[k] * br[k] + ai[k] * bi[k], m = ar[k] * bi[k] - ai[k] * br[k];
+    const mag = Math.hypot(r, m) || 1;
+    ar[k] = r / mag; ai[k] = -m / mag; // conjugate, so the forward FFT acts as an inverse
+  }
+  fft(ar, ai);
+  let best = -Infinity, lag = 0, sum = 0;
+  for (let l = -maxLag; l <= maxLag; l++) {
+    const v = ar[(l + n) % n];
+    sum += Math.abs(v);
+    if (v > best) { best = v; lag = l; }
+  }
+  const mean = sum / (2 * maxLag + 1);
+  return { lag, clarity: mean > 0 ? best / mean : 0 };
+}
+
+const SPEED_OF_SOUND = 343;
+// Angle in degrees: -90 = fully left, 0 = straight ahead (or behind), 90 = fully right.
+// channels: [left, right] or, from four microphones, [left front, left back, right front, right back].
+export function soundDirection(channels, rate, { spacing = 0.14, armGap = 0.03 } = {}) {
+  if (!channels || channels.length < 2) return null;
+  const four = channels.length >= 4;
+  const L = four ? mix(channels[0], channels[1]) : channels[0];
+  const R = four ? mix(channels[2], channels[3]) : channels[1];
+  if (sameSignal(L, R)) return null; // one microphone copied to both sides: no direction to find
+  const maxLag = Math.ceil(spacing / SPEED_OF_SOUND * rate) + 1;
+  const { lag, clarity } = gccDelay(L, R, maxLag);
+  if (clarity < 3) return null;
+  // R behind L (lag > 0) means the sound reached the left first
+  const s = Math.max(-1, Math.min(1, lag * SPEED_OF_SOUND / (rate * spacing)));
+  const angle = -Math.round(Math.asin(s) * 180 / Math.PI);
+  let behind = null;
+  if (four) {
+    const ml = Math.ceil(armGap / SPEED_OF_SOUND * rate) + 1;
+    const f = gccDelay(channels[0], channels[1], ml), g = gccDelay(channels[2], channels[3], ml);
+    const vote = Math.sign(f.lag) + Math.sign(g.lag); // back mic hears it first: from behind
+    if (vote !== 0) behind = vote < 0;
+  }
+  return { angle, behind, clarity };
+}
+function mix(a, b) { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = (a[i] + b[i]) / 2; return o; }
+function sameSignal(a, b) {
+  let d = 0, e = 0;
+  for (let i = 0; i < a.length; i++) { const x = a[i] - b[i]; d += x * x; e += a[i] * a[i]; }
+  return e === 0 || d / e < 1e-4;
+}
+// Words and an arrow for a direction.
+export function directionWords(dir) {
+  if (!dir) return null;
+  const a = dir.angle;
+  const side = a <= -55 ? 'left' : a <= -20 ? 'front-left' : a < 20 ? 'ahead' : a < 55 ? 'front-right' : 'right';
+  if (dir.behind && side === 'ahead') return { arrow: '↓', text: 'behind you', side: 'behind' };
+  if (dir.behind && side !== 'left' && side !== 'right') {
+    const back = side === 'front-left' ? 'behind, left' : 'behind, right';
+    return { arrow: side === 'front-left' ? '↙' : '↘', text: back, side: back };
+  }
+  const map = { left: ['←', 'on your left'], 'front-left': ['↖', 'ahead, left'], ahead: ['↑', dir.behind === false ? 'in front of you' : 'ahead or behind'], 'front-right': ['↗', 'ahead, right'], right: ['→', 'on your right'] };
+  return { arrow: map[side][0], text: map[side][1], side };
+}
+// Averages the directions heard over a stretch of time (a spoken line, an alert), ignoring unclear moments.
+export class DirectionTrack {
+  constructor(max = 200) { this.max = max; this.reset(); }
+  reset() { this.items = []; }
+  push(dir) { if (!dir) return; this.items.push({ angle: dir.angle, behind: dir.behind }); if (this.items.length > this.max) this.items.shift(); }
+  static sum(items) {
+    if (items.length < 3) return null;
+    const s = items.map(i => i.angle).sort((x, y) => x - y);
+    const vote = items.reduce((v, i) => v + (i.behind === null || i.behind === undefined ? 0 : i.behind ? 1 : -1), 0);
+    return { angle: s[Math.floor(s.length / 2)], behind: vote === 0 ? null : vote > 0 };
+  }
+  take() { const out = DirectionTrack.sum(this.items); this.reset(); return out; }
+  peek(last = 8) { return DirectionTrack.sum(this.items.slice(-last)); }
+}
+
+// ---------- night guard ----------
+// For sleeping: only the sounds worth waking up for. If nobody answers an alert it gets stronger:
+// 0 s buzz and flash, 30 s nonstop strobe and long buzzes, 60 s it asks for help (text your contact).
+export const NIGHT_SOUNDS = ['alarm', 'siren', 'glass', 'baby', 'doorbell'];
+export function nightStage(msSinceAlert) {
+  if (msSinceAlert >= 60000) return 3;
+  if (msSinceAlert >= 30000) return 2;
+  return 1;
 }

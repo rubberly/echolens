@@ -337,6 +337,85 @@ async function openLab(page) {
   await page.ctx.close();
 }
 
+// ---------- 2c. Where sounds come from, night guard, alerts on the watch ----------
+{
+  const page = await phonePage();
+  await page.ctx.overridePermissions(BASE, ['microphone', 'notifications']);
+  await page.goto(BASE + '?nosw=1', { waitUntil: 'networkidle0' });
+  await page.evaluate(() => { const d = document.getElementById('welcome'); if (d.open) d.close(); });
+
+  // direction: feed the app sound from two microphones, as the glasses would
+  const dir = await page.evaluate(() => {
+    const E = window.__echo;
+    const block = (delayR, seed) => {
+      let s = seed; const noise = [];
+      for (let i = 0; i < 2100; i++) { s = (s * 16807) % 2147483647; noise.push((s / 2147483647 - 0.5) * 0.6); }
+      let h = seed + 99;
+      const L = Float32Array.from({ length: 2048 }, (_, i) => { h = (h * 16807) % 2147483647; return noise[i + 30] + 0.01 * (h / 2147483647 - 0.5); });
+      const R = Float32Array.from({ length: 2048 }, (_, i) => { h = (h * 16807) % 2147483647; return noise[i + 30 - delayR] + 0.01 * (h / 2147483647 - 0.5); });
+      return [L, R];
+    };
+    for (let k = 0; k < 8; k++) E.audioBlock(block(16, 11 + k), 48000);      // right hears it later: from the left
+    E.raiseAlert('doorbell');
+    const alert = { arrow: document.getElementById('alertDir').textContent, shown: !document.getElementById('alertDir').hidden, detail: document.getElementById('alertDetail').textContent };
+    document.getElementById('alert').hidden = true;
+    for (let k = 0; k < 8; k++) E.audioBlock(block(-16, 41 + k), 48000);     // from the right
+    E.onFinal('Over here, on this side.', 0.9);
+    const line = document.querySelector('#lines .line:last-child .dir-arrow');
+    return { alert, lineArrow: line && line.textContent, lineLabel: line && line.getAttribute('aria-label') };
+  });
+  check('glasses microphones: an alert shows which side it came from', dir.alert.shown && dir.alert.arrow === '←' && /on your left/.test(dir.alert.detail), JSON.stringify(dir.alert));
+  check('glasses microphones: a caption line shows where the voice came from', dir.lineArrow === '→' && /on your right/.test(dir.lineLabel), JSON.stringify(dir));
+  await shot(page, '13-direction');
+
+  // settings explain direction honestly on a one-microphone phone
+  await page.click('#settingsBtn');
+  await sleep(200);
+  check('settings say a phone with one microphone gives no direction yet', /one microphone/.test(await text(page, '#directionNote')), await text(page, '#directionNote'));
+
+  // alerts on the watch: turning it on asks for notifications and sends a sample
+  await page.click('#optNotify');
+  await sleep(500);
+  check('"Alerts on my watch" turns on and sends a sample notification', (await page.$eval('#optNotify', c => c.checked)) && (await page.evaluate(() => window.__echo.notified)) >= 1,
+    String(await page.evaluate(() => window.__echo.notified)));
+
+  // night guard
+  await page.click('#nightFromSettings');
+  for (let i = 0; i < 30 && !(await page.evaluate(() => window.__echo.state.listening)); i++) await sleep(200);
+  check('night guard opens full screen and listens with captions off', await page.$eval('#night', d => d.open) && await page.evaluate(() => window.__echo.state.listening && !window.__echo.state.recogWanted && window.__echo.state.night));
+  await shot(page, '14-night');
+  const ignored = await page.evaluate(() => { window.__echo.raiseAlert('dog'); return document.getElementById('nightAlarm').hidden; });
+  check('night guard ignores sounds not worth waking for (a dog)', ignored);
+  const before = await page.evaluate(() => window.__echo.notified);
+  const alarm = await page.evaluate(() => {
+    window.__got = [];
+    navigator.vibrate = p => { window.__got.push(p); return true; };
+    window.__echo.S.helpName = 'Mom'; window.__echo.S.helpNumber = '5551234567';
+    window.__echo.raiseAlert('alarm');
+    return { shown: !document.getElementById('nightAlarm').hidden, title: document.getElementById('nightAlarmTitle').textContent };
+  });
+  check('a smoke alarm at night fills the screen with "I\'m awake"', alarm.shown && /Alarm/i.test(alarm.title) && await visible(page, '#nightAwake'), JSON.stringify(alarm));
+  check('the alarm also goes to the watch', (await page.evaluate(() => window.__echo.notified)) > before);
+  await shot(page, '15-night-alarm');
+  await sleep(31500);
+  const st2 = await page.evaluate(() => ({ stage: document.getElementById('night').dataset.stage, note: document.getElementById('nightStage').textContent, buzzes: window.__got.length }));
+  check('after 30 seconds unanswered it strobes and buzzes nonstop', st2.stage === '2' && st2.buzzes >= 7, JSON.stringify(st2));
+  await sleep(30000);
+  const st3 = await page.evaluate(() => ({ stage: document.getElementById('night').dataset.stage, help: !document.getElementById('nightHelp').hidden, href: document.getElementById('nightHelp').getAttribute('href') }));
+  check('after a minute it offers to text your help contact', st3.stage === '3' && st3.help && /^sms:5551234567/.test(st3.href), JSON.stringify(st3));
+  await shot(page, '16-night-help');
+  await page.click('#nightAwake');
+  check('"I\'m awake" ends the alarm and night guard keeps watching', await visible(page, '#nightIdle') && !(await visible(page, '#nightAlarm')));
+  await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+  const ax = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(x => `${x.id}: ${x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
+  check('no WCAG AA problems in night guard', ax.length === 0, ax.join(' | '));
+  await page.click('#nightStop');
+  await sleep(300);
+  check('stopping night guard turns the microphone it started back off', !(await page.$eval('#night', d => d.open)) && !(await page.evaluate(() => window.__echo.state.listening)));
+  check('no JavaScript errors (direction, night, watch)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  await page.ctx.close();
+}
+
 // ---------- 3. Settings, reply, show card, history, persistence ----------
 {
   const page = await phonePage();

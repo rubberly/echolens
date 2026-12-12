@@ -32,6 +32,9 @@ One device and app that turns the sound around a person into information they ca
 | Know how it was said | "said loudly" or "said quietly", and vibration that follows the speaker's voice for lip-readers |
 | Notice important sounds | On-device AI sound alerts (alarm, siren, glass, door, baby, phone, dog, water, your name), each with its own vibration pattern and a screen or camera-light flash |
 | Not miss urgent danger | Urgent alerts keep going until the user confirms they saw them, with one tap to text a chosen contact |
+| Know where a sound or voice came from | The glasses' four microphones give a direction for every alert and caption line ("Alarm ← on your left", "behind you"). A phone can't do this. |
+| Wake up for a fire at night | Night guard: alarm, siren, glass, baby and door only. It gets stronger until "I'm awake", then asks for help |
+| Feel alerts away from the phone | Every alert also goes to a paired smartwatch as a notification |
 | Catch up after looking away | "While you were away": a list of the alerts, name calls and talking that were missed |
 | Fit each person's own home | A training lab that teaches the AI the person's own doorbell, alarm and everyday noises (transfer learning on YAMNet), sent to every phone automatically |
 | Answer back | Type or speak a reply, show it large, or use a face-to-face split screen |
