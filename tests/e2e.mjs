@@ -60,7 +60,7 @@ const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch((
 
 // ----- the training lab is behind a password, and sends to GitHub by itself: both are faked here -----
 // A real locked key (same method as the lab), so opening it with the password is tested for real.
-const LAB_PASSWORD = 'test-password-1';
+const LAB_PASSWORD = 'testhost';
 async function lockForTest(token, password, rounds = 600000) {
   const { subtle } = globalThis.crypto;
   const salt = globalThis.crypto.getRandomValues(new Uint8Array(16)), iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
@@ -609,7 +609,7 @@ function voicedBlock() {
   await page.type('#setupPass2', 'short');
   await page.click('#gateSetup button[type="submit"]');
   await sleep(200);
-  check('setup refuses a short password', /at least 10/.test(await text(page, '#gateNote')) && !(await visible(page, '#labContent')));
+  check('setup refuses a short password', /at least 8/.test(await text(page, '#gateNote')) && !(await visible(page, '#labContent')));
   for (const id of ['#setupPass', '#setupPass2']) { await page.$eval(id, el => { el.value = ''; }); await page.type(id, LAB_PASSWORD); }
   await page.click('#gateSetup button[type="submit"]');
   for (let i = 0; i < 40 && !(await visible(page, '#labContent')); i++) await sleep(200);

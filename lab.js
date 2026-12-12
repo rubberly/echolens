@@ -581,7 +581,7 @@ $('gateSetup').addEventListener('submit', async e => {
   e.preventDefault();
   const token = $('setupToken').value.trim(), p1 = $('setupPass').value, p2 = $('setupPass2').value;
   if (!token) { $('gateNote').textContent = 'Paste the GitHub key first.'; return; }
-  if (p1.length < 10) { $('gateNote').textContent = 'Pick a password of at least 10 characters. It\'s the only lock on sending to every phone.'; return; }
+  if (p1.length < 8) { $('gateNote').textContent = 'Pick a password of at least 8 characters. It\'s the only lock on sending to every phone.'; return; }
   if (p1 !== p2) { $('gateNote').textContent = 'The two passwords don\'t match.'; return; }
   $('gateNote').textContent = 'Checking the key with GitHub…';
   try {
