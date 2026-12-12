@@ -443,3 +443,11 @@ test('training gives every type its role, so the app knows what each does', () =
   assert.equal(m.roles[TALKING].role, 'talk');
   assert.equal(m.roles['Kitchen and dishes'].role, 'ignore');
 });
+
+test('the product site file still works if training was pasted under the old text', async () => {
+  const { parseModelFile } = await import('../core.js');
+  assert.equal(parseModelFile('{"version":3,"classes":["Talking"]}').version, 3);
+  const two = '{"version":0,"note":"old"}\n{"version":3,"classes":["Talking","Fan"]}';
+  assert.deepEqual(parseModelFile(two).classes, ['Talking', 'Fan']);
+  assert.equal(parseModelFile('nonsense'), null);
+});

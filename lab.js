@@ -8,7 +8,7 @@ import {
   sparseScores, denseScores, recordingClass, trainSoundTypes, soundTypeProbs, scoreSoundTypes,
   splitRecordings, SpeechGate, TALKING, voicing, voiceBuzz, VoiceFeel,
   LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise,
-  mergeSettings, findName, SOUND_TYPES,
+  mergeSettings, findName, SOUND_TYPES, parseModelFile,
 } from './core.js';
 
 const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@1.3.0';
@@ -342,6 +342,7 @@ $('trainBtn').addEventListener('click', () => {
     if ($('useIt').checked) store(USE_KEY, model);
     syncUse();
     syncTransfer();
+    autoSend();
   }, 30);
 });
 
@@ -412,6 +413,7 @@ for (const [id, key, fmt] of SLIDERS) {
     store(LAB_MODEL_KEY, model);
     if ($('useIt').checked) store(USE_KEY, model);
     if (key === 'threshold') showResults();
+    autoSend(4000);
   });
 }
 
@@ -472,84 +474,187 @@ $('wipeBtn').addEventListener('click', () => {
   $('recNote').textContent = 'Training data erased.';
 });
 
-// ---------- send to the product site ----------
-// The site is served from the `pages` branch of rubberly/echolens, as voice-model.json. Transferring copies
-// the trained model and opens that file in GitHub's own editor, where you're already signed in: paste,
-// tap "Commit changes", and it replaces the file. No token: GitHub's sign-in decides who may change the site.
-// Sending again replaces the same file, so phones only ever use the newest.
-const GH = { repo: 'rubberly/echolens', branch: 'pages', path: 'voice-model.json' };
-const EDIT_URL = `https://github.com/${GH.repo}/edit/${GH.branch}/${GH.path}`;
-const PLACEHOLDER = { version: 0, note: 'No training on the product site yet. The training lab (lab.html) replaces this file with \'Transfer training to product site\'.' };
-function syncTransfer() { $('transferBtn').disabled = !model; }
+// ---------- the password, and sending to the product site by itself ----------
+// The site is plain files on GitHub (rubberly/echolens, branch `pages`). Writing them needs a GitHub key
+// (a fine-grained token that can only change this repository's files). The owner sets it up once: the key is
+// locked with the lab password (AES-GCM, key from PBKDF2-SHA256, 600,000 rounds) and stored on the site as
+// lab-key.json. The page itself is public, so the password is the real lock: without it the key can't be
+// opened and nothing can be sent. After that, every training goes to the site on its own.
+const GH = { api: 'https://api.github.com', repo: 'rubberly/echolens', branch: 'pages', model: 'voice-model.json', key: 'lab-key.json' };
+const PLACEHOLDER = { version: 0, note: 'No training on the product site yet. Training in the lab (lab.html) is sent here by itself.' };
+const UNLOCK_KEY = 'echolens.lab.unlock'; // this tab only (sessionStorage)
+const ROUNDS = 600000;
+let ghToken = '';
 
-let pending = null; // what was handed to GitHub, waiting to show up on the site
-async function handOver(text, what) {
-  $('transferBox').value = text;
-  let copied = false;
-  try { await navigator.clipboard.writeText(text); copied = true; } catch { /* shown in the box instead */ }
-  $('transferSteps').hidden = false;
-  $('copyState').textContent = copied
-    ? `Copied ${what}. GitHub's editor is opening in a new tab.`
-    : `Copy everything in the box below first (it's selected), then open GitHub's editor.`;
-  const w = window.open(EDIT_URL, '_blank', 'noopener');
-  if (!copied) { $('transferBox').hidden = false; $('transferBox').focus(); $('transferBox').select(); }
-  if (!w) $('copyState').textContent += ' (If no tab opened, use the link below.)';
+const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function passKey(password, salt, rounds) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: rounds, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
-$('transferBtn').addEventListener('click', () => {
-  if (!model) return;
+async function lockToken(token, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await passKey(password, salt, ROUNDS), new TextEncoder().encode(token));
+  return { version: 1, kdf: 'PBKDF2-SHA256', rounds: ROUNDS, salt: b64(salt), iv: b64(iv), data: b64(data) };
+}
+async function openToken(box, password) {
+  const key = await passKey(password, unb64(box.salt), box.rounds);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.data));
+  return new TextDecoder().decode(plain);
+}
+
+function gh(method, path, body, token = ghToken) {
+  const url = `${GH.api}/repos/${GH.repo}` + (path ? `/contents/${path}` + (method === 'GET' ? `?ref=${GH.branch}` : '') : '');
+  return fetch(url, {
+    method, cache: 'no-store',
+    headers: {
+      Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+function ghError(status) {
+  if (status === 401) return 'GitHub didn\'t accept the key. It may have expired: set the lab up again with a new one.';
+  if (status === 403 || status === 404) return 'The key can\'t change rubberly/echolens. It needs that repository with Contents: Read and write.';
+  return `GitHub answered with an error (${status}). It will try again with the next training.`;
+}
+function toBase64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+// Writes one file on the site, replacing what's there (retries once if it changed meanwhile).
+async function putFile(path, text, message, token = ghToken) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const cur = await gh('GET', path, null, token);
+    if (!cur.ok && cur.status !== 404) throw new Error(ghError(cur.status));
+    const sha = cur.ok ? (await cur.json()).sha : undefined;
+    const res = await gh('PUT', path, { message, content: toBase64(text), branch: GH.branch, ...(sha ? { sha } : {}) }, token);
+    if (res.ok) return;
+    if (res.status === 409 && attempt === 0) continue;
+    throw new Error(ghError(res.status));
+  }
+}
+
+// --- the door ---
+let keyBox = null;
+function unlocked(token) {
+  ghToken = token;
+  document.body.classList.remove('locked');
+  $('gate').hidden = true;
+  $('labContent').hidden = false;
+  syncTransfer();
+  checkProduct();
+}
+async function loadKeyBox() {
+  try {
+    const res = await fetch(`${GH.key}?t=${Date.now()}`, { cache: 'no-store' });
+    keyBox = res.ok ? await res.json().catch(() => null) : null;
+  } catch { keyBox = undefined; }
+  if (keyBox === undefined) { $('gateNote').textContent = 'No connection. The lab needs the internet to open.'; return; }
+  $('gateNote').textContent = '';
+  $('gateOpen').hidden = !keyBox;
+  $('gateSetup').hidden = !!keyBox;
+  const saved = sessionStorage.getItem(UNLOCK_KEY);
+  if (keyBox && saved) { try { unlocked(await openToken(keyBox, saved)); return; } catch { sessionStorage.removeItem(UNLOCK_KEY); } }
+  (keyBox ? $('gatePass') : $('setupToken')).focus();
+}
+$('gateOpen').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pw = $('gatePass').value;
+  $('gateNote').textContent = 'Checking…';
+  try {
+    const token = await openToken(keyBox, pw);
+    sessionStorage.setItem(UNLOCK_KEY, pw);
+    $('gatePass').value = '';
+    $('gateNote').textContent = '';
+    unlocked(token);
+  } catch {
+    $('gateNote').textContent = 'Wrong password.';
+    $('gatePass').select();
+  }
+});
+$('gateReset').addEventListener('click', () => { $('gateOpen').hidden = true; $('gateSetup').hidden = false; $('setupToken').focus(); });
+$('gateSetup').addEventListener('submit', async e => {
+  e.preventDefault();
+  const token = $('setupToken').value.trim(), p1 = $('setupPass').value, p2 = $('setupPass2').value;
+  if (!token) { $('gateNote').textContent = 'Paste the GitHub key first.'; return; }
+  if (p1.length < 10) { $('gateNote').textContent = 'Pick a password of at least 10 characters. It\'s the only lock on sending to every phone.'; return; }
+  if (p1 !== p2) { $('gateNote').textContent = 'The two passwords don\'t match.'; return; }
+  $('gateNote').textContent = 'Checking the key with GitHub…';
+  try {
+    const repo = await gh('GET', '', null, token);
+    if (!repo.ok) throw new Error(ghError(repo.status));
+    const box = await lockToken(token, p1);
+    await putFile(GH.key, JSON.stringify(box) + '\n', 'Lock the training lab with a password', token);
+    keyBox = box;
+    sessionStorage.setItem(UNLOCK_KEY, p1);
+    for (const id of ['setupToken', 'setupPass', 'setupPass2']) $(id).value = '';
+    $('gateNote').textContent = '';
+    unlocked(token);
+    $('transferNote').textContent = 'The lab is locked with your password. Your trainings now go to the product site on their own.';
+  } catch (err) {
+    $('gateNote').textContent = err.message && !/fetch/i.test(err.message) ? err.message : 'Couldn\'t reach GitHub. Check the internet connection.';
+  }
+});
+$('lockBtn').addEventListener('click', () => { sessionStorage.removeItem(UNLOCK_KEY); location.reload(); });
+
+// --- sending ---
+function syncTransfer() {
+  $('removeProductBtn').disabled = !ghToken;
+  $('transferBtn').disabled = !ghToken || !model;
+}
+let sendTimer = 0, sending = Promise.resolve();
+// Sends the current model a moment after it changes (training, or moving a slider), so a burst of changes is one send.
+function autoSend(delay = 1500) {
+  if (!ghToken || !model) return;
+  clearTimeout(sendTimer);
+  $('transferNote').textContent = 'Sending to the product site…';
+  sendTimer = setTimeout(() => { sending = sending.then(sendNow); }, delay);
+}
+async function sendNow() {
+  if (!ghToken || !model) return;
   const sent = { ...model, source: 'training-lab', transferredAt: Date.now() };
-  pending = sent.transferredAt;
-  handOver(JSON.stringify(sent), `the training (${sent.classes.length} types)`);
-  watchSite();
-});
-$('removeProductBtn').addEventListener('click', () => {
-  pending = 0;
-  handOver(JSON.stringify(PLACEHOLDER), 'the "no training" file');
-  watchSite();
-});
-$('copyAgain').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText($('transferBox').value); $('copyState').textContent = 'Copied again.'; }
-  catch { $('transferBox').hidden = false; $('transferBox').select(); }
-});
-$('editLink').href = EDIT_URL;
-
-// After you commit on GitHub, the site updates within a few minutes: keep checking and say when it's live.
-let watchTimer = 0, watchUntil = 0;
-function watchSite() {
-  clearTimeout(watchTimer);
-  watchUntil = Date.now() + 20 * 60 * 1000;
-  $('transferNote').textContent = 'Waiting for you to commit on GitHub. This page will say when the product site has it.';
-  const tick = async () => {
-    const m = await checkProduct();
-    const live = pending === 0 ? m === null : m && m.transferredAt === pending;
-    if (live) {
-      $('transferNote').textContent = pending === 0
-        ? 'Done: the product site is back to the built-in rule. Phones switch the next time EchoLens opens.'
-        : 'Live: the product site has this training. Phones use it the next time EchoLens opens.';
-      pending = null;
-      return;
-    }
-    if (Date.now() < watchUntil) watchTimer = setTimeout(tick, 15000);
-    else $('transferNote').textContent = 'The product site hasn\'t changed yet. Did "Commit changes" go through on GitHub?';
-  };
-  watchTimer = setTimeout(tick, 15000);
+  try {
+    await putFile(GH.model, JSON.stringify(sent) + '\n',
+      `EchoLens sound training (${sent.classes.length} types: ${sent.classes.join(', ')}), replacing the previous one`);
+    showProduct(sent, true);
+    $('transferNote').textContent = 'Sent. It replaced the old training. Phones use it within about 10 minutes, the next time EchoLens opens.';
+  } catch (err) {
+    $('transferNote').textContent = err.message && !/fetch/i.test(err.message) ? err.message : 'Couldn\'t reach GitHub. It will try again with the next training.';
+  }
 }
+$('transferBtn').addEventListener('click', () => autoSend(0));
 
-function showProduct(m) {
+let removeArmed = false;
+$('removeProductBtn').addEventListener('click', async () => {
+  if (!removeArmed) { removeArmed = true; $('removeProductBtn').textContent = 'Tap again to remove it for everyone'; return; }
+  removeArmed = false;
+  $('removeProductBtn').textContent = 'Remove the training from the product site';
+  $('transferNote').textContent = 'Removing…';
+  try {
+    await putFile(GH.model, JSON.stringify(PLACEHOLDER) + '\n', 'Remove the sound training from the product site');
+    showProduct(null);
+    $('transferNote').textContent = 'Removed. Phones go back to the built-in rule within about 10 minutes.';
+  } catch (err) {
+    $('transferNote').textContent = err.message && !/fetch/i.test(err.message) ? err.message : 'Couldn\'t reach GitHub. Check the internet connection.';
+  }
+});
+
+function showProduct(m, justSent) {
   $('removeProductBtn').hidden = !m;
   if (!m) { $('productNow').textContent = 'The built-in rule. No training has been sent yet.'; return; }
   const when = new Date(m.transferredAt || m.trainedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  $('productNow').textContent = `Training sent ${when}: ${m.classes.length} types (${m.classes.join(', ')}).`;
+  $('productNow').textContent = `Training sent ${when}: ${m.classes.length} types (${m.classes.join(', ')}).` + (justSent ? ' On its way to phones.' : '');
 }
 async function checkProduct() {
   try {
-    const res = await fetch(`${GH.path}?t=${Date.now()}`, { cache: 'no-store' });
-    const m = res.ok ? okModel(await res.json().catch(() => null)) : null;
-    showProduct(m);
-    return m;
+    const res = await fetch(`${GH.model}?t=${Date.now()}`, { cache: 'no-store' });
+    showProduct(res.ok ? okModel(parseModelFile(await res.text())) : null);
   } catch {
     $('productNow').textContent = 'Couldn\'t check (no connection).';
-    return undefined;
   }
 }
 
@@ -677,7 +782,7 @@ renderNameList();
 
 // ---------- start ----------
 syncTransfer();
-checkProduct();
+loadKeyBox();
 renderRecs();
 syncSliders();
 syncUse();

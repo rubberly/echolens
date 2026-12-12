@@ -43,12 +43,76 @@ async function phonePage(width = 390, height = 844, { clear = true } = {}) {
   await ctx.overridePermissions(BASE, ['microphone']);
   page.errors = errors;
   page.ctx = ctx;
+  // The product site's training file is pretend in every test (the real one changes when the lab sends),
+  // so tests know what the app will use. A test can answer other requests itself with page.fake.
+  await page.setRequestInterception(true);
+  page.on('request', req => {
+    if (page.fake && page.fake(req)) return;
+    if (req.url().includes('/voice-model.json')) return req.respond({ status: 200, contentType: 'application/json', body: '{"version":0}' });
+    req.continue();
+  });
   return page;
 }
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
 const visible = (page, sel) => page.$eval(sel, el => !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden').catch(() => false);
 const noise = e => /favicon|net::ERR|TensorFlow Lite|XNNPACK/i.test(e);
 const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch(() => '');
+
+// ----- the training lab is behind a password, and sends to GitHub by itself: both are faked here -----
+// A real locked key (same method as the lab), so opening it with the password is tested for real.
+const LAB_PASSWORD = 'test-password-1';
+async function lockForTest(token, password, rounds = 600000) {
+  const { subtle } = globalThis.crypto;
+  const salt = globalThis.crypto.getRandomValues(new Uint8Array(16)), iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const base = await subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await subtle.deriveKey({ name: 'PBKDF2', salt, iterations: rounds, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const data = await subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(token));
+  const b = x => Buffer.from(x).toString('base64');
+  return { version: 1, kdf: 'PBKDF2-SHA256', rounds, salt: b(salt), iv: b(iv), data: b(data) };
+}
+const TEST_KEYBOX = JSON.stringify(await lockForTest('test-token', LAB_PASSWORD));
+// A phone page whose GitHub and product-site files are pretend. page.gh holds the files GitHub has
+// ({ path: { content, sha } }) and every write; the site serves what GitHub has (as Pages would).
+async function labPage({ keyBox = TEST_KEYBOX, unlocked = true } = {}) {
+  const page = await phonePage();
+  const gh = { files: {}, writes: [], n: 0 };
+  if (keyBox) gh.files['lab-key.json'] = { content: keyBox, sha: 'k0' };
+  page.gh = gh;
+  page.fake = req => {
+    const url = req.url();
+    if (url.startsWith('https://api.github.com/')) {
+      const json = (status, body) => req.respond({ status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
+      if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,PUT,DELETE' } });
+      if (!/Bearer test-token/.test(req.headers().authorization || '')) return json(401, { message: 'Bad credentials' });
+      if (url.endsWith('/repos/rubberly/echolens')) return json(200, { full_name: 'rubberly/echolens' });
+      const file = decodeURIComponent(url.split('/contents/')[1] || '').split('?')[0];
+      const cur = gh.files[file];
+      if (req.method() === 'GET') return cur ? json(200, { sha: cur.sha }) : json(404, { message: 'Not Found' });
+      if (req.method() === 'PUT') {
+        const body = JSON.parse(req.postData());
+        if ((body.sha || null) !== (cur ? cur.sha : null)) return json(409, { message: 'sha mismatch' });
+        gh.files[file] = { content: Buffer.from(body.content, 'base64').toString('utf8'), sha: 'sha' + (++gh.n) };
+        gh.writes.push({ file, hadSha: !!body.sha, branch: body.branch, message: body.message });
+        return json(200, { content: { sha: gh.files[file].sha } });
+      }
+    }
+    for (const f of ['lab-key.json', 'voice-model.json']) {
+      if (url.includes('/' + f)) {
+        const cur = gh.files[f];
+        if (cur) return req.respond({ status: 200, contentType: 'application/json', body: cur.content });
+        if (f === 'voice-model.json') return req.respond({ status: 200, contentType: 'application/json', body: '{"version":0}' });
+        return req.respond({ status: 404, contentType: 'text/plain', body: 'Not Found' });
+      }
+    }
+    return false;
+  };
+  if (unlocked) await page.evaluateOnNewDocument(pw => sessionStorage.setItem('echolens.lab.unlock', pw), LAB_PASSWORD);
+  return page;
+}
+async function openLab(page) {
+  await page.goto(BASE + 'lab.html', { waitUntil: 'networkidle0' });
+  for (let i = 0; i < 40 && !(await visible(page, '#labContent')); i++) await sleep(150);
+}
 
 // ---------- 1. First run: welcome ----------
 {
@@ -198,7 +262,7 @@ const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch((
   const page = await phonePage();
   await page.goto(BASE + '?nosw=1', { waitUntil: 'networkidle0' });
   await page.evaluate(() => localStorage.setItem('echolens.settings', JSON.stringify({ onboarded: true })));
-  await page.reload({ waitUntil: 'networkidle0' });
+  await page.reload({ waitUntil: 'networkidle0' }); for (let i = 0; i < 40 && !(await visible(page, '#labContent')); i++) await sleep(150);
 
   await page.click('#settingsBtn');
   await sleep(300);
@@ -212,7 +276,7 @@ const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch((
   await shot(page, '11-settings-contrast');
   await page.click('#settings [data-close]');
 
-  await page.reload({ waitUntil: 'networkidle0' });
+  await page.reload({ waitUntil: 'networkidle0' }); for (let i = 0; i < 40 && !(await visible(page, '#labContent')); i++) await sleep(150);
   const s = await page.evaluate(() => window.__echo.S);
   check('settings survive a reload', s.textSize === 44 && s.theme === 'contrast' && s.names[0] === 'Maya' && s.saveHistory, JSON.stringify({ t: s.textSize, th: s.theme, n: s.names }));
   check('welcome does not show again after setup', !(await page.$eval('#welcome', d => d.open)));
@@ -357,8 +421,8 @@ function voicedBlock() {
   return a;
 }
 {
-  const page = await phonePage();
-  await page.goto(BASE + 'lab.html', { waitUntil: 'networkidle0' });
+  const page = await labPage();
+  await openLab(page);
   check('training lab page opens', await page.evaluate(() => !!window.__lab && document.title.includes('training')));
   check('Train is off until there are recordings', await page.$eval('#trainBtn', b => b.disabled));
   await shot(page, '20-lab-empty');
@@ -385,7 +449,7 @@ function voicedBlock() {
     }
     localStorage.setItem('echolens.lab.recs', JSON.stringify(recs));
   });
-  await page.reload({ waitUntil: 'networkidle0' });
+  await page.reload({ waitUntil: 'networkidle0' }); for (let i = 0; i < 40 && !(await visible(page, '#labContent')); i++) await sleep(150);
   check('lab counts recordings per type', /Talking: 8/.test(await text(page, '#typeCounts')) && /TV or music: 8/.test(await text(page, '#typeCounts')), await text(page, '#typeCounts'));
   await page.click('#trainBtn');
   for (let i = 0; i < 30 && !(await visible(page, '#results')); i++) await sleep(500);
@@ -450,14 +514,14 @@ function voicedBlock() {
   check('trained lip-reading stays still for a fan and dishes, and says what it hears',
     appFeel.fan.buzzes === 0 && appFeel.dishes.buzzes === 0 && /Hearing: Fan/.test(appFeel.fan.state), JSON.stringify(appFeel));
   await shot(page, '23-lip-trained');
-  check('no JavaScript errors (lab)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  check('no JavaScript errors (lab)', page.errors.filter(e => !noise(e) && !/status of 404/.test(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }
 
 // ---------- 3b2. The lab trains every part: alerts, caption tags, everyday noise, your name ----------
 {
-  const page = await phonePage();
-  await page.goto(BASE + 'lab.html', { waitUntil: 'networkidle0' });
+  const page = await labPage();
+  await openLab(page);
   const groups = await page.$$eval('#otherKind optgroup', gs => gs.map(g => g.label + ':' + g.children.length));
   check('lab offers alerts, caption tags and everyday noise to record', groups.length === 3 && groups.some(g => /^Alerts:8/.test(g)) && groups.some(g => /^Caption tags:6/.test(g)), groups.join(' | '));
   await page.select('#otherKind', 'Doorbell or knock');
@@ -472,7 +536,7 @@ function voicedBlock() {
     }
     localStorage.setItem('echolens.lab.recs', JSON.stringify(recs));
   });
-  await page.reload({ waitUntil: 'networkidle0' });
+  await page.reload({ waitUntil: 'networkidle0' }); for (let i = 0; i < 40 && !(await visible(page, '#labContent')); i++) await sleep(150);
   await page.click('#trainBtn');
   for (let i = 0; i < 30 && !(await visible(page, '#results')); i++) await sleep(300);
   check('results say what each type does', /Doorbell or knock → someone at the door alert/.test(await text(page, '#perType')) && /Laughter → \[laughter\] in captions/.test(await text(page, '#perType')),
@@ -497,6 +561,7 @@ function voicedBlock() {
   const chips = await page.$$('#nameHeard .name-row button');
   await chips[1].click(); await chips[2].click();
   await page.click('#nameSave');
+  for (let i = 0; i < 20 && !/now match/.test(await text(page, '#nameNote')); i++) await sleep(100);
   const names = await page.evaluate(() => JSON.parse(localStorage.getItem('echolens.settings')).names);
   check('name step adds how captions spelled your name to name alerts', names.includes('Lucas') && names.includes('Lou cuss'), JSON.stringify(names));
   await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
@@ -528,32 +593,48 @@ function voicedBlock() {
   check('app: trained laughter goes into the captions', /laughter/.test(app.tags), app.tags.slice(-80));
   check('app: noise you taught it holds back non-urgent built-in alerts', app.fanAlert === '', app.fanAlert);
   check('app: the name spelling from the lab raises the name alert', /Lou cuss/.test(app.nameAlert), app.nameAlert);
-  check('no JavaScript errors (every part)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  check('no JavaScript errors (every part)', page.errors.filter(e => !noise(e) && !/status of 404/.test(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }
 
-// ---------- 3c. Transfer training to the product site, no token (GitHub's editor is faked) ----------
+// ---------- 3c. Password door, and training that goes to the product site by itself (GitHub is faked) ----------
 {
-  const page = await phonePage();
-  // the product site's voice-model.json, as the test decides
-  let site = '{"version":0}';
-  await page.setRequestInterception(true);
-  page.on('request', req => {
-    if (req.url().includes('voice-model.json')) return req.respond({ status: 200, contentType: 'application/json', body: site });
-    return req.continue();
-  });
-  // record what's copied and which page opens, instead of really opening GitHub
-  await page.evaluateOnNewDocument(() => {
-    window.__copied = []; window.__opened = [];
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__copied.push(t); } } });
-    window.open = u => { window.__opened.push(u); return {}; };
-  });
+  // first time: no key on the site yet, so the lab asks for a GitHub key and a new password
+  let page = await labPage({ keyBox: null, unlocked: false });
+  await openLab(page);
+  check('the lab is closed until it has a password', !(await visible(page, '#labContent')) && await visible(page, '#gateSetup'));
+  await shot(page, '24-lab-setup');
+  await page.type('#setupToken', 'test-token');
+  await page.type('#setupPass', 'short');
+  await page.type('#setupPass2', 'short');
+  await page.click('#gateSetup button[type="submit"]');
+  await sleep(200);
+  check('setup refuses a short password', /at least 10/.test(await text(page, '#gateNote')) && !(await visible(page, '#labContent')));
+  for (const id of ['#setupPass', '#setupPass2']) { await page.$eval(id, el => { el.value = ''; }); await page.type(id, LAB_PASSWORD); }
+  await page.click('#gateSetup button[type="submit"]');
+  for (let i = 0; i < 40 && !(await visible(page, '#labContent')); i++) await sleep(200);
+  const keyFile = page.gh.files['lab-key.json'];
+  check('setup locks the key with the password and puts it on the site', await visible(page, '#labContent') && keyFile &&
+    !keyFile.content.includes('test-token') && JSON.parse(keyFile.content).rounds === 600000, keyFile && keyFile.content.slice(0, 80));
+  const box = keyFile.content;
+  await page.ctx.close();
 
-  await page.goto(BASE + 'lab.html', { waitUntil: 'networkidle0' });
+  // next visit: the password is asked for, and a wrong one keeps it closed
+  page = await labPage({ keyBox: box, unlocked: false });
+  await openLab(page);
+  check('next time the lab asks for the password', await visible(page, '#gateOpen') && !(await visible(page, '#labContent')));
+  await page.type('#gatePass', 'wrong-password');
+  await page.click('#gateOpen button[type="submit"]');
+  for (let i = 0; i < 30 && !/Wrong/.test(await text(page, '#gateNote')); i++) await sleep(200);
+  check('a wrong password keeps it closed', /Wrong password/.test(await text(page, '#gateNote')) && !(await visible(page, '#labContent')));
+  await page.$eval('#gatePass', el => { el.value = ''; });
+  await page.type('#gatePass', LAB_PASSWORD);
+  await page.click('#gateOpen button[type="submit"]');
+  for (let i = 0; i < 40 && !(await visible(page, '#labContent')); i++) await sleep(200);
+  check('the right password opens the lab', await visible(page, '#labContent'));
   check('lab says the product site has no training yet', /built-in rule/.test(await text(page, '#productNow')), await text(page, '#productNow'));
-  check('there is no token to fill in', (await page.$('#ghToken')) === null);
-  check('Transfer is off until there is a model', await page.$eval('#transferBtn', b => b.disabled));
 
+  // train: it goes to the product site by itself
   await page.evaluate(`window.genFrames = ${genFrames.toString()}`);
   await page.evaluate(() => {
     const recs = [];
@@ -564,33 +645,31 @@ function voicedBlock() {
     localStorage.setItem('echolens.lab.recs', JSON.stringify(recs));
   });
   await page.reload({ waitUntil: 'networkidle0' });
+  for (let i = 0; i < 40 && !(await visible(page, '#labContent')); i++) await sleep(150);
+  check('the lab stays open in this tab after a reload', await visible(page, '#labContent'));
   await page.click('#trainBtn');
-  for (let i = 0; i < 30 && !(await visible(page, '#results')); i++) await sleep(300);
+  for (let i = 0; i < 40 && !page.gh.files['voice-model.json']; i++) await sleep(200);
+  const w1 = page.gh.writes.filter(w => w.file === 'voice-model.json');
+  const first = JSON.parse((page.gh.files['voice-model.json'] || {}).content || '{}');
+  check('training goes to the product site by itself', w1.length === 1 && w1[0].branch === 'pages' && first.version === 3 && first.classes.length === 3, JSON.stringify(page.gh.writes));
+  for (let i = 0; i < 20 && !/^Sent/.test(await text(page, '#transferNote')); i++) await sleep(150);
+  check('lab says it was sent', /^Sent/.test(await text(page, '#transferNote')) && /3 types/.test(await text(page, '#productNow')), await text(page, '#transferNote'));
+  await shot(page, '25-lab-sent');
 
-  await page.click('#transferBtn');
-  await sleep(300);
-  const handed = await page.evaluate(() => ({ copied: window.__copied.slice(), opened: window.__opened.slice() }));
-  const first = JSON.parse(handed.copied[0] || '{}');
-  check('Transfer copies the trained model and opens GitHub\'s editor for the site file',
-    first.version === 3 && first.classes.length === 3 && handed.opened[0] === 'https://github.com/rubberly/echolens/edit/pages/voice-model.json', JSON.stringify(handed.opened));
-  check('lab shows the three steps on GitHub', await visible(page, '#transferSteps') && /Commit changes/.test(await text(page, '#transferSteps')));
-  await shot(page, '24-lab-transfer');
+  // train again: it replaces the first
+  await page.click('#trainBtn');
+  for (let i = 0; i < 40 && page.gh.writes.filter(w => w.file === 'voice-model.json').length < 2; i++) await sleep(200);
+  const w2 = page.gh.writes.filter(w => w.file === 'voice-model.json');
+  const second = JSON.parse(page.gh.files['voice-model.json'].content);
+  check('training again replaces the first', w2.length === 2 && w2[1].hadSha && second.transferredAt > first.transferredAt, JSON.stringify(w2));
+  // a slider change is sent too (once, after you stop moving it)
+  await page.$eval('#th', el => { for (const v of ['0.6', '0.7', '0.8']) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } });
+  for (let i = 0; i < 50 && page.gh.writes.filter(w => w.file === 'voice-model.json').length < 3; i++) await sleep(200);
+  await sleep(500);
+  const w3 = page.gh.writes.filter(w => w.file === 'voice-model.json');
+  check('moving a slider sends once, with the new setting', w3.length === 3 && JSON.parse(page.gh.files['voice-model.json'].content).threshold === 0.8, String(w3.length));
 
-  // you commit on GitHub: the site now serves it, and the lab notices
-  site = handed.copied[0];
-  await sleep(16500);
-  check('lab says when the product site has it', /^Live/.test(await text(page, '#transferNote')) && /3 types/.test(await text(page, '#productNow')), await text(page, '#transferNote'));
-
-  // send a different training: it replaces the first (same file)
-  await page.$eval('#th', el => { el.value = '0.8'; el.dispatchEvent(new Event('input', { bubbles: true })); });
-  await page.click('#transferBtn');
-  await sleep(300);
-  const second = JSON.parse(await page.evaluate(() => window.__copied[1] || '{}'));
-  check('second transfer is a full replacement for the same file', second.threshold === 0.8 && second.transferredAt > first.transferredAt &&
-    (await page.evaluate(() => window.__opened[1])) === 'https://github.com/rubberly/echolens/edit/pages/voice-model.json');
-  site = JSON.stringify(second);
-
-  // every phone: the app picks up the product site's training (no training on the phone itself)
+  // every phone: the app picks up the product site's training
   await page.goto(BASE + '?nosw=1', { waitUntil: 'networkidle0' });
   await page.evaluate(() => { localStorage.removeItem('echolens.voiceModel'); const d = document.getElementById('welcome'); if (d.open) d.close(); });
   await page.evaluate(() => window.__echo.loadProductModel());
@@ -601,13 +680,20 @@ function voicedBlock() {
     await text(page, '#lipModelNote'));
   await page.click('#lip [data-close]');
 
-  // remove: hands GitHub the "no training" file
-  await page.goto(BASE + 'lab.html', { waitUntil: 'networkidle0' });
+  // a file where the training was pasted under the old text still works (that happened once)
+  page.gh.files['voice-model.json'].content = JSON.stringify({ version: 0, note: 'old' }) + '\n' + JSON.stringify(second);
+  await page.evaluate(() => window.__echo.loadProductModel());
+  await sleep(200);
+  check('a pasted-under file still gives phones the training', (await page.evaluate(() => window.__echo.voiceModelSource)) === 'product');
+
+  // remove it again
+  await openLab(page);
   await page.click('#removeProductBtn');
-  await sleep(300);
-  const removed = JSON.parse(await page.evaluate(() => window.__copied[0] || '{}'));
-  check('Remove hands over the "no training" file', removed.version === 0);
-  check('no JavaScript errors (transfer)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  await page.click('#removeProductBtn');
+  for (let i = 0; i < 30 && !/^Removed/.test(await text(page, '#transferNote')); i++) await sleep(150);
+  check('Remove puts the "no training" file back', JSON.parse(page.gh.files['voice-model.json'].content).version === 0 && /built-in rule/.test(await text(page, '#productNow')), await text(page, '#transferNote'));
+  // (404s are the fake GitHub's "no file yet" answers)
+  check('no JavaScript errors (password and sending)', page.errors.filter(e => !noise(e) && !/status of (401|404)/.test(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }
 

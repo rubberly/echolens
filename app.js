@@ -2,7 +2,7 @@ import {
   mergeSettings, parseNames, findName, highlightParts, SoundAlerter, Tagger, UnclearWatch, LoudDetector,
   Transcript, SOUND_TYPES, speechScore, speechErrorMessage, QUICK_PHRASES, SHOW_CARDS, DEMO_SCRIPT,
   DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps, voicing, voiceBuzz,
-  SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise,
+  SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise, parseModelFile,
 } from './core.js';
 
 const MP_VERSION = '1.3.0';
@@ -454,7 +454,7 @@ window.addEventListener('storage', (e) => {
 async function loadProductModel() {
   try {
     const res = await fetch('voice-model.json', { cache: 'no-cache' });
-    productModel = res.ok ? validModel(await res.json().catch(() => null)) : null;
+    productModel = res.ok ? validModel(parseModelFile(await res.text())) : null;
   } catch { /* offline: keep what we had */ }
   pickVoiceModel();
 }

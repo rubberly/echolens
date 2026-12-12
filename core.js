@@ -772,3 +772,15 @@ export class SpeechGate {
     return this.on;
   }
 }
+
+// Reads the product site's voice-model.json. Copes with a file where the new training was pasted under the
+// old text instead of replacing it (two JSON objects, one per line): the last training in the file wins.
+export function parseModelFile(text) {
+  const s = String(text || '').trim();
+  try { return JSON.parse(s); } catch { /* not one object: look line by line */ }
+  let found = null;
+  for (const line of s.split(/\r?\n/)) {
+    try { const o = JSON.parse(line); if (o && typeof o === 'object' && o.version >= 2) found = o; } catch { /* skip */ }
+  }
+  return found;
+}

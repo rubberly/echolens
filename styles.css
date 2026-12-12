@@ -359,3 +359,9 @@ body.lab-page { display: block; overflow: auto; height: auto; min-height: 100%; 
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .flash.go { opacity: .35; }
 }
+
+/* training lab password door */
+.lab-gate { max-width: 520px; margin: 0 auto; padding: 48px 20px; }
+.lab-gate h1 { margin: 6px 0 18px; }
+.lab-gate form { display: grid; gap: 12px; }
+body.lab-page.locked { min-height: 100vh; }
