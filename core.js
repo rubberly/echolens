@@ -1008,3 +1008,116 @@ export function nightStage(msSinceAlert) {
   if (msSinceAlert >= 30000) return 2;
   return 1;
 }
+
+// ---------- speech practice ----------
+// For deaf and hard-of-hearing people who want to practise speaking: you can't hear yourself, so the
+// camera shows your mouth shape against the target, and the microphone shows your loudness, pitch and
+// whether the words could be understood. A helper, not a speech therapist.
+
+// Mouth shapes, checked with the face model's blendshapes (0 to 1): what each one needs.
+export const MOUTH_SHAPES = [
+  { id: 'ah', sound: 'ah', example: 'father, hot', tip: 'Drop your jaw. Mouth wide open, lips relaxed.',
+    want: { jawOpen: [0.35, 1], pucker: [0, 0.3] } },
+  { id: 'ee', sound: 'ee', example: 'see, me', tip: 'Smile wide. Teeth nearly together, lips stretched to the sides.',
+    want: { smile: [0.3, 1], jawOpen: [0, 0.3], pucker: [0, 0.2] } },
+  { id: 'oo', sound: 'oo', example: 'moon, blue', tip: 'Push your lips forward into a small round circle, like a kiss.',
+    want: { pucker: [0.45, 1], jawOpen: [0, 0.35], smile: [0, 0.2] } },
+  { id: 'oh', sound: 'oh', example: 'go, no', tip: 'Round lips, a bigger circle than "oo". Jaw a little open.',
+    want: { funnel: [0.2, 1], jawOpen: [0.15, 0.6], smile: [0, 0.25] } },
+  { id: 'mbp', sound: 'm  b  p', example: 'mom, baby, pop', tip: 'Press your lips together, then open them.',
+    want: { jawOpen: [0, 0.08], funnel: [0, 0.2], press: [0.05, 1] } },
+  { id: 'fv', sound: 'f  v', example: 'fish, van', tip: 'Rest your top teeth lightly on your bottom lip.',
+    want: { rollLower: [0.2, 1], jawOpen: [0, 0.25] } },
+];
+// The face model's blendshape names, combined into the few that matter for speech.
+export function mouthFeatures(b) {
+  const g = k => (b && typeof b[k] === 'number' ? b[k] : 0);
+  return {
+    jawOpen: g('jawOpen'),
+    pucker: g('mouthPucker'),
+    funnel: g('mouthFunnel'),
+    smile: Math.max((g('mouthSmileLeft') + g('mouthSmileRight')) / 2, (g('mouthStretchLeft') + g('mouthStretchRight')) / 2),
+    press: Math.max((g('mouthPressLeft') + g('mouthPressRight')) / 2, g('mouthClose')),
+    rollLower: g('mouthRollLower'),
+  };
+}
+// 0..1: how close the mouth is to the target shape, and the one thing to fix first.
+export function mouthScore(features, shape) {
+  let total = 0, worst = 1, fix = '';
+  const words = {
+    jawOpen: ['open your mouth wider', 'close your jaw a little'],
+    pucker: ['push your lips forward more', 'relax your lips, less forward'],
+    funnel: ['round your lips more', 'less round'],
+    smile: ['stretch your lips wider, like a smile', 'less smile'],
+    press: ['press your lips together', 'lips less pressed'],
+    rollLower: ['top teeth on your bottom lip', 'less lip under the teeth'],
+  };
+  const keys = Object.keys(shape.want);
+  for (const k of keys) {
+    const [lo, hi] = shape.want[k], v = features[k] || 0;
+    const off = v < lo ? lo - v : v > hi ? v - hi : 0;
+    const s = Math.max(0, 1 - off / 0.25);
+    total += s;
+    if (s < worst) { worst = s; fix = words[k][v < lo ? 0 : 1]; }
+  }
+  const score = 0.5 * worst + 0.5 * (total / keys.length);
+  return { score: Math.round(score * 100) / 100, fix: worst >= 0.95 ? '' : fix };
+}
+// Holding the shape for a moment counts, so one lucky frame doesn't.
+export class HoldTimer {
+  constructor(ms = 1000, min = 0.8) { this.ms = ms; this.min = min; this.since = null; this.done = false; }
+  push(score, t) {
+    if (score >= this.min) { if (this.since === null) this.since = t; if (!this.done && t - this.since >= this.ms) { this.done = true; return true; } }
+    else this.since = null;
+    return false;
+  }
+  progress(t) { return this.since === null ? 0 : Math.min(1, (t - this.since) / this.ms); }
+  reset() { this.since = null; this.done = false; }
+}
+
+// Loudness in decibels above the room's quiet level: 15 to 35 is a comfortable speaking voice.
+export function loudnessZone(dbAboveRoom) {
+  if (dbAboveRoom < 8) return { zone: 'none', words: 'No voice yet' };
+  if (dbAboveRoom < 15) return { zone: 'quiet', words: 'Too quiet: use more breath' };
+  if (dbAboveRoom <= 35) return { zone: 'good', words: 'Good, easy to hear' };
+  return { zone: 'loud', words: 'Too loud: softer' };
+}
+export function dbAbove(rms, floor) { return 20 * Math.log10(Math.max(rms, 1e-6) / Math.max(floor, 1e-5)); }
+
+// The shape of a sentence's pitch: questions go up at the end, statements come down.
+// pitches: [{ t (ms), hz }] of the voiced moments.
+export function pitchShape(pitches) {
+  if (!pitches || pitches.length < 6) return null;
+  const st = pitches.map(p => ({ t: p.t / 1000, s: 12 * Math.log2(p.hz / 100) }));
+  const n = st.length, tail = st.slice(Math.floor(n * 0.6)), head = st.slice(0, Math.max(2, Math.floor(n * 0.4)));
+  const avg = a => a.reduce((x, y) => x + y.s, 0) / a.length;
+  const change = avg(tail) - avg(head);
+  const all = st.map(p => p.s).sort((a, b) => a - b);
+  const range = all[Math.floor(n * 0.9)] - all[Math.floor(n * 0.1)];
+  const shape = change >= 1.5 ? 'rising' : change <= -1.5 ? 'falling' : 'flat';
+  return { shape, change: Math.round(change * 10) / 10, range: Math.round(range * 10) / 10, median: Math.round(100 * 2 ** (all[Math.floor(n / 2)] / 12)) };
+}
+
+// Which words the phone understood, compared with what you meant to say.
+export function wordCheck(target, heard) {
+  const t = String(target).split(/\s+/).map(normalize).filter(Boolean);
+  const h = String(heard || '').split(/\s+/).map(normalize).filter(Boolean);
+  const used = new Set();
+  const words = t.map(w => {
+    let ok = false;
+    for (let i = 0; i < h.length; i++) {
+      if (used.has(i)) continue;
+      const tol = w.length >= 5 ? 1 : 0;
+      if (h[i] === w || editDistance(h[i], w) <= tol) { used.add(i); ok = true; break; }
+    }
+    return { word: w, ok };
+  });
+  const right = words.filter(w => w.ok).length;
+  return { words, score: t.length ? Math.round(right / t.length * 100) / 100 : 0 };
+}
+
+export const SAY_LISTS = [
+  { id: 'daily', title: 'Everyday phrases', items: ['Hello, how are you?', 'Thank you very much', 'Can you help me, please?', 'Where is the bathroom?', 'I would like some water', 'My name is'] },
+  { id: 'pairs', title: 'Sounds that look alike on the lips', items: ['bat', 'pat', 'mat', 'fan', 'van', 'see', 'she', 'sip', 'zip', 'time', 'dime'] },
+  { id: 'questions', title: 'Questions (make your voice go up)', items: ['Are you coming?', 'Is it ready?', 'Can I sit here?', 'Do you like it?'] },
+];

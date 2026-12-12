@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EchoLens: speech practice</title>
+<meta name="theme-color" content="#141311">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="dark" class="lab-page speak-page">
+<header class="lab-head">
+  <p class="lab-kicker">EchoLens · speech practice</p>
+  <h1>See and feel your own voice</h1>
+  <p class="lab-lead">You can't hear yourself, so EchoLens shows you: your mouth shape on camera, your loudness and pitch, and which words the phone understood.</p>
+  <p class="hint">For deaf and hard-of-hearing people who want to practise speaking. Speaking is always your choice, and this is a practice helper, not a speech therapist. Camera and sound stay on this phone; only "Say it" uses the browser's speech service, like captions do.</p>
+  <div class="segmented speak-tabs" role="radiogroup" aria-label="Practice">
+    <button role="radio" data-tab="mouth" aria-checked="true">Mouth shapes</button>
+    <button role="radio" data-tab="voice" aria-checked="false">Voice</button>
+    <button role="radio" data-tab="say" aria-checked="false">Say it</button>
+  </div>
+  <p id="speakStatus" class="lab-status" role="status" aria-live="polite"></p>
+</header>
+
+<main class="lab-main">
+  <!-- 1. Mouth shapes: camera mirror and the target shape -->
+  <section id="tab-mouth" class="lab-card" aria-labelledby="hMouth">
+    <h2 id="hMouth">Mouth shapes</h2>
+    <p class="hint">Pick a sound, look at the camera and make the shape. Hold it for a second: the phone buzzes when it's right.</p>
+    <div id="shapePicks" class="chips shape-picks" role="radiogroup" aria-label="Sound"></div>
+    <div class="shape-card">
+      <p class="shape-sound" id="shapeSound">ah</p>
+      <p class="shape-example" id="shapeExample">as in father</p>
+      <p class="shape-tip" id="shapeTip"></p>
+    </div>
+    <div class="mirror" id="mirror">
+      <video id="cam" playsinline muted aria-label="Your face, from the camera"></video>
+      <canvas id="lips" aria-hidden="true"></canvas>
+      <p class="mirror-off" id="camOff">Camera is off</p>
+    </div>
+    <button class="primary" id="camBtn">Turn on the camera</button>
+    <div class="match">
+      <div class="match-bar" aria-hidden="true"><div id="matchFill"></div></div>
+      <p class="match-words" id="matchWords" aria-live="polite">—</p>
+    </div>
+    <p class="hint" id="shapeDone"></p>
+  </section>
+
+  <!-- 2. Voice: loudness band and pitch line -->
+  <section id="tab-voice" class="lab-card" aria-labelledby="hVoice" hidden>
+    <h2 id="hVoice">Your voice</h2>
+    <p class="hint">Say a long "ahh", or any sentence. The bar shows how loud you are; green is easy to hear. The line shows your pitch: up for questions, down at the end of a statement.</p>
+    <button class="primary" id="micBtn">Turn on the microphone</button>
+    <div class="loud-band" aria-hidden="true">
+      <div class="band quiet"></div><div class="band good"></div><div class="band loud"></div>
+      <div id="loudNeedle" class="needle"></div>
+    </div>
+    <p class="voice-words" id="loudWords" aria-live="polite">—</p>
+    <canvas id="pitchLine" class="pitch-line" aria-label="Your pitch over the last few seconds"></canvas>
+    <p class="voice-words" id="pitchWords" aria-live="polite"></p>
+    <label class="toggle"><input type="checkbox" id="feelVoice" checked><span>Buzz while my voice is on (to feel it)</span></label>
+  </section>
+
+  <!-- 3. Say it: does the phone understand you? -->
+  <section id="tab-say" class="lab-card" aria-labelledby="hSay" hidden>
+    <h2 id="hSay">Say it</h2>
+    <p class="hint">Say the words on the card. The phone writes down what it understood, the way a listener might hear you. Green words were understood.</p>
+    <label class="field"><span>Practise</span><select id="sayList"></select></label>
+    <p class="say-target" id="sayTarget">Hello, how are you?</p>
+    <div class="row">
+      <button class="secondary" id="sayPrev" aria-label="Previous">‹</button>
+      <button class="primary grow" id="sayBtn">Say it</button>
+      <button class="secondary" id="sayNext" aria-label="Next">›</button>
+    </div>
+    <p class="label">The phone understood</p>
+    <p class="say-heard" id="sayHeard" aria-live="polite">—</p>
+    <p class="say-result" id="sayResult" aria-live="polite"></p>
+    <p class="hint" id="sayPitch"></p>
+  </section>
+
+  <section class="lab-card" aria-labelledby="hProgress">
+    <h2 id="hProgress">Your progress</h2>
+    <ul id="progress" class="progress-list"></ul>
+    <p class="hint">Kept on this phone only.</p>
+    <div class="row">
+      <a class="secondary lab-link" href="./">Back to EchoLens</a>
+    </div>
+  </section>
+</main>
+<script type="module" src="speak.js"></script>
+</body>
+</html>

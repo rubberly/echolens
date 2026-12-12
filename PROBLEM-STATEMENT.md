@@ -37,6 +37,7 @@ One device and app that turns the sound around a person into information they ca
 | Feel alerts away from the phone | Every alert also goes to a paired smartwatch as a notification |
 | Catch up after looking away | "While you were away": a list of the alerts, name calls and talking that were missed |
 | Fit each person's own home | A training lab that teaches the AI the person's own doorbell, alarm and everyday noises (transfer learning on YAMNet), sent to every phone automatically |
+| Practise speaking without hearing yourself (for those who choose to) | Speech practice: the camera scores mouth shapes, the microphone shows loudness and pitch, and the phone shows which words were understood |
 | Answer back | Type or speak a reply, show it large, or use a face-to-face split screen |
 
 ## Measures of success

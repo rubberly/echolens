@@ -423,3 +423,38 @@ dialog.night[data-stage="2"] .night-alarm, dialog.night[data-stage="3"] .night-a
 /* five things in the top bar: on narrow phones the logo stays and the word "echolens" goes */
 @media (max-width: 440px) { .topbar .wordmark { display: none; } }
 @media (max-width: 340px) { .top-actions .icon-btn { width: 40px; } }
+
+/* speech practice */
+.speak-tabs { margin: 12px 0 4px; }
+.shape-picks button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.shape-card { margin: 12px 0; }
+.shape-sound { font-size: 52px; font-weight: 700; line-height: 1; color: var(--accent-text); }
+.shape-example { font-size: 18px; color: var(--muted); margin-top: 4px; }
+.shape-tip { font-size: 20px; margin-top: 8px; }
+.mirror { position: relative; aspect-ratio: 4 / 3; background: #000; border-radius: var(--r); overflow: hidden; margin: 10px 0; }
+.mirror video, .mirror canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mirror video { transform: scaleX(-1); }
+.mirror-off { position: absolute; inset: 0; display: grid; place-items: center; color: #bdb7aa; font-size: 18px; }
+.match { margin-top: 12px; }
+.match-bar { height: 18px; border-radius: 9px; background: var(--raised); overflow: hidden; }
+.match-bar div { height: 100%; width: 0; background: var(--dim); transition: width .15s; }
+.match-bar div.near { background: var(--attention); }
+.match-bar div.good { background: #3ccf6e; }
+.match-words { font-size: 21px; font-weight: 700; margin-top: 8px; min-height: 1.4em; }
+.loud-band { position: relative; display: flex; height: 34px; border-radius: 8px; overflow: hidden; margin: 14px 0 6px; }
+.loud-band .band { height: 100%; }
+.loud-band .quiet { flex: 15; background: var(--raised); }
+.loud-band .good { flex: 20; background: rgba(60, 207, 110, .45); }
+.loud-band .loud { flex: 10; background: rgba(255, 93, 77, .45); }
+.loud-band .needle { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: var(--text); left: 0; transition: left .08s; }
+.voice-words { font-size: 21px; font-weight: 700; min-height: 1.4em; }
+.voice-words[data-zone="good"] { color: #3ccf6e; }
+[data-theme="light"] .voice-words[data-zone="good"] { color: #1d6b37; }
+.pitch-line { width: 100%; height: 160px; background: var(--surface); border-radius: var(--r); margin: 10px 0; display: block; }
+.say-target { font-size: 34px; font-weight: 700; line-height: 1.2; margin: 12px 0; }
+.say-heard { font-size: 24px; min-height: 1.4em; }
+.say-result { font-size: 22px; margin-top: 8px; }
+.say-result .w-ok { color: #3ccf6e; font-weight: 700; }
+[data-theme="light"] .say-result .w-ok { color: #1d6b37; }
+.say-result .w-miss { color: var(--urgent); text-decoration: underline wavy; font-weight: 700; }
+.progress-list { padding-left: 20px; font-size: 18px; line-height: 1.5; }

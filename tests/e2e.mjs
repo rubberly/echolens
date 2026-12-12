@@ -856,6 +856,83 @@ function voicedBlock() {
   await page.ctx.close();
 }
 
+// ---------- 3d. Speech practice: camera mouth shapes, voice loudness and pitch, "say it" ----------
+{
+  const page = await phonePage();
+  await page.ctx.overridePermissions(BASE, ['microphone', 'camera']);
+  await page.goto(BASE + 'speak.html', { waitUntil: 'networkidle0' });
+  check('speech practice page opens with three practices', await page.evaluate(() => !!window.__speak) && (await page.$$('[data-tab]')).length === 3);
+  check('it says it is a helper, not a speech therapist, and speaking is a choice', /not a speech therapist/.test(await text(page, '.lab-head')) && /your choice/.test(await text(page, '.lab-head')));
+
+  // the real face model loads with the camera (Chrome's test camera has no face in it)
+  await page.click('#camBtn');
+  let seen = '';
+  for (let i = 0; i < 80; i++) { seen = await text(page, '#matchWords'); if (/Can't see your face/.test(seen) || /couldn't load/.test(await text(page, '#speakStatus'))) break; await sleep(250); }
+  check('camera on: the face model loads and says when it can\'t see a face', /Can't see your face/.test(seen), seen + ' / ' + await text(page, '#speakStatus'));
+  await page.click('#camBtn');
+
+  // mouth shapes, with the face model's answers given directly
+  const mouth = await page.evaluate(() => {
+    const S = window.__speak;
+    S.pickShape('oo');
+    const wrong = S.onFace({ jawOpen: 0.6, mouthPucker: 0.05 }, 0);
+    const wrongWords = document.getElementById('matchWords').textContent;
+    let buzzes = 0;
+    navigator.vibrate = () => { buzzes++; return true; };
+    for (let t = 0; t <= 1200; t += 100) S.onFace({ jawOpen: 0.1, mouthPucker: 0.7 }, 10000 + t);
+    return { wrong: wrong.score, wrongWords, buzzes, done: document.getElementById('shapeDone').textContent, held: S.progress.shapes.oo };
+  });
+  check('a wrong mouth shape gets a plain tip', mouth.wrong < 0.5 && /^Almost: /.test(mouth.wrongWords), mouth.wrongWords);
+  check('holding the right shape for a second buzzes and counts it', mouth.buzzes === 1 && /Well done/.test(mouth.done) && mouth.held === 1 && /Held\. Well done/.test(await text(page, '#matchWords')), JSON.stringify(mouth));
+  await shot(page, '17-speak-mouth');
+
+  // voice: loudness band and pitch shape
+  await page.click('[data-tab="voice"]');
+  const voice = await page.evaluate(() => {
+    const S = window.__speak;
+    navigator.vibrate = () => true;
+    let t = 0;
+    for (let i = 0; i < 40; i++) S.onVoice(0.003, 0, t += 43);             // a quiet room
+    const quiet = document.getElementById('loudWords').textContent;
+    for (let i = 0; i < 20; i++) S.onVoice(0.05, 150 + i * 5, t += 43);  // a voice going up
+    const good = document.getElementById('loudWords').textContent;
+    for (let i = 0; i < 20; i++) S.onVoice(0.003, 0, t += 43);           // pause: the phrase ends
+    return { quiet, good, pitch: document.getElementById('pitchWords').textContent };
+  });
+  check('voice: the bar says when your voice is easy to hear', /No voice yet/.test(voice.quiet) && /Good, easy to hear/.test(voice.good), JSON.stringify(voice));
+  check('voice: after a phrase it says the pitch went up like a question', /went up at the end/.test(voice.pitch), voice.pitch);
+  await shot(page, '18-speak-voice');
+
+  // say it
+  await page.click('[data-tab="say"]');
+  await page.select('#sayList', 'questions');
+  const say = await page.evaluate(() => {
+    const S = window.__speak;
+    navigator.vibrate = () => true;
+    S.state.lastShape = { shape: 'rising' };
+    const r = S.onHeard('are you coming');
+    return { score: r.score, result: document.getElementById('sayResult').textContent, pitch: document.getElementById('sayPitch').textContent };
+  });
+  check('say it: understood words are marked, and a rising question is praised', say.score === 1 && /All understood/.test(say.result) && /went up at the end/.test(say.pitch), JSON.stringify(say));
+  const miss = await page.evaluate(() => { document.getElementById('sayNext').click(); window.__speak.state.lastShape = null; window.__speak.onHeard('it'); return document.getElementById('sayResult').textContent; });
+  check('say it: words not understood are marked with what to try', /is, ready/.test(miss.replace(/\s+/g, ', ').replace(/,\s*,/g, ',')) || /Not understood yet|Mostly understood/.test(miss), miss);
+  await shot(page, '19-speak-say');
+  check('progress is listed', /Mouth shapes held: oo ×1/.test(await text(page, '#progress')) && /Questions where your voice went up: 1/.test(await text(page, '#progress')), await text(page, '#progress'));
+
+  await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+  const ax = await page.evaluate(async () => {
+    const out = [];
+    for (const t of ['mouth', 'voice', 'say']) {
+      window.__speak.showTab(t);
+      out.push(...(await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(x => `${t} ${x.id}: ${x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
+    }
+    return out;
+  });
+  check('no WCAG AA problems in speech practice', ax.length === 0, ax.join(' | '));
+  check('no JavaScript errors (speech practice)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  await page.ctx.close();
+}
+
 // ---------- 4. Layout: small phone, light theme, no sideways scrolling ----------
 for (const [w, h, theme] of [[320, 640, 'light'], [390, 844, 'dark'], [768, 1024, 'light']]) {
   const page = await phonePage(w, h);

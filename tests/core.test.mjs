@@ -5,7 +5,7 @@ import {
   speechErrorMessage, isUnsure, editDistance, SOUND_TYPES, DEFAULT_SETTINGS, DEMO_SCRIPT,
   Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT, VoiceFeel, wordTaps, VOICE_TAP_MS, lineToText, voicing, voiceBuzz,
   sparseScores, denseScores, recordingClass, trainSoundTypes, soundTypeProbs, talkingProb, scoreSoundTypes,
-  splitRecordings, SpeechGate, TALKING, YAMNET_CLASSES, LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise, VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink, soundDirection, directionWords, DirectionTrack, nightStage, NIGHT_SOUNDS,
+  splitRecordings, SpeechGate, TALKING, YAMNET_CLASSES, LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise, VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink, soundDirection, directionWords, DirectionTrack, nightStage, NIGHT_SOUNDS, MOUTH_SHAPES, mouthFeatures, mouthScore, HoldTimer, loudnessZone, pitchShape, wordCheck,
 } from '../core.js';
 
 test('name is found in plain speech', () => {
@@ -561,4 +561,49 @@ test('night guard: only sounds worth waking for, and it gets stronger', () => {
   assert.equal(nightStage(0), 1);
   assert.equal(nightStage(31000), 2);
   assert.equal(nightStage(61000), 3);
+});
+
+// ----- speech practice -----
+test('mouth shapes: the right shape scores high, a wrong one says what to fix', () => {
+  const S = id => MOUTH_SHAPES.find(s => s.id === id);
+  const open = mouthFeatures({ jawOpen: 0.55, mouthPucker: 0.05 });
+  const round = mouthFeatures({ jawOpen: 0.1, mouthPucker: 0.7 });
+  const smile = mouthFeatures({ jawOpen: 0.1, mouthSmileLeft: 0.6, mouthSmileRight: 0.5 });
+  const closed = mouthFeatures({ jawOpen: 0.02, mouthPressLeft: 0.3, mouthPressRight: 0.3 });
+  assert.ok(mouthScore(open, S('ah')).score >= 0.9);
+  assert.ok(mouthScore(round, S('oo')).score >= 0.9);
+  assert.ok(mouthScore(smile, S('ee')).score >= 0.9);
+  assert.ok(mouthScore(closed, S('mbp')).score >= 0.9);
+  const wrong = mouthScore(round, S('ah'));
+  assert.ok(wrong.score < 0.5);
+  assert.ok(['open your mouth wider', 'relax your lips, less forward'].includes(wrong.fix), wrong.fix);
+  assert.ok(mouthScore(open, S('oo')).score < 0.5);
+});
+test('a shape must be held for a second to count, once', () => {
+  const h = new HoldTimer(1000, 0.8);
+  assert.equal(h.push(0.9, 0), false);
+  assert.equal(h.push(0.5, 500), false);  // slipped: starts again
+  assert.equal(h.push(0.9, 600), false);
+  assert.equal(h.push(0.9, 1700), true);
+  assert.equal(h.push(0.9, 2500), false); // already counted
+});
+test('loudness zones and the shape of the pitch', () => {
+  assert.equal(loudnessZone(4).zone, 'none');
+  assert.equal(loudnessZone(10).zone, 'quiet');
+  assert.equal(loudnessZone(25).zone, 'good');
+  assert.equal(loudnessZone(40).zone, 'loud');
+  const up = Array.from({ length: 20 }, (_, i) => ({ t: i * 50, hz: 150 + i * 4 }));
+  const down = Array.from({ length: 20 }, (_, i) => ({ t: i * 50, hz: 230 - i * 4 }));
+  const flat = Array.from({ length: 20 }, (_, i) => ({ t: i * 50, hz: 180 + (i % 2) }));
+  assert.equal(pitchShape(up).shape, 'rising');
+  assert.equal(pitchShape(down).shape, 'falling');
+  assert.equal(pitchShape(flat).shape, 'flat');
+  assert.equal(pitchShape(up.slice(0, 3)), null);
+});
+test('say it: which words the phone understood', () => {
+  const r = wordCheck('Can you help me, please?', 'can you help me pleas');
+  assert.deepEqual(r.words.map(w => w.ok), [true, true, true, true, true]); // "pleas" is one letter off "please"
+  const pair = wordCheck('fan', 'van');
+  assert.equal(pair.score, 0);                                              // short words must be exact
+  assert.equal(wordCheck('Thank you very much', 'thank you').score, 0.5);
 });
