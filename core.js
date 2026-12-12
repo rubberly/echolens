@@ -1121,3 +1121,118 @@ export const SAY_LISTS = [
   { id: 'pairs', title: 'Sounds that look alike on the lips', items: ['bat', 'pat', 'mat', 'fan', 'van', 'see', 'she', 'sip', 'zip', 'time', 'dime'] },
   { id: 'questions', title: 'Questions (make your voice go up)', items: ['Are you coming?', 'Is it ready?', 'Can I sit here?', 'Do you like it?'] },
 ];
+
+// ---------- Mall simulation (sim.html): mouths that move with the words ----------
+// A mouth is four numbers from 0 to 1: how open, how wide, how rounded, how much teeth show.
+export const VISEMES = {
+  rest: { open: 0.05, wide: 0.5, round: 0, teeth: 0 },
+  ah:   { open: 0.85, wide: 0.6, round: 0, teeth: 0.2 },
+  ee:   { open: 0.3, wide: 1, round: 0, teeth: 0.9 },
+  oh:   { open: 0.6, wide: 0.3, round: 0.75, teeth: 0 },
+  oo:   { open: 0.22, wide: 0.12, round: 1, teeth: 0 },
+  mbp:  { open: 0, wide: 0.45, round: 0, teeth: 0 },
+  fv:   { open: 0.12, wide: 0.55, round: 0, teeth: 1 },
+  th:   { open: 0.2, wide: 0.55, round: 0, teeth: 0.7 },
+  sh:   { open: 0.22, wide: 0.3, round: 0.6, teeth: 0.6 },
+  cons: { open: 0.25, wide: 0.6, round: 0, teeth: 0.5 },
+};
+// Which mouth shape letter i of the text makes (looks at its neighbours for th, sh, ch and oo).
+export function visemeAt(text, i) {
+  const s = String(text).toLowerCase();
+  const c = s[i], n = s[i + 1] || '', p = s[i - 1] || '';
+  if (!c || !/[a-z]/.test(c)) return 'rest';
+  if ((c === 't' && n === 'h') || (c === 'h' && p === 't')) return 'th';
+  if (((c === 's' || c === 'c') && n === 'h') || (c === 'h' && (p === 's' || p === 'c'))) return 'sh';
+  if (c === 'o' && (n === 'o' || p === 'o')) return 'oo';
+  if ('mbp'.includes(c)) return 'mbp';
+  if ('fv'.includes(c)) return 'fv';
+  if (c === 'a') return 'ah';
+  if ('eiy'.includes(c)) return 'ee';
+  if (c === 'o') return 'oh';
+  if ('uwq'.includes(c)) return 'oo';
+  if ('rj'.includes(c)) return 'sh';
+  return 'cons';
+}
+// The mouth after `pos` characters have been spoken (fractional), blending the two nearest letters.
+export function mouthAt(text, pos) {
+  const len = String(text).length;
+  if (!(pos >= 0) || pos >= len) return { ...VISEMES.rest };
+  const i = Math.floor(pos), f = pos - i;
+  const a = VISEMES[visemeAt(text, i)], b = VISEMES[visemeAt(text, i + 1)];
+  const out = {};
+  for (const k of Object.keys(a)) out[k] = a[k] + (b[k] - a[k]) * f;
+  return out;
+}
+// How long a line takes to say, at about 14 characters a second.
+export function speakSeconds(text, rate = 1) { return Math.max(1.2, String(text).length / (14 * rate)); }
+// Where a sound is, for someone at (x, z) facing `yaw` (three.js: yaw 0 looks toward -z), in the
+// same form the glasses' microphones give: angle -90 (left) to 90 (right), and whether it is behind.
+export function sourceDirection(listener, source) {
+  const fx = -Math.sin(listener.yaw), fz = -Math.cos(listener.yaw);
+  const rx = Math.cos(listener.yaw), rz = -Math.sin(listener.yaw);
+  const dx = source.x - listener.x, dz = source.z - listener.z;
+  const fwd = dx * fx + dz * fz, right = dx * rx + dz * rz;
+  return { angle: Math.round(Math.atan2(right, Math.abs(fwd)) * 180 / Math.PI) + 0, behind: fwd < -1e-9 };
+}
+
+// ---------- Field test (test.html): measure how well EchoLens works with real people ----------
+export const FIELD_SENTENCES = [
+  'The bus to the library leaves at noon.',
+  'Can you pass me the salt, please?',
+  'My sister plays soccer on Saturdays.',
+  'Turn left at the second light.',
+  'We need milk, eggs and bread.',
+  'The meeting moved to Thursday at three.',
+  'Please close the window, it is cold.',
+  'Where did you park the car?',
+  'Dinner will be ready in ten minutes.',
+  'The doctor can see you now.',
+];
+export const FIELD_CONDITIONS = [
+  { id: 'quiet', label: 'Quiet room, close by' },
+  { id: 'noise', label: 'TV or music on' },
+  { id: 'far', label: 'Two or more metres away' },
+  { id: 'crowd', label: 'Other people talking' },
+];
+export const FIELD_SOUNDS = ['alarm', 'doorbell', 'phone', 'baby', 'dog', 'siren', 'glass', 'water', 'none'];
+
+const mean = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+const median = xs => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const pct = x => x === null ? null : Math.round(x * 100);
+// trials: { kind: 'caption', cond, score (0-1) } | { kind: 'sound', target, alerts: [types], latencyMs }
+export function summarizeField(trials) {
+  const caps = trials.filter(t => t.kind === 'caption');
+  const byCond = {};
+  for (const c of FIELD_CONDITIONS) {
+    const xs = caps.filter(t => t.cond === c.id).map(t => t.score);
+    if (xs.length) byCond[c.id] = { label: c.label, n: xs.length, accuracy: pct(mean(xs)) };
+  }
+  const sounds = trials.filter(t => t.kind === 'sound');
+  const byTarget = {};
+  for (const t of sounds.filter(s => s.target !== 'none')) {
+    const b = byTarget[t.target] || (byTarget[t.target] = { n: 0, hits: 0, wrong: 0, lat: [] });
+    b.n++;
+    if (t.alerts.includes(t.target)) { b.hits++; if (t.latencyMs != null) b.lat.push(t.latencyMs); }
+    b.wrong += t.alerts.filter(a => a !== t.target).length;
+  }
+  for (const b of Object.values(byTarget)) { b.hitRate = pct(b.hits / b.n); b.medianSeconds = b.lat.length ? Math.round(median(b.lat) / 100) / 10 : null; delete b.lat; }
+  const quiet = sounds.filter(s => s.target === 'none');
+  const hits = Object.values(byTarget).reduce((a, b) => a + b.hits, 0);
+  const n = Object.values(byTarget).reduce((a, b) => a + b.n, 0);
+  const fb = trials.filter(t => t.kind === 'feedback');
+  return {
+    feedback: { n: fb.length, rating: fb.length ? Math.round(mean(fb.map(t => t.rating)) * 10) / 10 : null, comments: fb.filter(t => t.comment).map(t => t.comment) },
+    caption: { n: caps.length, accuracy: pct(mean(caps.map(t => t.score))), byCond },
+    sound: { n, hitRate: n ? pct(hits / n) : null, byTarget, quietTrials: quiet.length, falseAlerts: quiet.reduce((a, t) => a + t.alerts.length, 0) },
+  };
+}
+const csvCell = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+export function fieldCSV(trials) {
+  const head = ['time', 'kind', 'tester', 'condition_or_sound', 'said_or_alerts', 'heard', 'score_or_hit', 'seconds'];
+  const rows = trials.map(t => t.kind === 'feedback'
+    ? [new Date(t.at).toISOString(), 'feedback', t.tester, t.rating + '/5', t.comment, '', '', '']
+    : t.kind === 'caption'
+    ? [new Date(t.at).toISOString(), 'caption', t.tester, t.cond, t.target, t.heard, Math.round(t.score * 100) + '%', '']
+    : [new Date(t.at).toISOString(), 'sound', t.tester, t.target, t.alerts.join(' '), '', t.target === 'none' ? (t.alerts.length ? 'false alert' : 'ok') : (t.alerts.includes(t.target) ? 'hit' : 'miss'), t.latencyMs == null ? '' : (t.latencyMs / 1000).toFixed(1)]);
+  return [head, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
+}

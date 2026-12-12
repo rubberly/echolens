@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EchoLens: field test</title>
+<meta name="theme-color" content="#141311">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="dark" class="lab-page field-page">
+<header class="lab-head">
+  <p class="lab-kicker">EchoLens · field test</p>
+  <h1>How well does it work?</h1>
+  <p class="lab-lead">Test EchoLens with real people in real rooms and get honest numbers: how many words the captions get right, and which sounds it catches.</p>
+  <p class="hint">Use a tester code like T1 or T2, not names. Results stay on this phone until you download them. Speech is turned into text by the browser's speech service, the same as the app's captions; sound checks run on the phone.</p>
+  <label class="field"><span>Tester code</span><input id="tester" type="text" value="T1" maxlength="12" autocomplete="off"></label>
+  <p id="fieldStatus" class="lab-status" role="status" aria-live="polite"></p>
+</header>
+
+<main class="lab-main">
+  <section class="lab-card" aria-labelledby="hCap">
+    <h2 id="hCap">1. Caption accuracy</h2>
+    <p class="hint">A hearing helper reads the sentence out loud toward the phone, in the room you pick. EchoLens writes down what it heard and counts the words it got right.</p>
+    <label class="field"><span>Room</span><select id="capCond"></select></label>
+    <p class="label">Read this out loud</p>
+    <p class="say-target" id="capTarget"></p>
+    <div class="row">
+      <button class="primary grow" id="capBtn">Start listening</button>
+      <button class="secondary" id="capNext" aria-label="Next sentence">›</button>
+    </div>
+    <p class="label">EchoLens heard</p>
+    <p class="say-heard" id="capHeard" aria-live="polite">—</p>
+    <p class="say-result" id="capResult" aria-live="polite"></p>
+  </section>
+
+  <section class="lab-card" aria-labelledby="hSound">
+    <h2 id="hSound">2. Sound alerts</h2>
+    <p class="hint">Pick a sound, start the trial, and play the sound when it says "now" (a real doorbell, a recording on another phone, a smoke alarm's test button). EchoLens listens for 10 seconds. Run "Nothing" trials too, in normal room noise, to count false alerts.</p>
+    <label class="field"><span>Sound to play</span><select id="soundTarget"></select></label>
+    <button class="primary" id="soundBtn">Start a 10-second trial</button>
+    <p class="say-target" id="soundCount" aria-live="assertive"></p>
+    <p class="say-result" id="soundResult" aria-live="polite"></p>
+  </section>
+
+  <section class="lab-card" aria-labelledby="hFeedback">
+    <h2 id="hFeedback">3. What testers think</h2>
+    <p class="hint">After someone has tried the app or the glasses, ask them.</p>
+    <fieldset class="field rating" id="rating">
+      <legend>How useful would EchoLens be for them? (1 = not useful, 5 = very useful)</legend>
+      <div class="row">
+        <label><input type="radio" name="rate" value="1"> 1</label>
+        <label><input type="radio" name="rate" value="2"> 2</label>
+        <label><input type="radio" name="rate" value="3"> 3</label>
+        <label><input type="radio" name="rate" value="4"> 4</label>
+        <label><input type="radio" name="rate" value="5"> 5</label>
+      </div>
+    </fieldset>
+    <label class="field"><span>What would make it better?</span><textarea id="comment" rows="3" maxlength="500"></textarea></label>
+    <button class="secondary" id="saveFeedback">Save their answer</button>
+  </section>
+
+  <section class="lab-card" aria-labelledby="hResults">
+    <h2 id="hResults">Results</h2>
+    <div id="results"><p class="hint">No results yet.</p></div>
+    <div class="row wrap">
+      <button class="primary" id="csvBtn">Download all results (CSV)</button>
+      <button class="secondary" id="copyBtn">Copy summary for the write-up</button>
+      <button class="secondary" id="clearBtn">Clear results</button>
+    </div>
+    <p class="hint">Numbers from a few testers are a start, not proof. Say how many people and rooms you tested in your write-up.</p>
+    <p><a href="./">Back to EchoLens</a></p>
+  </section>
+</main>
+<script type="module" src="test.js"></script>
+</body>
+</html>

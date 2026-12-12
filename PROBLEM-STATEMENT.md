@@ -38,6 +38,7 @@ One device and app that turns the sound around a person into information they ca
 | Catch up after looking away | "While you were away": a list of the alerts, name calls and talking that were missed |
 | Fit each person's own home | A training lab that teaches the AI the person's own doorbell, alarm and everyday noises (transfer learning on YAMNet), sent to every phone automatically |
 | Practise speaking without hearing yourself (for those who choose to) | Speech practice: the camera scores mouth shapes, the microphone shows loudness and pitch, and the phone shows which words were understood |
+| Help hearing people understand the problem | A 3D mall to walk through without hearing (lips only, with a lip-reading check) and then with EchoLens |
 | Answer back | Type or speak a reply, show it large, or use a face-to-face split screen |
 
 ## Measures of success
@@ -46,6 +47,8 @@ One device and app that turns the sound around a person into information they ca
 - Captions: words right, and how often unclear lines are marked.
 - Voices: lines given to the right speaker in two- and three-person conversations.
 - People: whether deaf and hard-of-hearing users feel they missed less, in their own words.
+
+The field test page (`test.html`) measures the first, second and fourth: words right per kind of room, sound alerts caught and how fast, false alerts in normal noise, and tester ratings and comments, exported as a CSV.
 
 ## Limits we are honest about
 

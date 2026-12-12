@@ -6,6 +6,7 @@ import {
   Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT, VoiceFeel, wordTaps, VOICE_TAP_MS, lineToText, voicing, voiceBuzz,
   sparseScores, denseScores, recordingClass, trainSoundTypes, soundTypeProbs, talkingProb, scoreSoundTypes,
   splitRecordings, SpeechGate, TALKING, YAMNET_CLASSES, LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise, VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink, soundDirection, directionWords, DirectionTrack, nightStage, NIGHT_SOUNDS, MOUTH_SHAPES, mouthFeatures, mouthScore, HoldTimer, loudnessZone, pitchShape, wordCheck,
+  VISEMES, visemeAt, mouthAt, speakSeconds, sourceDirection, FIELD_SENTENCES, summarizeField, fieldCSV,
 } from '../core.js';
 
 test('name is found in plain speech', () => {
@@ -606,4 +607,64 @@ test('say it: which words the phone understood', () => {
   const pair = wordCheck('fan', 'van');
   assert.equal(pair.score, 0);                                              // short words must be exact
   assert.equal(wordCheck('Thank you very much', 'thank you').score, 0.5);
+});
+
+test('mall people: m, b and p close the lips, a opens wide, oo rounds them', () => {
+  assert.equal(visemeAt('map', 0), 'mbp');
+  assert.equal(visemeAt('map', 1), 'ah');
+  assert.equal(visemeAt('moon', 1), 'oo');
+  assert.equal(visemeAt('the', 0), 'th');
+  assert.equal(visemeAt('she', 1), 'sh');
+  assert.equal(visemeAt('van', 0), 'fv');
+  assert.equal(visemeAt('hi!', 2), 'rest');
+  assert.equal(mouthAt('mama', 0).open, 0);
+  assert.ok(mouthAt('mama', 1).open > 0.8);
+  assert.ok(mouthAt('mama', 0.5).open > 0.3 && mouthAt('mama', 0.5).open < 0.6, 'blends between letters');
+  assert.deepEqual(mouthAt('hi', 5), VISEMES.rest);
+  assert.ok(speakSeconds('Hello there, how are you today?') > 2);
+});
+
+test('mall people: where a voice is, from where you stand and face', () => {
+  const me = { x: 0, z: 0, yaw: 0 }; // facing -z
+  assert.deepEqual(sourceDirection(me, { x: 0, z: -5 }), { angle: 0, behind: false });
+  assert.deepEqual(sourceDirection(me, { x: 5, z: 0 }), { angle: 90, behind: false });
+  assert.deepEqual(sourceDirection(me, { x: -5, z: 0 }), { angle: -90, behind: false });
+  assert.equal(sourceDirection(me, { x: 0, z: 5 }).behind, true);
+  const turned = { x: 0, z: 0, yaw: Math.PI / 2 }; // facing -x
+  assert.equal(sourceDirection(turned, { x: -5, z: 0 }).angle, 0);
+  assert.equal(sourceDirection(turned, { x: 0, z: -5 }).angle, 90, '-z is on your right when you face -x');
+});
+
+test('field test: caption accuracy by condition, sound hit rate, false alerts and a CSV', () => {
+  const at = Date.UTC(2026, 11, 12);
+  const trials = [
+    { kind: 'caption', cond: 'quiet', score: 1, target: FIELD_SENTENCES[0], heard: FIELD_SENTENCES[0], tester: 'T1', at },
+    { kind: 'caption', cond: 'quiet', score: 0.8, target: 'x', heard: 'y', tester: 'T1', at },
+    { kind: 'caption', cond: 'noise', score: 0.5, target: 'a, "b"', heard: 'b', tester: 'T2', at },
+    { kind: 'sound', target: 'doorbell', alerts: ['doorbell'], latencyMs: 1200, tester: 'T1', at },
+    { kind: 'sound', target: 'doorbell', alerts: [], latencyMs: null, tester: 'T1', at },
+    { kind: 'sound', target: 'alarm', alerts: ['alarm', 'loud'], latencyMs: 2000, tester: 'T1', at },
+    { kind: 'sound', target: 'none', alerts: ['dog'], latencyMs: null, tester: 'T1', at },
+    { kind: 'sound', target: 'none', alerts: [], latencyMs: null, tester: 'T1', at },
+  ];
+  trials.push({ kind: 'feedback', rating: 5, comment: 'Love the arrows', tester: 'T1', at }, { kind: 'feedback', rating: 4, comment: '', tester: 'T2', at });
+  const s = summarizeField(trials);
+  assert.equal(s.feedback.rating, 4.5);
+  assert.deepEqual(s.feedback.comments, ['Love the arrows']);
+  assert.equal(s.caption.n, 3);
+  assert.equal(s.caption.accuracy, 77);
+  assert.equal(s.caption.byCond.quiet.accuracy, 90);
+  assert.equal(s.caption.byCond.noise.n, 1);
+  assert.equal(s.sound.byTarget.doorbell.hitRate, 50);
+  assert.equal(s.sound.byTarget.doorbell.medianSeconds, 1.2);
+  assert.equal(s.sound.byTarget.alarm.wrong, 1);
+  assert.equal(s.sound.hitRate, 67);
+  assert.equal(s.sound.quietTrials, 2);
+  assert.equal(s.sound.falseAlerts, 1);
+  const csv = fieldCSV(trials).split('\n');
+  assert.equal(csv.length, 11);
+  assert.match(csv[9], /feedback,T1,5\/5,Love the arrows/);
+  assert.match(csv[3], /"a, ""b"""/);
+  assert.match(csv[5], /,miss,$/);
+  assert.match(csv[7], /false alert/);
 });
