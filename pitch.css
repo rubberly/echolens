@@ -58,3 +58,40 @@ footer.wrap { padding: 30px 22px 50px; font-size: 15px; }
 .data-table summary { cursor: pointer; color: var(--accent-text); font-weight: 700; min-height: 44px; display: flex; align-items: center; }
 .quotes blockquote { margin: 10px 0; font-size: 20px; border-left: 4px solid var(--accent); padding-left: 14px; }
 .placeholder { border: 2px dashed var(--line); border-radius: 14px; padding: 16px; color: var(--muted); }
+
+/* ---------- Current look: matches the app's home page. Flat, ruled, one typeface. ---------- */
+.pitch .home-nav a.home-brand, .pitch .home-nav a.home-link { color: var(--text); text-decoration: none; }
+.pitch .home-nav a.home-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.pitch .home-nav a.home-open { color: var(--text); text-decoration: none; display: inline-flex; align-items: center; }
+.pitch .home-nav a.home-open:hover { color: var(--bg); }
+.pitch .wrap { width: min(1120px, 100% - 40px); padding-left: 0; padding-right: 0; }
+.pitch [id] { scroll-margin-top: 80px; }
+.hero { padding: 48px 0 24px; }
+.hero-grid { display: grid; gap: 28px; align-items: center; }
+.hero-grid .screens { grid-column: 1 / -1; }
+@media (min-width: 900px) { .hero-grid { grid-template-columns: 1.2fr .8fr; gap: 48px; padding-top: 24px; } }
+.kicker { font-size: 15px; letter-spacing: 0; }
+.hero h1 { letter-spacing: -.02em; max-width: 11em; }
+.cc { background: #000; color: #fff; padding: 18px 20px; border-radius: 4px; font: 400 clamp(18px, 2vw, 22px)/1.4 var(--font); border: 1px solid var(--line); }
+.cc-line { margin: 0 0 8px; font-size: inherit !important; line-height: inherit !important; } .cc-line:last-child { margin: 0; }
+.cc-line b { letter-spacing: .04em; }
+.cc-sound { color: #f5c518; font-weight: 700; }
+.cc mark { background: #f5c518; color: #000; padding: 0 .15em; }
+.cta a { border-radius: var(--r); }
+.screens { margin-top: 36px; gap: 28px; }
+.screens img { border-radius: 26px; border: 7px solid #000; outline: 1px solid var(--line); }
+.pitch section.wrap { margin-top: 0; padding-top: 48px; padding-bottom: 20px; }
+.pitch h2 { letter-spacing: -.01em; }
+/* numbers: big figures over a rule, no boxes */
+.tiles { gap: 0 32px; }
+.tile { background: none; border: 0; border-top: 2px solid var(--text); border-radius: 0; padding: 14px 0 8px; }
+.tile b { color: var(--text); }
+/* feature list: ruled columns, no boxes */
+.cards { gap: 0 36px; }
+.cards article { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 18px 0 16px; }
+.cards h3 { font-size: 20px; }
+.chart { border-radius: 8px; background: none; }
+.diagram { border-radius: 8px; }
+.qrs img { border-radius: 6px; }
+.placeholder { border-radius: 8px; }
+.quotes blockquote { border-left-color: var(--accent); }
