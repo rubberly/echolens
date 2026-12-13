@@ -1,10 +1,12 @@
 // EchoLens service worker: the app opens offline after the first visit.
 // The sound model and its runtime are cached the first time sound alerts load.
-const VERSION = 'echolens-v13';
+const VERSION = 'echolens-v14';
 const RUNTIME = 'echolens-runtime';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'lab.html', 'lab.js', 'speak.html', 'speak.js',
-  'test.html', 'test.js', 'sim.html', 'sim.js', 'three.min.js'];
+  'test.html', 'test.js', 'sim.html', 'sim.js', 'three.min.js', 'sitewrite.js', 'results.js',
+  'pitch.html', 'pitch.css', 'pitch.js', 'slides.html', 'report.html', 'qa.html',
+  'media/diagram.svg', 'media/qr-mall.svg', 'media/qr-app.svg', 'media/qr-pitch.svg'];
 const RUNTIME_HOSTS = ['cdn.jsdelivr.net', 'storage.googleapis.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', (e) => {

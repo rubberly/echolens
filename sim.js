@@ -13,6 +13,8 @@ const FAST = params.has('fast') ? 8 : 1; // tests: everything happens 8 times fa
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const canVibrate = typeof navigator.vibrate === 'function';
 const HEAR_RANGE = 12; // metres: what the glasses' microphones pick up
+const TOUR = params.has('tour') || params.has('split'); // hands-free walk (split always tours)
+const SPLIT = params.has('split');
 
 if (THREE && !window.__noGL) main();
 
@@ -179,11 +181,14 @@ function main() {
     const upper = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10), lipMat);
     const lower = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10), lipMat);
     mouth.add(inner, teeth, upper, lower);
+    // with the glasses on, a ring glows under whoever is talking
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.6, 48), new THREE.MeshBasicMaterial({ color: 0xffb800, transparent: true, opacity: 1, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.025; ring.visible = false; g.add(ring);
     g.position.set(o.x, 0, o.z);
     g.rotation.y = o.yaw || 0;
     scene.add(g);
     const p = {
-      ...o, group: g, head, mouth, inner, teeth, upper, lower, legs, arms, eyes,
+      ...o, group: g, head, mouth, inner, teeth, upper, lower, legs, arms, eyes, ring,
       get x() { return g.position.x; }, get z() { return g.position.z; },
       faceTarget: null, path: null, speed: 1.3, walkT: 0, line: null, wave: 0, blinkAt: 2 + Math.random() * 3, known: false,
     };
@@ -394,6 +399,24 @@ function main() {
     });
     if (!html) html = '<div class="cap old"><span class="tag">Listening…</span></div>';
     if (html !== lastLens) { lens.innerHTML = html; lastLens = html; }
+    dodgeFace();
+  }
+  // Captions sit low, like in the glasses. If the person talking has their mouth behind them, move up.
+  function dodgeFace() {
+    const talking = Object.values(P).filter(p => p.line && p.group.visible && dist(p) < HEAR_RANGE).sort((a, b) => dist(a) - dist(b))[0];
+    let high = false;
+    if (talking) {
+      const v = new THREE.Vector3(); talking.head.getWorldPosition(v); v.y -= 0.07;
+      const n = v.project(camera);
+      if (n.z < 1 && Math.abs(n.x) < 1 && Math.abs(n.y) < 1) {
+        const vw = SPLIT ? innerWidth / 2 : innerWidth, ox = SPLIT ? innerWidth / 2 : 0;
+        const x = ox + (n.x + 1) / 2 * vw, y = (1 - n.y) / 2 * innerHeight;
+        lens.classList.remove('high');
+        const r = lens.getBoundingClientRect();
+        high = y > r.top - 50 && x > r.left - 60 && x < r.right + 60;
+      }
+    }
+    lens.classList.toggle('high', high);
   }
   const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const sr = document.createElement('div'); sr.className = 'sr'; sr.setAttribute('aria-live', 'polite');
@@ -411,8 +434,10 @@ function main() {
         box.appendChild(b);
       });
       box.hidden = false;
-      const done = i => { box.hidden = true; sim.replies = null; you(options[i]); resolve(i); canvas.focus({ preventScroll: true }); };
+      document.body.classList.add('answering');
+      const done = i => { if (sim.replies !== done) return; box.hidden = true; document.body.classList.remove('answering'); sim.replies = null; you(options[i]); resolve(i); canvas.focus({ preventScroll: true }); };
       sim.replies = done;
+      if (TOUR) setTimeout(() => done(Math.min(sim.tourPick || 0, options.length - 1)), 2200 / FAST);
     });
   }
   function askQuiz(right, wrong) {
@@ -438,6 +463,7 @@ function main() {
         setTimeout(() => { q.hidden = true; canvas.focus({ preventScroll: true }); resolve(); }, 1800 / Math.min(FAST, 4));
       };
       sim.quiz = pick;
+      if (TOUR) setTimeout(() => pick(opts.findIndex(o => o.ok)), 3000 / FAST);
     });
   }
   let toastTimer = 0;
@@ -585,6 +611,7 @@ function main() {
       addCaption({ kind: 'tag', who: 'Sound', text: '[glass breaking]', src, final: true });
       showAlert({ title: 'Glass breaking', detail: 'In Home Goods', level: 'urgent', src, until: sim.t + 6 });
     } else sim.stats.offSounds++;
+    if (TOUR) callout(sim.glasses ? 'Glass breaking: an alert, and an arrow to where it was' : 'Glass broke. Only the people turning their heads could tell you.');
     // people nearby turn to look: the only clue you'd get without the glasses
     for (const p of Object.values(P)) if (Math.hypot(p.x - src.x, p.z - src.z) < 22 && !p.line) { const keep = p.faceTarget; p.faceTarget = src; setTimeout(() => { if (p.faceTarget === src) p.faceTarget = keep; }, 3000 / FAST); }
   }
@@ -659,6 +686,7 @@ function main() {
     setGlasses(glassesOn);
     renderPeople();
     canvas.focus({ preventScroll: true });
+    if (TOUR) { document.body.classList.add('tour'); tour(); return; }
     if (!glassesOn) toast('Glasses off: sound is off too. Watch people\'s faces. Press G or the button at the top to put the glasses on.', 7000);
   }
   $('startOff').addEventListener('click', () => start(false));
@@ -747,8 +775,71 @@ function main() {
     mg.fillStyle = '#1f1b2e'; mg.beginPath(); mg.arc(px, pz, 6, 0, 7); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.stroke();
   }
 
+  // ---------- Tour (?tour): a hands-free walk to record or show on stage. ?split: without and with, side by side ----------
+  let tourTarget = null, tourLook = null;
+  function callout(text, ms = 4000) {
+    const el = $('callout'); el.textContent = text; el.hidden = false;
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    sim.log.push({ kind: 'callout', text, t: sim.t });
+    clearTimeout(callout.timer); callout.timer = setTimeout(() => { el.hidden = true; }, ms / Math.min(FAST, 4));
+  }
+  const walkPlayer = (x, z) => new Promise(r => { tourTarget = { x, z, r }; });
+  const lookAt = t => { tourLook = t; };
+  function turnPlayer(yaw, dt) {
+    const d = ((yaw - player.yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+    player.yaw += Math.max(-dt * 2.2 * FAST, Math.min(dt * 2.2 * FAST, d));
+    player.pitch += (-0.04 - player.pitch) * Math.min(1, dt * 3);
+  }
+  function tourStep(dt) {
+    if (tourTarget) {
+      const dx = tourTarget.x - player.x, dz = tourTarget.z - player.z, d = Math.hypot(dx, dz);
+      const sp = 2.4 * dt * (FAST > 1 ? 5 : 1);
+      if (d < 0.1) { const r = tourTarget.r; tourTarget = null; r(); }
+      else { player.x += dx / d * Math.min(sp, d); player.z += dz / d * Math.min(sp, d); if (!tourLook) turnPlayer(Math.atan2(-dx, -dz), dt); }
+    }
+    if (tourLook) turnPlayer(Math.atan2(player.x - tourLook.x, player.z - tourLook.z), dt);
+  }
+  async function tour() {
+    callout(SPLIT ? 'Left: without EchoLens. Right: with EchoLens.' : 'Glasses off: no sound, no captions. Only lips.', 5000);
+    await until(() => sim.log.filter(e => e.kind === 'line' && e.id === 'maya').length >= 2, 40000);
+    callout(SPLIT ? 'Called from behind. Only EchoLens shows it, with an arrow.' : 'Your friend called you from behind. You never knew.', 4200);
+    await wait(1200);
+    lookAt(P.maya);
+    await until(() => done.maya === true, 90000);
+    lookAt(null);
+    if (!SPLIT) { await wait(600); setGlasses(true); callout('Now with EchoLens on.', 3500); await wait(2500); }
+    // the fountain: two people chatting, two voice labels
+    await walkPlayer(-0.8, 14); await walkPlayer(-1.4, 8.6);
+    lookAt({ x: -2.8, z: 3.6 });
+    callout('Two people, two labels. The arrows show where each voice is.', 4500);
+    await until(() => sim.flags.fountain === true, 40000);
+    lookAt(null);
+    // the Sneaker Shop: ask to buy (you can't)
+    sim.tourPick = 1;
+    await walkPlayer(-5.3, 4.5); await walkPlayer(-5.3, -4); await walkPlayer(-3.4, -12); await walkPlayer(-4.7, -19.5);
+    lookAt(P.priya);
+    await until(() => !!sim.replies, 30000);
+    callout('Answer by speaking, or by showing text on the phone.', 3800);
+    await until(() => done.priya === true, 60000);
+    lookAt(null);
+    // the Book Nook
+    sim.tourPick = 0;
+    await walkPlayer(4.7, -19.5);
+    lookAt(P.ortiz);
+    await until(() => done.ortiz === true, 60000);
+    lookAt(null);
+    // head back; the loudspeaker, breaking glass and the fire alarm happen on the way
+    await walkPlayer(0, -10);
+    lookAt({ x: 0, z: 20 });
+    await until(() => sim.alarm, 60000);
+    callout('Fire alarm. The arrow points to the exit.', 4500);
+    await wait(1500);
+    lookAt(null);
+    await walkPlayer(-5.3, -4); await walkPlayer(-5.3, 4.5); await walkPlayer(-1.5, 12); await walkPlayer(0, 27.2);
+  }
+
   // ---------- Loop ----------
-  function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+  function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = (SPLIT ? innerWidth / 2 : innerWidth) / innerHeight; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
   let last = performance.now(), lensAt = 0;
   const flash = $('flash');
@@ -792,14 +883,28 @@ function main() {
       flash.style.opacity = on && !reduceMotion ? 0.22 : 0;
     }
     water.position.y = 0.56 + (reduceMotion ? 0 : Math.sin(now / 500) * 0.01);
-    renderer.render(scene, camera);
+    if (TOUR && sim.started && !sim.done) tourStep(dt);
+    const pulse = 1 + Math.sin(now / 160) * 0.08;
+    const rings = v => { for (const p of Object.values(P)) { p.ring.visible = v && !!p.line && p.line.near && p.group.visible; p.ring.scale.set(pulse, pulse, 1); } };
+    if (SPLIT) {
+      // left half: the same moment without EchoLens; right half: with it
+      const w = innerWidth / 2, h = innerHeight;
+      renderer.setScissorTest(true);
+      rings(false); renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h); renderer.render(scene, camera);
+      rings(sim.glasses); renderer.setViewport(w, 0, w, h); renderer.setScissor(w, 0, w, h); renderer.render(scene, camera);
+      renderer.setScissorTest(false);
+    } else { rings(sim.glasses); renderer.render(scene, camera); }
+    $('lensFrame').hidden = !sim.glasses || !sim.started;
+    if (sim.started && sim.t > 10 && !$('help').hidden) $('help').hidden = true;
     if (now - lensAt > 120) { lensAt = now; renderLens(); renderAlert(); drawMap(); }
     requestAnimationFrame(frame);
   }
   $('loading').hidden = true;
-  if (params.get('start') === 'on' || params.get('start') === 'off') start(params.get('start') === 'on');
+  if (SPLIT) document.body.classList.add('split');
+  if (TOUR) start(SPLIT);
+  else if (params.get('start') === 'on' || params.get('start') === 'off') start(params.get('start') === 'on');
   requestAnimationFrame(frame);
 
   // for the tests
-  window.__sim = { sim, P, PA, player, done, goTo, say, setGlasses, setSound, finish, seesFace, turnToward: p => { player.yaw = Math.atan2(player.x - p.x, player.z - p.z); } };
+  window.__sim = { sim, P, PA, player, done, goTo, say, callout, setGlasses, setSound, finish, seesFace, turnToward: p => { player.yaw = Math.atan2(player.x - p.x, player.z - p.z); } };
 }

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EchoLens: slides</title>
+<meta name="theme-color" content="#141311">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="pitch.css">
+<style>
+/* 16:9 slides scaled to the window. Arrow keys / space / click to move, N for notes, F for full screen. */
+body.deck { overflow: hidden; height: 100%; background: #000; }
+.stage { position: fixed; inset: 0; display: grid; place-items: center; }
+.slide { position: absolute; width: 1600px; height: 900px; background: var(--bg); padding: 70px 90px; display: none; flex-direction: column; gap: 22px; transform-origin: center; overflow: hidden; }
+.slide.on { display: flex; }
+.slide h1 { font-size: 104px; line-height: 1; margin: 0; }
+.slide h2 { font-size: 64px; line-height: 1.05; margin: 0; }
+.slide p, .slide li { font-size: 34px; line-height: 1.4; color: var(--muted); margin: 0; }
+.slide b, .slide strong { color: var(--text); }
+.slide .kicker { font-size: 28px; }
+.slide .tiles .tile b { font-size: 70px; }
+.slide .tiles .tile span { font-size: 26px; }
+.slide .cards { grid-template-columns: repeat(3, 1fr); }
+.slide .cards h3 { font-size: 30px; }
+.slide .cards p { font-size: 24px; }
+.slide ul { padding-left: 40px; display: grid; gap: 14px; }
+.slide video, .slide .diagram { width: 100%; max-height: 640px; object-fit: contain; border-radius: 18px; background: #000; }
+.slide .placeholder { font-size: 30px; }
+.slide .qrs img { width: 230px; height: 230px; }
+.slide .qrs span { font-size: 26px; }
+.slide .edit { color: var(--accent-text); }
+.slide .chart figcaption { font-size: 26px; } .slide .bar-label, .slide .bar-value { font-size: 22px; } .slide .bar-row { min-height: 44px; } .slide .bar-track { height: 20px; }
+.slide .tiles { margin: 0; }
+.num { position: absolute; right: 30px; bottom: 22px; font-size: 22px; color: var(--dim); }
+#notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 40vh; overflow: auto; background: rgb(20 19 17 / .96); border-top: 2px solid var(--accent); padding: 14px 22px; font-size: 19px; line-height: 1.5; z-index: 5; }
+#notes b { color: var(--accent-text); }
+.hintbar { position: fixed; left: 12px; bottom: 10px; font-size: 14px; color: var(--dim); z-index: 4; }
+@media print { body.deck { overflow: visible; background: #fff; } .stage { position: static; display: block; } .slide { display: flex !important; position: relative; transform: none !important; page-break-after: always; } #notes, .hintbar { display: none; } @page { size: 1600px 900px; margin: 0; } }
+</style>
+</head>
+<body data-theme="dark" class="deck">
+<div class="stage" id="stage">
+
+<section class="slide" data-notes="Hi, we're [names] from [school]. (Rewrite every note in your own words; judges want your voice.) Pause one beat on the title, then go straight to the next slide.">
+  <p class="kicker">Presidential SI Challenge · Track II</p>
+  <h1>EchoLens</h1>
+  <h2 style="color:var(--muted)">See every voice in the room.</h2>
+  <p style="margin-top:auto">Caption glasses and an app for deaf and hard-of-hearing people</p>
+  <p class="edit">[Team names · school · town]</p>
+</section>
+
+<section class="slide" data-notes="Let the video play with no sound. Say: &quot;This is a mall if you're deaf. On the left, lips and nothing else. Someone just called from behind. They'd never know. On the right, the same moment with EchoLens.&quot; Stop talking for five seconds and let them watch.">
+  <h2>This is a mall, if you're deaf.</h2>
+  <video src="media/split-demo.mp4" poster="media/split.jpg" muted loop playsinline preload="metadata"></video>
+</section>
+
+<section class="slide" data-notes="Say the WHO number, then make it personal: who in your community, or in your family, gave you the idea. Name the three questions slowly.">
+  <h2>The problem</h2>
+  <div class="tiles big">
+    <div class="tile"><b>430M+</b><span>people with disabling hearing loss (WHO)</span></div>
+    <div class="tile"><b>700M+</b><span>by 2050 (WHO)</span></div>
+  </div>
+  <p>In a busy room a deaf person can't answer three questions: <b>What was said? Who said it? Where did that sound come from?</b> And at night, nothing makes sure they wake up for a fire.</p>
+</section>
+
+<section class="slide" data-notes="This slide is yours: local numbers, the school or Deaf organization you worked with, and what they told you. This is worth points (problem and impact).">
+  <h2>In our community</h2>
+  <p class="placeholder">[Local facts: deaf and hard-of-hearing people in your town or county, the program or organization you talked to, and one thing a deaf person told you about their day.]</p>
+</section>
+
+<section class="slide" data-notes="Point at each card in two or three words. Don't read them. The details come in the demo.">
+  <h2>What EchoLens does</h2>
+  <div class="cards">
+    <article><h3>Captions + who + where</h3><p>Voice A, Voice B, and an arrow to each voice</p></article>
+    <article><h3>Alerts that make sure</h3><p>Fire, siren, glass, door, baby, your name</p></article>
+    <article><h3>Night guard + watch</h3><p>Gets stronger until you wake</p></article>
+    <article><h3>Trained on your home</h3><p>Your own doorbell, your own noise</p></article>
+    <article><h3>Speech practice</h3><p>Camera mouth shapes, pitch, loudness</p></article>
+    <article><h3>Answer back</h3><p>Type, speak, or show it big</p></article>
+  </div>
+</section>
+
+<section class="slide" data-notes="Follow the moving dots left to right. Explain YAMNet in one sentence: a neural network that already knows 521 kinds of sound; we trained a small layer on top for each home (transfer learning). Then direction: sound reaches one ear first; four microphones measure that difference in millionths of a second.">
+  <h2>How the AI works</h2>
+  <img class="diagram" src="media/diagram.svg" alt="Hear, understand on the phone, tell you: the EchoLens pipeline">
+</section>
+
+<section class="slide" data-notes="Hold up the 3D-printed frame here if you have it. Sound from the left reaches the left microphones first; the gap is tiny, a fraction of a millisecond, and GCC-PHAT finds it. Front and back microphones tell front from behind.">
+  <h2>The glasses: four ears</h2>
+  <svg viewBox="0 0 800 420" style="width:100%;max-height:560px" role="img" aria-label="Top view of a head wearing the glasses, with a microphone at the front and back of each arm, and a sound from the left reaching the left microphones first">
+    <ellipse cx="400" cy="230" rx="120" ry="150" fill="#262420" stroke="#4a473f" stroke-width="4"/>
+    <path d="M300 120 L300 330 M500 120 L500 330" stroke="#f5c518" stroke-width="10" stroke-linecap="round"/>
+    <path d="M300 120 Q400 70 500 120" stroke="#f5c518" stroke-width="10" fill="none"/>
+    <g fill="#141311" stroke="#f5c518" stroke-width="4"><circle cx="300" cy="150" r="14"/><circle cx="300" cy="300" r="14"/><circle cx="500" cy="150" r="14"/><circle cx="500" cy="300" r="14"/></g>
+    <g fill="none" stroke="#8fc8ff" stroke-width="4" opacity=".9"><path d="M120 200 q20 25 0 50"/><path d="M90 180 q35 45 0 90"/><path d="M60 160 q50 65 0 130"/></g>
+    <text x="40" y="380" font-size="30" fill="#bdb7aa" font-family="Atkinson Hyperlegible, sans-serif">Sound from the left reaches the left microphones first</text>
+    <text x="560" y="230" font-size="44" fill="#f5c518" font-family="Atkinson Hyperlegible, sans-serif" font-weight="700">← on your left</text>
+  </svg>
+</section>
+
+<section class="slide" data-notes="Use your real numbers, including what didn't work and what you changed because of it. Judges reward honest testing. Say how many testers and rooms.">
+  <h2>Does it work?</h2>
+  <div id="slideResults"></div>
+  <p>Plus 57 unit tests and 254 browser checks, accessibility included.</p>
+</section>
+
+<section class="slide" data-notes="Short and confident. Privacy, honesty about limits, and choice. If a judge asks about Google: captions use the browser's speech service, the same as phone dictation, and the app tells users.">
+  <h2>Responsible by design</h2>
+  <ul>
+    <li><b>On the phone:</b> sound AI, direction, voices, face tracking. No audio stored.</li>
+    <li><b>Honest:</b> captions use the browser's speech service, and the app says so.</li>
+    <li><b>Not a replacement</b> for smoke alarms or certified safety devices.</li>
+    <li><b>Speaking is a choice:</b> practice is a helper, not therapy.</li>
+  </ul>
+</section>
+
+<section class="slide" data-notes="End on the invitation: scan and walk the mall yourself. Thank the judges. Then: questions.">
+  <h2>Try it now</h2>
+  <div class="qrs">
+    <a href="sim.html"><img src="media/qr-mall.svg" alt="QR code for the mall simulation"><span>Walk the mall</span></a>
+    <a href="./"><img src="media/qr-app.svg" alt="QR code for the app"><span>The app</span></a>
+    <a href="pitch.html"><img src="media/qr-pitch.svg" alt="QR code for the project page"><span>Project page</span></a>
+  </div>
+  <p><b>Next:</b> testing with more deaf users, a lighter frame, and the glasses' microphones in hardware.</p>
+</section>
+
+</div>
+<aside id="notes" hidden aria-live="polite"></aside>
+<div class="hintbar">← → move · N notes · F full screen</div>
+<script type="module">
+import { loadTrials, renderResults } from './results.js';
+const slides = [...document.querySelectorAll('.slide')];
+slides.forEach((s, i) => { const n = document.createElement('div'); n.className = 'num'; n.textContent = `${i + 1} / ${slides.length}`; s.appendChild(n); });
+let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+const notes = document.getElementById('notes');
+function fit() { const k = Math.min(innerWidth / 1600, innerHeight / 900); slides.forEach(s => { s.style.transform = `scale(${k})`; }); }
+function show(n) {
+  i = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, j) => { s.classList.toggle('on', j === i); const v = s.querySelector('video'); if (v) { if (j === i) v.play().catch(() => {}); else v.pause(); } });
+  notes.innerHTML = `<b>Notes, slide ${i + 1}:</b> ${slides[i].dataset.notes || ''}`;
+  history.replaceState(null, '', '#' + (i + 1));
+}
+addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(i + 1); }
+  if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+  if (e.key === 'Home') show(0); if (e.key === 'End') show(slides.length - 1);
+  if (e.key === 'n' || e.key === 'N') notes.hidden = !notes.hidden;
+  if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+});
+document.getElementById('stage').addEventListener('click', e => { if (e.target.closest('a, video')) return; show(e.clientX > innerWidth / 3 ? i + 1 : i - 1); });
+addEventListener('resize', fit); fit(); show(i);
+const { trials } = await loadTrials();
+const box = document.getElementById('slideResults');
+if (trials.length) renderResults(box, trials);
+else box.innerHTML = '<p class="placeholder">[Field test results appear here as charts once they are sent from the field test page.]</p>';
+window.__deck = { show, get index() { return i; }, count: slides.length };
+</script>
+</body>
+</html>

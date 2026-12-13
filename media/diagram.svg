@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" role="img" aria-labelledby="t d">
+  <title id="t">How EchoLens works</title>
+  <desc id="d">Three columns. Hear: the glasses' four microphones, the phone's microphone and the front camera. Understand, on the phone: speech to text, the YAMNet sound AI with a layer trained on your own home, direction from the time differences between microphones, voice prints, and face landmarks. Tell you: live captions with who and where, alerts with vibration, flash and an arrow, a watch notification, and mouth-shape feedback.</desc>
+  <style>
+    .bg { fill: #141311; }
+    .col { fill: #1c1b18; stroke: #35332d; stroke-width: 2; }
+    .h { font: 700 26px 'Atkinson Hyperlegible', system-ui, sans-serif; fill: #f5c518; letter-spacing: .04em; }
+    .box { fill: #262420; stroke: #4a473f; stroke-width: 2; }
+    .ai { fill: #2a2512; stroke: #f5c518; stroke-width: 2; }
+    .t { font: 700 19px 'Atkinson Hyperlegible', system-ui, sans-serif; fill: #f2eee5; }
+    .s { font: 400 15px 'Atkinson Hyperlegible', system-ui, sans-serif; fill: #bdb7aa; }
+    .flow { fill: none; stroke: #f5c518; stroke-width: 3; stroke-dasharray: 8 10; animation: flow 1.2s linear infinite; }
+    .note { font: 400 15px 'Atkinson Hyperlegible', system-ui, sans-serif; fill: #948d7e; }
+    @keyframes flow { to { stroke-dashoffset: -18; } }
+    @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+  </style>
+  <rect class="bg" width="1200" height="640" rx="24"/>
+  <rect class="col" x="24" y="24" width="300" height="560" rx="18"/>
+  <rect class="col" x="362" y="24" width="440" height="560" rx="18"/>
+  <rect class="col" x="840" y="24" width="336" height="560" rx="18"/>
+  <text class="h" x="46" y="66">1. HEAR</text>
+  <text class="h" x="384" y="66">2. UNDERSTAND <tspan font-size="18" fill="#bdb7aa">AI, on the phone</tspan></text>
+  <text class="h" x="862" y="66">3. TELL YOU</text>
+
+  <!-- inputs -->
+  <rect class="box" x="44" y="92" width="260" height="120" rx="12"/>
+  <text class="t" x="60" y="124">Glasses: 4 microphones</text>
+  <text class="s" x="60" y="150">left front, left back,</text>
+  <text class="s" x="60" y="172">right front, right back</text>
+  <text class="s" x="60" y="194">into the phone by USB-C</text>
+  <rect class="box" x="44" y="232" width="260" height="90" rx="12"/>
+  <text class="t" x="60" y="264">Or the phone's own mic</text>
+  <text class="s" x="60" y="290">captions and alerts,</text>
+  <text class="s" x="60" y="310">no direction</text>
+  <rect class="box" x="44" y="342" width="260" height="90" rx="12"/>
+  <text class="t" x="60" y="374">Front camera</text>
+  <text class="s" x="60" y="400">speech practice only,</text>
+  <text class="s" x="60" y="420">never recorded</text>
+
+  <!-- AI -->
+  <rect class="box" x="382" y="92" width="400" height="74" rx="12"/>
+  <text class="t" x="398" y="122">Speech to text</text>
+  <text class="s" x="398" y="148">the browser's speech service (like phone dictation)</text>
+  <rect class="ai" x="382" y="178" width="400" height="96" rx="12"/>
+  <text class="t" x="398" y="208">YAMNet sound AI: 521 kinds of sound</text>
+  <text class="s" x="398" y="234">+ a layer trained on your own doorbell and noise</text>
+  <text class="s" x="398" y="256">(transfer learning in the training lab)</text>
+  <rect class="ai" x="382" y="286" width="400" height="74" rx="12"/>
+  <text class="t" x="398" y="316">Direction: GCC-PHAT</text>
+  <text class="s" x="398" y="342">tiny time differences between the microphones</text>
+  <rect class="box" x="382" y="372" width="400" height="74" rx="12"/>
+  <text class="t" x="398" y="402">Voice prints</text>
+  <text class="s" x="398" y="428">pitch and brightness tell Voice A from Voice B</text>
+  <rect class="ai" x="382" y="458" width="400" height="74" rx="12"/>
+  <text class="t" x="398" y="488">Face landmarks (MediaPipe)</text>
+  <text class="s" x="398" y="514">52 face movements score your mouth shape</text>
+
+  <!-- outputs -->
+  <rect class="box" x="860" y="92" width="296" height="104" rx="12"/>
+  <text class="t" x="876" y="124">Live captions</text>
+  <text class="s" x="876" y="150">with who is talking</text>
+  <text class="s" x="876" y="172">and an arrow to where</text>
+  <rect class="box" x="860" y="208" width="296" height="104" rx="12"/>
+  <text class="t" x="876" y="240">Alerts</text>
+  <text class="s" x="876" y="266">vibration, flash, arrow;</text>
+  <text class="s" x="876" y="288">urgent ones wait for you</text>
+  <rect class="box" x="860" y="324" width="296" height="80" rx="12"/>
+  <text class="t" x="876" y="356">Watch and night guard</text>
+  <text class="s" x="876" y="382">a buzz on your wrist, in bed</text>
+  <rect class="box" x="860" y="416" width="296" height="80" rx="12"/>
+  <text class="t" x="876" y="448">Speech feedback</text>
+  <text class="s" x="876" y="474">mouth shape, loudness, pitch</text>
+
+  <!-- flows -->
+  <path class="flow" d="M304 152 C340 152 345 129 382 129"/>
+  <path class="flow" d="M304 152 C340 160 345 226 382 226"/>
+  <path class="flow" d="M304 170 C344 190 344 323 382 323"/>
+  <path class="flow" d="M304 277 C344 290 344 409 382 409"/>
+  <path class="flow" d="M304 387 C344 400 344 495 382 495"/>
+  <path class="flow" d="M782 129 C822 129 822 144 860 144"/>
+  <path class="flow" d="M782 226 C822 226 822 260 860 260"/>
+  <path class="flow" d="M782 323 C822 323 822 290 860 290"/>
+  <path class="flow" d="M782 409 C822 409 822 170 860 170"/>
+  <path class="flow" d="M782 226 C822 240 822 364 860 364"/>
+  <path class="flow" d="M782 495 C822 495 822 456 860 456"/>
+
+  <text class="note" x="24" y="616">Sound AI, direction, voice prints and face landmarks run on the phone. Only speech to text uses an online service, like captions on any phone.</text>
+</svg>

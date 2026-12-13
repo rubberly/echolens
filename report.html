@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EchoLens: project report (print to PDF)</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="pitch.css">
+<style>
+/* A letter-size report to print as the submission PDF: at most 10 pages, nothing under 12 point. */
+@page { size: letter; margin: 0.7in; }
+body.report { display: block; overflow: auto; height: auto; background: #e9e5dc; color: #1b1916; font-size: 12.5pt; }
+.page { width: 8.5in; min-height: 11in; margin: 18px auto; background: #fff; padding: 0.7in; box-shadow: 0 4px 18px rgb(0 0 0 / .15); }
+.report h1 { font-size: 34pt; margin: 0 0 4pt; line-height: 1.05; }
+.report h2 { font-size: 20pt; margin: 0 0 8pt; border-bottom: 2px solid #1b1916; padding-bottom: 4pt; }
+.report h3 { font-size: 14pt; margin: 12pt 0 4pt; }
+.report p, .report li, .report td, .report th { font-size: 12.5pt; line-height: 1.45; color: #1b1916; }
+.report .crit { font-size: 12pt; color: #5f5a50; margin: -4pt 0 8pt; }
+.report .write { border: 2px dashed #b0a890; border-radius: 8px; padding: 10pt 12pt; color: #5f5a50; background: #faf8f2; margin: 8pt 0; }
+.report .write b { color: #6b4e00; }
+.report table { width: 100%; border-collapse: collapse; }
+.report th, .report td { border-bottom: 1px solid #d4ccbb; padding: 5pt 6pt; text-align: left; vertical-align: top; }
+.report .diagram { width: 100%; max-height: 3.4in; object-fit: contain; border-radius: 8px; }
+.report .qrs img { width: 1.3in; height: 1.3in; border: 1px solid #d4ccbb; }
+.report .qrs span { font-size: 12pt; color: #1b1916; }
+.report a { color: #6b4e00; }
+/* charts on paper */
+.report .tile { background: #f7f4ec; border-color: #d4ccbb; }
+.report .tile b { color: #1b1916; font-size: 24pt; }
+.report .tile span, .report .bar-label { color: #4a463e; font-size: 12pt; }
+.report .chart { background: #f7f4ec; border-color: #d4ccbb; }
+.report .bar-track { background: #e4ddcc; }
+.report .bar-fill { background: #8a6500; }
+.report .data-table summary { color: #6b4e00; }
+.report .placeholder { border-color: #b0a890; color: #5f5a50; }
+.toolbar { position: sticky; top: 0; z-index: 3; background: #141311; color: #f2eee5; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 15px; }
+.toolbar button { min-height: 40px; }
+@media print { body.report { background: #fff; } .page { margin: 0; box-shadow: none; padding: 0; min-height: 0; page-break-after: always; width: auto; } .toolbar { display: none; } .report details { display: none; } }
+</style>
+</head>
+<body class="report" data-theme="light">
+<div class="toolbar">
+  <span>Template for the submission PDF. Write the dashed boxes yourselves, then print and choose "Save as PDF". Rules from last year: 10 pages at most, 50 MB, 12-point type or larger.</span>
+  <button class="primary" onclick="print()">Print / save as PDF</button>
+</div>
+
+<section class="page">
+  <p class="crit">Presidential SI Challenge · Track II (Technical / implementation)</p>
+  <h1>EchoLens</h1>
+  <p style="font-size:18pt">See every voice in the room: caption glasses and an app for deaf and hard-of-hearing people.</p>
+  <div class="write"><b>Team:</b> [names, grades, school, town] · <b>Supervising Adult:</b> [name, role]</div>
+  <h3>Try it (no account, any browser)</h3>
+  <div class="qrs">
+    <a href="https://rubberly.github.io/echolens/pitch.html"><img src="media/qr-pitch.svg" alt="QR code: project page"><span>Project page and demo video</span></a>
+    <a href="https://rubberly.github.io/echolens/sim.html"><img src="media/qr-mall.svg" alt="QR code: mall simulation"><span>Mall simulation</span></a>
+    <a href="https://rubberly.github.io/echolens/"><img src="media/qr-app.svg" alt="QR code: the app"><span>The app</span></a>
+  </div>
+  <ul>
+    <li>Video (4 minutes): <span class="write" style="display:inline-block;padding:2pt 8pt">[link]</span></li>
+    <li>Project page: <a href="https://rubberly.github.io/echolens/pitch.html">rubberly.github.io/echolens/pitch.html</a></li>
+    <li>App: <a href="https://rubberly.github.io/echolens/">rubberly.github.io/echolens</a> · Mall: <a href="https://rubberly.github.io/echolens/sim.html">/sim.html</a> · Field test: <a href="https://rubberly.github.io/echolens/test.html">/test.html</a> · Speech practice: <a href="https://rubberly.github.io/echolens/speak.html">/speak.html</a></li>
+    <li>Code: <a href="https://github.com/rubberly/echolens">github.com/rubberly/echolens</a></li>
+  </ul>
+</section>
+
+<section class="page">
+  <h2>1. The problem and who it affects</h2>
+  <p class="crit">Scored: problem identification and impact (10 points)</p>
+  <p>The World Health Organization estimates that over 430 million people need rehabilitation for disabling hearing loss, and that this could rise to over 700 million by 2050. In a busy place a deaf person can't tell what was said, who said it, or where a sound came from, and at night nothing makes sure they wake for a fire alarm.</p>
+  <div class="write"><b>Write this yourselves:</b> the problem in your community. Local numbers (your town, county or state), the school program or Deaf organization you talked to, and what a deaf or hard-of-hearing person told you. Why your team cares.</div>
+  <h2 style="margin-top:18pt">2. Why it matters now</h2>
+  <p class="crit">Scored: relevance to the President and his Administration (10 points, first tie-break)</p>
+  <div class="write"><b>Write this yourselves:</b> read the September 29, 2026 executive order "Inaugurating the Era of Super Intelligence" and the Challenge announcement, then explain the connection in your own words.</div>
+</section>
+
+<section class="page">
+  <h2>3. What we built and how it works</h2>
+  <p class="crit">Scored: technical implementation (20 points, second tie-break)</p>
+  <img class="diagram" src="media/diagram.svg" alt="How EchoLens works: hear, understand on the phone, tell you">
+  <h3>The AI parts</h3>
+  <table>
+    <thead><tr><th>Part</th><th>What it is</th><th>Runs</th></tr></thead>
+    <tbody>
+      <tr><td>Speech to text</td><td>The browser's speech service</td><td>Online</td></tr>
+      <tr><td>Sound AI</td><td>YAMNet neural network (AudioSet, 521 sound types), through MediaPipe</td><td>Phone</td></tr>
+      <tr><td>Your home's layer</td><td>Softmax classifier on YAMNet's 521 scores (transfer learning), trained in the lab</td><td>Phone</td></tr>
+      <tr><td>Direction</td><td>GCC-PHAT time differences between four glasses microphones</td><td>Phone</td></tr>
+      <tr><td>Voice prints</td><td>Pitch and brightness tell voices apart</td><td>Phone</td></tr>
+      <tr><td>Face landmarks</td><td>MediaPipe Face Landmarker (52 face movements) for speech practice</td><td>Phone</td></tr>
+    </tbody>
+  </table>
+  <div class="write"><b>Write this yourselves:</b> in a few sentences, how each part works and why you chose it. Add a photo of the 3D-printed glasses.</div>
+</section>
+
+<section class="page">
+  <h2>4. Testing and accuracy</h2>
+  <p class="crit">Scored: use of AI and validation (15 points)</p>
+  <div id="reportResults"></div>
+  <p>Automated tests: 57 unit tests of the logic and 254 browser checks of every screen in real Chrome, including WCAG AA accessibility checks. The training lab reports accuracy on recordings it did not learn from.</p>
+  <div class="write"><b>Write this yourselves:</b> who tested (how many, deaf or hard-of-hearing or hearing), where, what worked, what didn't, and what you changed because of it.</div>
+</section>
+
+<section class="page">
+  <h2>5. How we built it</h2>
+  <p class="crit">Scored: process and development (15 points)</p>
+  <table>
+    <thead><tr><th>Date</th><th>Milestone</th></tr></thead>
+    <tbody>
+      <tr><td>Dec 8, 2026</td><td>First app: live captions, sound alerts, name alerts, replies</td></tr>
+      <tr><td>Dec 9</td><td>Lip-reading mode; training lab with transfer learning on YAMNet</td></tr>
+      <tr><td>Dec 11</td><td>Password-locked lab that sends training to every phone</td></tr>
+      <tr><td>Dec 12</td><td>Who is talking, urgent alerts, direction, night guard, watch, speech practice, mall simulation, field test</td></tr>
+    </tbody>
+  </table>
+  <div class="write"><b>Write this yourselves:</b> three or four setbacks and what you changed. Ideas that really happened: a pasted training file broke the app, so we built automatic sending; keeping a key safe on a public site; first direction tests used identical sound at every microphone, which the code rightly rejected; a new button pushed the top bar off small phones.</div>
+  <h2 style="margin-top:16pt">6. What is new about it</h2>
+  <p class="crit">Scored: originality and creativity (10 points)</p>
+  <div class="write"><b>Write this yourselves:</b> in one or two sentences, what EchoLens does that other caption apps don't.</div>
+</section>
+
+<section class="page">
+  <h2>7. Our story (at least 500 words)</h2>
+  <p class="crit">Scored: supporting narrative (10 points). Purpose, development journey, AI used, community impact, future plans.</p>
+  <div class="write" style="min-height:6in"><b>Write this yourselves</b>, in your own words. The rules ask for a team-authored narrative.</div>
+</section>
+
+<section class="page">
+  <h2>8. Sources and tools</h2>
+  <p class="crit">The rules ask you to cite every tool and source used for the project and this write-up.</p>
+  <ul>
+    <li>World Health Organization, deafness and hearing loss fact sheet</li>
+    <li>YAMNet sound classifier and the AudioSet dataset (Google)</li>
+    <li>MediaPipe Tasks: audio classifier and Face Landmarker (Google)</li>
+    <li>Web Speech API (speech to text in the browser)</li>
+    <li>three.js (3D mall simulation), Onshape (glasses CAD), Bambu Studio (3D printing)</li>
+  </ul>
+  <div class="write"><b>Add yourselves:</b> AI assistants used (for example Claude, an AI coding assistant, for writing code) and what you used them for; anything else you used.</div>
+</section>
+<script type="module">
+import { loadTrials, renderResults } from './results.js';
+const { trials } = await loadTrials();
+const box = document.getElementById('reportResults');
+if (trials.length) renderResults(box, trials);
+else box.innerHTML = '<p class="placeholder">Field test charts appear here once results are sent from the field test page (test.html).</p>';
+window.__report = { trials: trials.length };
+</script>
+</body>
+</html>

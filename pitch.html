@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EchoLens: see every voice in the room</title>
+<meta name="description" content="EchoLens turns the sounds and voices around a deaf person into captions, alerts and arrows they can see and feel. Built for the Presidential SI Challenge.">
+<meta name="theme-color" content="#141311">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="pitch.css">
+</head>
+<body data-theme="dark" class="pitch">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="hero">
+  <div class="wrap">
+    <p class="kicker">EchoLens · caption glasses and app for deaf and hard-of-hearing people</p>
+    <h1>See every voice in the room.</h1>
+    <p class="lead">EchoLens turns the sound around a deaf person into words, alerts and arrows they can see and feel: what is being said, <b>who</b> said it, <b>where</b> it came from, and the sounds that need action, like a fire alarm at night.</p>
+    <div class="cta">
+      <a class="primary" href="sim.html?split">Watch the mall walk: without and with</a>
+      <a class="secondary" href="sim.html">Walk it yourself</a>
+      <a class="secondary" href="./">Open the app</a>
+    </div>
+    <figure class="hero-media">
+      <video id="demoVideo" src="media/split-demo.mp4" poster="media/split.jpg" controls playsinline preload="none" aria-describedby="vidCap"></video>
+      <figcaption id="vidCap">The same walk through a mall, side by side. Left: what a deaf person gets, just lips. Right: with EchoLens: captions, who is talking, arrows to every voice and sound, and the way out when the fire alarm goes. No sound in this video, on purpose.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<main id="main">
+  <section class="wrap" aria-labelledby="hProblem">
+    <h2 id="hProblem">The problem</h2>
+    <div class="tiles big">
+      <div class="tile"><b>430 million+</b><span>people need care for disabling hearing loss (WHO)</span></div>
+      <div class="tile"><b>700 million+</b><span>by 2050, on current trends (WHO)</span></div>
+      <div class="tile"><b>3 questions</b><span>every deaf person asks in a busy room: what was said, who said it, where did that sound come from</span></div>
+    </div>
+    <p>A deaf person in a group can't tell who is talking. If someone calls from behind, they never know. If they look away, they lose the thread. And when a smoke alarm goes off at night, nothing makes sure they woke up. Caption apps show words; alert gadgets cover one sound each, at home only. Lip-reading fails the moment a speaker turns away.</p>
+  </section>
+
+  <section class="wrap" aria-labelledby="hWhat">
+    <h2 id="hWhat">What EchoLens does</h2>
+    <div class="cards">
+      <article><h3>Captions, with who and where</h3><p>Live captions labelled Voice A, Voice B (tap to rename "Mom"), each with an arrow from the glasses' four microphones: "behind you", "on your left".</p></article>
+      <article><h3>Alerts that make sure</h3><p>On-device AI hears alarms, sirens, glass, the door, a baby, your name. Urgent ones keep buzzing until you say "I've seen it", and can text someone for help.</p></article>
+      <article><h3>Night guard and watch</h3><p>A sleep mode that listens only for danger and gets stronger until you wake. Every alert also buzzes a paired watch.</p></article>
+      <article><h3>Trained on your home</h3><p>A training lab teaches the AI your own doorbell and the noises to ignore, using transfer learning, and sends it to every phone by itself.</p></article>
+      <article><h3>Speech practice</h3><p>For those who choose to speak: the camera scores mouth shapes, the mic shows loudness and pitch, and you see which words a listener would understand.</p></article>
+      <article><h3>Answer back</h3><p>Type or speak a reply, show it large, or use a face-to-face split screen.</p></article>
+    </div>
+  </section>
+
+  <section class="wrap" aria-labelledby="hHow">
+    <h2 id="hHow">How the AI works</h2>
+    <img class="diagram" src="media/diagram.svg" alt="How EchoLens works: hear (four glasses microphones, phone mic, camera), understand on the phone (speech to text, YAMNet sound AI plus a layer trained on your home, direction from microphone time differences, voice prints, face landmarks), tell you (captions with who and where, alerts, watch and night guard, speech feedback)." width="1200" height="640">
+    <h3>Model card</h3>
+    <div class="table-wrap">
+      <table class="model-card">
+        <thead><tr><th>Part</th><th>What it is</th><th>Runs</th><th>Where it can fail, and what we do</th></tr></thead>
+        <tbody>
+          <tr><td>Speech to text</td><td>The browser's speech service (Google in Chrome, Apple in Safari)</td><td>Online</td><td>Noise, distance, accents. Lines it is unsure of are marked "may be wrong"; a hint says "move closer".</td></tr>
+          <tr><td>Sound AI</td><td>YAMNet, a neural network trained on Google's AudioSet: 521 kinds of sound</td><td>On the phone</td><td>Look-alike sounds (alarm clock and smoke alarm). Alerts need 2 of 3 half-second frames to agree; levels are tuned against false alerts.</td></tr>
+          <tr><td>Your home's layer</td><td>A small softmax classifier on YAMNet's 521 scores (transfer learning), trained on your own 8-second recordings</td><td>On the phone</td><td>Only as good as its examples. The lab tests it on recordings it did not learn from and reports accuracy and mix-ups.</td></tr>
+          <tr><td>Direction</td><td>GCC-PHAT: the tiny time differences between the glasses' microphones (signal processing, not learned)</td><td>On the phone</td><td>Needs two or more microphones; echoes in small rooms. Unclear readings are left out.</td></tr>
+          <tr><td>Voice prints</td><td>Pitch and brightness of each voice</td><td>On the phone</td><td>Voices that sound alike can merge. A guess the user can correct.</td></tr>
+          <tr><td>Face landmarks</td><td>MediaPipe Face Landmarker: 52 face movements</td><td>On the phone</td><td>Dim light, masks, beards. Speech practice is a helper, not therapy.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="wrap" aria-labelledby="hProof">
+    <h2 id="hProof">Does it work? Tested, with real people</h2>
+    <p id="resultsSource" class="muted"></p>
+    <div id="results"></div>
+    <div class="tiles">
+      <div class="tile"><b>57</b><span>unit tests of the logic (direction, alerts, voices, mouth shapes)</span></div>
+      <div class="tile"><b>254</b><span>browser checks of every screen, in real Chrome, incl. accessibility (WCAG AA)</span></div>
+    </div>
+  </section>
+
+  <section class="wrap" aria-labelledby="hResp">
+    <h2 id="hResp">Responsible by design</h2>
+    <ul class="checks">
+      <li>Sound AI, direction, voices and face tracking run on the phone. No audio is stored.</li>
+      <li>Captions use the browser's speech service, and the app says so.</li>
+      <li>Not a certified safety device: smoke alarms and flashing doorbells stay in place.</li>
+      <li>Speaking is always a choice. Speech practice says it is not a speech therapist.</li>
+      <li>Big type, high contrast, works offline, no account, nothing to buy.</li>
+    </ul>
+  </section>
+
+  <section class="wrap" aria-labelledby="hTry">
+    <h2 id="hTry">Try it now</h2>
+    <div class="qrs">
+      <a href="sim.html"><img src="media/qr-mall.svg" alt="QR code for the mall simulation" width="180" height="180"><span>Mall simulation</span></a>
+      <a href="./"><img src="media/qr-app.svg" alt="QR code for the EchoLens app" width="180" height="180"><span>The app</span></a>
+      <a href="pitch.html"><img src="media/qr-pitch.svg" alt="QR code for this page" width="180" height="180"><span>This page</span></a>
+    </div>
+    <p class="muted">Also: <a href="speak.html">speech practice</a> · <a href="test.html">field test</a> · <a href="slides.html">slides</a> · <a href="report.html">report</a></p>
+  </section>
+</main>
+<footer class="wrap muted">EchoLens, a Presidential SI Challenge project. Built with help from AI coding tools, credited in our write-up.</footer>
+<script type="module" src="pitch.js"></script>
+</body>
+</html>

@@ -73,6 +73,12 @@
       <button class="secondary" id="clearBtn">Clear results</button>
     </div>
     <p class="hint">Numbers from a few testers are a start, not proof. Say how many people and rooms you tested in your write-up.</p>
+    <h3>Put these results on the pitch page</h3>
+    <p class="hint">Sends the numbers to the site, where the pitch page and the report show them as charts. Tester codes and scores only; comments only if you tick the box (ask testers first). Needs the training lab password.</p>
+    <label class="field"><span>Lab password</span><input id="pubPass" type="password" autocomplete="current-password"></label>
+    <label class="toggle"><input type="checkbox" id="pubComments"><span>Include tester comments (they said yes)</span></label>
+    <button class="secondary" id="pubBtn">Send results to the site</button>
+    <p class="hint" id="pubNote" role="status" aria-live="polite"></p>
     <p><a href="./">Back to EchoLens</a></p>
   </section>
 </main>

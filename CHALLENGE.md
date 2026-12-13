@@ -69,3 +69,12 @@ The summary at the end puts the two walks side by side. It is also your best vid
 - [ ] Video of at most 4 minutes, filmed horizontally, linked in the PDF
 - [ ] PDF of at most 10 pages and 50 MB, 12-point type or larger, with all links working
 - [ ] Recheck everything here against the official 2027 rules when they are published
+
+## Presentation kit (built December 12, 2026)
+
+- Project page for judges: https://rubberly.github.io/echolens/pitch.html
+- Slides (N for speaker notes, F for full screen): https://rubberly.github.io/echolens/slides.html
+- PDF template, with dashed boxes the team writes itself: https://rubberly.github.io/echolens/report.html
+- Judge question practice: https://rubberly.github.io/echolens/qa.html
+- Video footage: `sim.html?split` (without and with, side by side) and `sim.html?tour` (hands-free walk with callouts). Recordings are in `C:\Users\lucas\echolens-footage`.
+- Field-test results reach the pitch page and the report through "Send results to the site" on the field test page.

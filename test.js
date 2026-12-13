@@ -1,6 +1,7 @@
 // EchoLens field test: measure caption accuracy (words right, per room), sound-alert hit rate and
 // delay (per sound), false alerts in normal noise, and what testers think. Same speech service and the
 // same sound model and alert rules (SoundAlerter) as the app, so the numbers describe the app.
+import { openSiteKey, putSiteFile } from './sitewrite.js';
 import {
   FIELD_SENTENCES, FIELD_CONDITIONS, FIELD_SOUNDS, SOUND_TYPES, SoundAlerter, wordCheck, summarizeField, fieldCSV, mergeSettings,
 } from './core.js';
@@ -187,6 +188,27 @@ let clearArmed = 0;
 $('clearBtn').addEventListener('click', () => {
   if (Date.now() - clearArmed > 4000) { clearArmed = Date.now(); $('clearBtn').textContent = 'Tap again to delete all results'; setTimeout(() => { $('clearBtn').textContent = 'Clear results'; }, 4000); return; }
   trials = []; save(); clearArmed = 0; $('clearBtn').textContent = 'Clear results'; status('Results cleared.');
+});
+
+// ---------- send to the site (pitch page and report read field-results.json) ----------
+export function publicTrials(list, withComments) {
+  return list.map(t => t.kind === 'caption' ? { kind: t.kind, cond: t.cond, score: t.score, tester: t.tester, at: t.at }
+    : t.kind === 'sound' ? { kind: t.kind, target: t.target, alerts: t.alerts, latencyMs: t.latencyMs, tester: t.tester, at: t.at }
+    : { kind: t.kind, rating: t.rating, comment: withComments ? t.comment : '', tester: t.tester, at: t.at });
+}
+$('pubBtn').addEventListener('click', async () => {
+  const note = $('pubNote');
+  if (!trials.length) { note.textContent = 'There are no results to send yet.'; return; }
+  if (!$('pubPass').value) { note.textContent = 'Type the lab password first.'; return; }
+  $('pubBtn').disabled = true; note.textContent = 'Sending…';
+  try {
+    const token = await openSiteKey($('pubPass').value);
+    const body = JSON.stringify({ version: 1, at: Date.now(), trials: publicTrials(trials, $('pubComments').checked) }, null, 1);
+    await putSiteFile('field-results.json', body, `Field test results (${trials.length} entries)`, token);
+    $('pubPass').value = '';
+    note.textContent = 'Sent. The pitch page shows them within a few minutes.';
+  } catch (e) { note.textContent = e.message; }
+  $('pubBtn').disabled = false;
 });
 
 window.__field = { onHeard, startTrial, endTrial, pushCategories, get trials() { return trials; }, summaryText: () => summaryText(summarizeField(trials)) };
