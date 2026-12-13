@@ -204,6 +204,8 @@ export function mountPhone(root, { scroller = null } = {}) {
       later(next, 400);
     },
     pause() { playing = false; clearTimers(); clearInterval(urgent); cancelAnimationFrame(raf); raf = 0; },
+    // a sound from outside the phone (a click on the page): it shows up in brackets, with a small buzz
+    hear(name) { const p = h('p', 'p3-line tag heard', `[${name}]`); lines.append(p); trim(); shake(false); buzz(30); },
   };
   root.__phone = api;
   return api;

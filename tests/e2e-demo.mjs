@@ -110,6 +110,13 @@ const sample = [
     check('home page: a 3D phone with four buttons', (await hp.$$('#phone3d .p3-slice')).length > 8 && (await hp.$$('#phone3d .p3-try')).length === 4);
     await (await hp.$$('#phone3d .p3-try'))[0].click(); await sleep(300);
     check('home page: "Ring the doorbell" pops the alert on the phone', /Someone at the door/.test(await text(hp, '#phone3d .p3-alert')) && !(await hp.$eval('#phone3d .p3-alert', e => e.hidden)));
+    const tip = await (await hp.$('.home-tip')).boundingBox();
+    await hp.mouse.click(tip.x + tip.width / 2, tip.y + 40); await sleep(700);
+    check('home page: a click near the headline shows up on the phone as a [sound]', /\[knock\]/.test(await text(hp, '#phone3d .p3-lines')));
+    await hp.waitForSelector('#privFlow input', { timeout: 5000 }).catch(() => {});
+    await hp.evaluate(() => document.getElementById('privFlow').scrollIntoView());
+    await hp.click('#privFlow input'); await sleep(200);
+    check('home page: the Private captions switch shows speech staying on the phone', await hp.$eval('#privFlow', e => e.classList.contains('private')) && /never|Nothing you hear leaves/.test(await text(hp, '#privFlow .flow-note')));
     await hp.close();
   }
   // Try it right here: who said it, sounds, catch me up

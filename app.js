@@ -991,7 +991,7 @@ function showStep(i) {
   step = i;
   $('welcome').classList.toggle('at-home', i === 0);
   if (i === 0) import('./play.js').then(m => { homePlay = m.mountPlay($('homePlay')) || homePlay; }).catch(() => {});
-  if (i === 0) import('./phone3d.js').then(m => { homePhone = m.mountPhone($('phone3d'), { scroller: document.querySelector('#welcome .steps') }) || homePhone; homePhone && homePhone.play(); m.reveal(document.querySelector('#welcome .home')); }).catch(() => {});
+  if (i === 0) import('./phone3d.js').then(m => { homePhone = m.mountPhone($('phone3d'), { scroller: document.querySelector('#welcome .steps') }) || homePhone; homePhone && homePhone.play(); m.reveal(document.querySelector('#welcome .home')); import('./motion.js').then(x => x.mountHome(document.querySelector('#welcome .home'), { phone: homePhone, scroller: document.querySelector('#welcome .steps') })); }).catch(() => {});
   else if (homePhone) homePhone.pause();
   else if (homePlay) homePlay.stop();
   document.querySelectorAll('#welcome .step').forEach(s => { s.hidden = Number(s.dataset.step) !== i; });
