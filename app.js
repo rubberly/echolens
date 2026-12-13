@@ -986,11 +986,13 @@ document.querySelectorAll('dialog').forEach(d => {
 
 // Welcome
 let step = 0;
-let homePlay = null;
+let homePlay = null, homePhone = null;
 function showStep(i) {
   step = i;
   $('welcome').classList.toggle('at-home', i === 0);
   if (i === 0) import('./play.js').then(m => { homePlay = m.mountPlay($('homePlay')) || homePlay; }).catch(() => {});
+  if (i === 0) import('./phone3d.js').then(m => { homePhone = m.mountPhone($('phone3d'), { scroller: document.querySelector('#welcome .steps') }) || homePhone; homePhone && homePhone.play(); m.reveal(document.querySelector('#welcome .home')); }).catch(() => {});
+  else if (homePhone) homePhone.pause();
   else if (homePlay) homePlay.stop();
   document.querySelectorAll('#welcome .step').forEach(s => { s.hidden = Number(s.dataset.step) !== i; });
   const first = document.querySelector(`#welcome .step[data-step="${i}"] h1, #welcome .step[data-step="${i}"] h2`);
@@ -1347,7 +1349,7 @@ function openLip() {
   if (!state.listening && !state.demo) startListening();
   else if (state.listening && !state.audio && state.micShared) getMic().then(startAudio).catch(() => {});
 }
-$('welcome').addEventListener('close', () => { if (homePlay) homePlay.stop(); });
+$('welcome').addEventListener('close', () => { if (homePlay) homePlay.stop(); if (homePhone) homePhone.pause(); });
 $('lip').addEventListener('close', () => {
   state.lipMode = false;
   state.buzzing = false;

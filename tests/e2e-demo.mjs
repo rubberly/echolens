@@ -102,6 +102,16 @@ const sample = [
   const res = await text(page, '#results');
   check('pitch page: field-test results become tiles and bar charts', /83%/.test(res) && /50%/.test(res) && (await page.$$('.bar-row')).length === 4 && /The arrows are great/.test(res), res.slice(0, 200));
   check('pitch page: QR codes for the mall, app and page', (await page.$$('.qrs img')).length === 3);
+  // the 3D phone on the app's home page
+  {
+    const hp = await browser.newPage(); await hp.setViewport({ width: 1366, height: 900 });
+    await hp.goto(BASE + '?nosw=1&home=1', { waitUntil: 'networkidle0' });
+    await hp.waitForSelector('#phone3d .p3', { timeout: 8000 }).catch(() => {});
+    check('home page: a 3D phone with four buttons', (await hp.$$('#phone3d .p3-slice')).length > 8 && (await hp.$$('#phone3d .p3-try')).length === 4);
+    await (await hp.$$('#phone3d .p3-try'))[0].click(); await sleep(300);
+    check('home page: "Ring the doorbell" pops the alert on the phone', /Someone at the door/.test(await text(hp, '#phone3d .p3-alert')) && !(await hp.$eval('#phone3d .p3-alert', e => e.hidden)));
+    await hp.close();
+  }
   // Try it right here: who said it, sounds, catch me up
   const ptabs = await page.$$('#pitchPlay .pl-tab');
   check('pitch page: four hands-on demos', ptabs.length === 4);

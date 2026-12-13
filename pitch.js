@@ -3,6 +3,7 @@ import { loadTrials, renderResults } from './results.js';
 import { mountPlay } from './play.js';
 
 mountPlay(document.getElementById('pitchPlay'));
+import('./phone3d.js').then(m => m.reveal(document.querySelector('main'))).catch(() => {});
 
 const el = document.getElementById('results'), src = document.getElementById('resultsSource');
 const { trials, source, at } = await loadTrials();
