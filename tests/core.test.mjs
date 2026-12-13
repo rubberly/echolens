@@ -6,7 +6,8 @@ import {
   Tagger, speechScore, UnclearWatch, TURN_GAP_MS, SHOW_CARDS, AMBIENT, VoiceFeel, wordTaps, VOICE_TAP_MS, lineToText, voicing, voiceBuzz,
   sparseScores, denseScores, recordingClass, trainSoundTypes, soundTypeProbs, talkingProb, scoreSoundTypes,
   splitRecordings, SpeechGate, TALKING, YAMNET_CLASSES, LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise, VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink, soundDirection, directionWords, DirectionTrack, nightStage, NIGHT_SOUNDS, MOUTH_SHAPES, mouthFeatures, mouthScore, HoldTimer, loudnessZone, pitchShape, wordCheck,
-  VISEMES, visemeAt, mouthAt, speakSeconds, sourceDirection, FIELD_SENTENCES, summarizeField, fieldCSV,
+  FIELD_SENTENCES, SpeechSegmenter, resampleTo16k, cleanAsrText, asrModelFor, recap, recapText,
+  makeRoomCode, parseRoomCode, sameSpeech, roomLineAction, summarizeField, fieldCSV,
 } from '../core.js';
 
 test('name is found in plain speech', () => {
@@ -609,32 +610,6 @@ test('say it: which words the phone understood', () => {
   assert.equal(wordCheck('Thank you very much', 'thank you').score, 0.5);
 });
 
-test('mall people: m, b and p close the lips, a opens wide, oo rounds them', () => {
-  assert.equal(visemeAt('map', 0), 'mbp');
-  assert.equal(visemeAt('map', 1), 'ah');
-  assert.equal(visemeAt('moon', 1), 'oo');
-  assert.equal(visemeAt('the', 0), 'th');
-  assert.equal(visemeAt('she', 1), 'sh');
-  assert.equal(visemeAt('van', 0), 'fv');
-  assert.equal(visemeAt('hi!', 2), 'rest');
-  assert.equal(mouthAt('mama', 0).open, 0);
-  assert.ok(mouthAt('mama', 1).open > 0.8);
-  assert.ok(mouthAt('mama', 0.5).open > 0.3 && mouthAt('mama', 0.5).open < 0.6, 'blends between letters');
-  assert.deepEqual(mouthAt('hi', 5), VISEMES.rest);
-  assert.ok(speakSeconds('Hello there, how are you today?') > 2);
-});
-
-test('mall people: where a voice is, from where you stand and face', () => {
-  const me = { x: 0, z: 0, yaw: 0 }; // facing -z
-  assert.deepEqual(sourceDirection(me, { x: 0, z: -5 }), { angle: 0, behind: false });
-  assert.deepEqual(sourceDirection(me, { x: 5, z: 0 }), { angle: 90, behind: false });
-  assert.deepEqual(sourceDirection(me, { x: -5, z: 0 }), { angle: -90, behind: false });
-  assert.equal(sourceDirection(me, { x: 0, z: 5 }).behind, true);
-  const turned = { x: 0, z: 0, yaw: Math.PI / 2 }; // facing -x
-  assert.equal(sourceDirection(turned, { x: -5, z: 0 }).angle, 0);
-  assert.equal(sourceDirection(turned, { x: 0, z: -5 }).angle, 90, '-z is on your right when you face -x');
-});
-
 test('field test: caption accuracy by condition, sound hit rate, false alerts and a CSV', () => {
   const at = Date.UTC(2026, 11, 12);
   const trials = [
@@ -667,4 +642,84 @@ test('field test: caption accuracy by condition, sound hit rate, false alerts an
   assert.match(csv[3], /"a, ""b"""/);
   assert.match(csv[5], /,miss,$/);
   assert.match(csv[7], /false alert/);
+});
+
+test('private captions: sound is cut into utterances at pauses, with a little lead-in', () => {
+  const seg = new SpeechSegmenter();
+  const rate = 48000, block = n => new Float32Array(2048).map((_, i) => n * Math.sin(i / 3));
+  const out = [];
+  for (let i = 0; i < 40; i++) { const r = seg.push(block(0.001), rate); if (r) out.push(r); } // quiet room
+  assert.equal(out.length, 0, 'silence is never sent to the model');
+  for (let i = 0; i < 40; i++) { const r = seg.push(block(0.2), rate); if (r) out.push(r); } // ~1.7 s of talking
+  for (let i = 0; i < 30; i++) { const r = seg.push(block(0.001), rate); if (r) out.push(r); } // pause
+  assert.equal(out.length, 1, 'one utterance');
+  assert.ok(out[0].seconds > 1.9 && out[0].seconds < 3.2, `about the talking plus lead-in and pause: ${out[0].seconds}`);
+  const click = new SpeechSegmenter();
+  let got = null;
+  for (let i = 0; i < 20; i++) click.push(block(0.001), rate);
+  for (let i = 0; i < 2; i++) got = click.push(block(0.3), rate) || got; // a 0.08 s click
+  for (let i = 0; i < 30; i++) got = click.push(block(0.001), rate) || got;
+  assert.equal(got, null, 'a click is too short to be speech');
+  const long = new SpeechSegmenter({ maxSeconds: 2 });
+  let cut = null;
+  for (let i = 0; i < 80 && !cut; i++) cut = long.push(block(0.2), rate);
+  assert.ok(cut && cut.seconds >= 2 && cut.seconds < 2.2, 'long talking is cut so captions keep coming');
+  assert.equal(resampleTo16k(new Float32Array(4800), 48000).length, 1600);
+});
+
+test('private captions: words the model made up are dropped', () => {
+  assert.equal(cleanAsrText(' [BLANK_AUDIO] '), '');
+  assert.equal(cleanAsrText('Thank you.'), '');
+  assert.equal(cleanAsrText('(music playing)'), '');
+  assert.equal(cleanAsrText(' Can you meet me at three? '), 'Can you meet me at three?');
+  assert.equal(cleanAsrText('okay okay okay okay okay'), 'okay');
+  assert.equal(cleanAsrText('the bus the bus the bus the bus'), 'the bus');
+  assert.equal(asrModelFor('en-GB').model, 'onnx-community/whisper-tiny.en');
+  assert.deepEqual(asrModelFor('es-MX'), { model: 'onnx-community/whisper-tiny', language: 'spanish' });
+});
+
+test('catch me up: questions, plans and the main points of a conversation', () => {
+  const t0 = 1_700_000_000_000;
+  const said = [
+    ['Ms. Park', 'Okay everyone, today we are starting the volcano project.'],
+    ['Ms. Park', 'Each group builds a volcano model and writes a one page report on the volcano.'],
+    ['Ms. Park', 'The volcano report is due next Friday.'],
+    ['Jordan', 'Um yeah.'],
+    ['Jordan', 'Sam, do you want to be in our group?'],
+    ['Ms. Park', 'Bring cardboard and glue on Monday for the model.'],
+    ['Jordan', 'I think the lava should be red.'],
+    ['Ms. Park', 'Groups can have three people at most.'],
+  ].map(([from, text], i) => ({ from, text, at: t0 + i * 30000 }));
+  said.push({ tag: true, text: 'laughter', at: t0 }, { you: true, text: 'Sure!', at: t0 + 1 });
+  const r = recap(said, { names: ['Sam'] });
+  assert.equal(r.count, 8);
+  assert.equal(r.minutes, 4);
+  assert.deepEqual(r.questions.map(l => l.from), ['Jordan'], 'a question to you');
+  assert.ok(r.plans.some(l => /Friday/.test(l.text)) && r.plans.some(l => /Monday/.test(l.text)), 'dates and things to bring');
+  assert.ok(r.points.length >= 2 && !r.points.some(l => l.text === 'Um yeah.'), 'filler is not a main point');
+  assert.ok(r.points.some(l => /volcano project|volcano model/.test(l.text)));
+  assert.equal(r.people[0].name, 'Ms. Park');
+  assert.ok(r.topics.includes('volcano'));
+  const text = recapText(r);
+  assert.match(text, /Questions:\n- Jordan: Sam, do you want/);
+  assert.match(text, /Who talked: Ms\. Park \(5\), Jordan \(3\)/);
+  assert.equal(recap([]).count, 0);
+  assert.equal(recapText(recap([])), 'Nothing has been said yet.');
+});
+
+test('link phones: room codes, and the same speech heard by two phones shows once', () => {
+  let i = 0;
+  const code = makeRoomCode(() => (i++ * 0.137) % 1);
+  assert.match(code, /^[A-HJKMNP-Z2-9]{6}$/);
+  assert.equal(parseRoomCode(code.toLowerCase().split('').join(' ')), code, 'typed with spaces, lower case');
+  assert.equal(parseRoomCode('abc'), null);
+  assert.equal(parseRoomCode('H0USE1'), null, 'never valid: 0 and 1 are not in codes');
+  assert.ok(sameSpeech('Can you pass the salt please', 'can you pass the salt'));
+  assert.ok(!sameSpeech('Can you pass the salt please', 'The movie starts at nine'));
+  const mine = [{ text: 'Can you pass the salt', at: 1000, level: 0.02 }];
+  assert.equal(roomLineAction(mine, { text: 'Can you pass the salt please?', at: 2500, level: 0.1 }).action, 'replace', 'their phone was closer');
+  assert.equal(roomLineAction(mine, { text: 'Can you pass the salt?', at: 2500, level: 0.01 }).action, 'skip', 'mine was clearer');
+  assert.equal(roomLineAction(mine, { text: 'Can you pass the salt?', at: 20000, level: 0.1 }).action, 'show', 'said again later');
+  assert.equal(roomLineAction(mine, { text: 'Dinner is ready', at: 1500 }).action, 'show');
+  assert.equal(roomLineAction([{ text: 'Dinner is ready', at: 1000, from: 'Mom' }], { text: 'dinner is ready', at: 1200, level: 1 }).action, 'skip', 'two linked phones: first one wins');
 });

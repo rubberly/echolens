@@ -12,6 +12,12 @@ body.pitch, body.deck { display: block; overflow: auto; height: auto; min-height
 .lead b { color: var(--text); }
 .cta { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0; }
 .cta a { text-decoration: none; display: inline-flex; align-items: center; min-height: 52px; padding: 0 20px; }
+.screens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+.screens figure { margin: 0; }
+.screens img { width: 100%; height: auto; border-radius: 22px; border: 1px solid var(--line); display: block; }
+.screens figcaption { color: var(--muted); font-size: 16px; line-height: 1.45; margin-top: 10px; }
+.screens figcaption b { color: var(--text); }
+@media (max-width: 700px) { .screens { grid-template-columns: 1fr; max-width: 360px; } }
 .hero-media { margin: 20px 0 0; }
 .hero-media video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 16px; border: 1px solid var(--line); }
 .hero-media figcaption { color: var(--muted); font-size: 16px; margin-top: 8px; line-height: 1.45; }

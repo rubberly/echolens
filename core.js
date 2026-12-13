@@ -25,6 +25,8 @@ export const DEFAULT_SETTINGS = {
   helpName: '',            // someone to text when an urgent alert goes off (kept on this phone only)
   helpNumber: '',
   feelStyle: 'taps',       // taps: one tap per word | voice: buzz the whole time their voice hums
+  engine: 'browser',       // browser: the browser's speech service | phone: private captions (Whisper on the phone)
+  myName: '',              // your name on linked phones
   alertTypes: {
     alarm: true, siren: true, glass: true, doorbell: true, baby: true,
     name: true, phone: true, dog: true, water: false, speech: false, loud: true,
@@ -121,6 +123,8 @@ export function mergeSettings(saved) {
   if (!['taps', 'voice'].includes(s.feelStyle)) s.feelStyle = 'taps';
   if (typeof s.helpName !== 'string') s.helpName = '';
   if (typeof s.helpNumber !== 'string') s.helpNumber = '';
+  if (!['browser', 'phone'].includes(s.engine)) s.engine = 'browser';
+  if (typeof s.myName !== 'string') s.myName = '';
   return s;
 }
 
@@ -445,7 +449,7 @@ export class Transcript {
 export function lineToText(l) {
   if (l.tag) return `[${timeLabel(l.at)}] [${l.text}]`;
   const tone = l.tone === 'loud' ? ' (loudly)' : l.tone === 'quiet' ? ' (quietly)' : '';
-  return `${l.newTurn ? '\n' : ''}[${timeLabel(l.at)}] ${l.you ? 'You: ' : ''}${l.text}${tone}`;
+  return `${l.newTurn ? '\n' : ''}[${timeLabel(l.at)}] ${l.you ? 'You: ' : l.from ? l.from + ': ' : ''}${l.text}${tone}`;
 }
 
 export function timeLabel(ms) {
@@ -1122,59 +1126,6 @@ export const SAY_LISTS = [
   { id: 'questions', title: 'Questions (make your voice go up)', items: ['Are you coming?', 'Is it ready?', 'Can I sit here?', 'Do you like it?'] },
 ];
 
-// ---------- Mall simulation (sim.html): mouths that move with the words ----------
-// A mouth is four numbers from 0 to 1: how open, how wide, how rounded, how much teeth show.
-export const VISEMES = {
-  rest: { open: 0.05, wide: 0.5, round: 0, teeth: 0 },
-  ah:   { open: 0.85, wide: 0.6, round: 0, teeth: 0.2 },
-  ee:   { open: 0.3, wide: 1, round: 0, teeth: 0.9 },
-  oh:   { open: 0.6, wide: 0.3, round: 0.75, teeth: 0 },
-  oo:   { open: 0.22, wide: 0.12, round: 1, teeth: 0 },
-  mbp:  { open: 0, wide: 0.45, round: 0, teeth: 0 },
-  fv:   { open: 0.12, wide: 0.55, round: 0, teeth: 1 },
-  th:   { open: 0.2, wide: 0.55, round: 0, teeth: 0.7 },
-  sh:   { open: 0.22, wide: 0.3, round: 0.6, teeth: 0.6 },
-  cons: { open: 0.25, wide: 0.6, round: 0, teeth: 0.5 },
-};
-// Which mouth shape letter i of the text makes (looks at its neighbours for th, sh, ch and oo).
-export function visemeAt(text, i) {
-  const s = String(text).toLowerCase();
-  const c = s[i], n = s[i + 1] || '', p = s[i - 1] || '';
-  if (!c || !/[a-z]/.test(c)) return 'rest';
-  if ((c === 't' && n === 'h') || (c === 'h' && p === 't')) return 'th';
-  if (((c === 's' || c === 'c') && n === 'h') || (c === 'h' && (p === 's' || p === 'c'))) return 'sh';
-  if (c === 'o' && (n === 'o' || p === 'o')) return 'oo';
-  if ('mbp'.includes(c)) return 'mbp';
-  if ('fv'.includes(c)) return 'fv';
-  if (c === 'a') return 'ah';
-  if ('eiy'.includes(c)) return 'ee';
-  if (c === 'o') return 'oh';
-  if ('uwq'.includes(c)) return 'oo';
-  if ('rj'.includes(c)) return 'sh';
-  return 'cons';
-}
-// The mouth after `pos` characters have been spoken (fractional), blending the two nearest letters.
-export function mouthAt(text, pos) {
-  const len = String(text).length;
-  if (!(pos >= 0) || pos >= len) return { ...VISEMES.rest };
-  const i = Math.floor(pos), f = pos - i;
-  const a = VISEMES[visemeAt(text, i)], b = VISEMES[visemeAt(text, i + 1)];
-  const out = {};
-  for (const k of Object.keys(a)) out[k] = a[k] + (b[k] - a[k]) * f;
-  return out;
-}
-// How long a line takes to say, at about 14 characters a second.
-export function speakSeconds(text, rate = 1) { return Math.max(1.2, String(text).length / (14 * rate)); }
-// Where a sound is, for someone at (x, z) facing `yaw` (three.js: yaw 0 looks toward -z), in the
-// same form the glasses' microphones give: angle -90 (left) to 90 (right), and whether it is behind.
-export function sourceDirection(listener, source) {
-  const fx = -Math.sin(listener.yaw), fz = -Math.cos(listener.yaw);
-  const rx = Math.cos(listener.yaw), rz = -Math.sin(listener.yaw);
-  const dx = source.x - listener.x, dz = source.z - listener.z;
-  const fwd = dx * fx + dz * fz, right = dx * rx + dz * rz;
-  return { angle: Math.round(Math.atan2(right, Math.abs(fwd)) * 180 / Math.PI) + 0, behind: fwd < -1e-9 };
-}
-
 // ---------- Field test (test.html): measure how well EchoLens works with real people ----------
 export const FIELD_SENTENCES = [
   'The bus to the library leaves at noon.',
@@ -1235,4 +1186,161 @@ export function fieldCSV(trials) {
     ? [new Date(t.at).toISOString(), 'caption', t.tester, t.cond, t.target, t.heard, Math.round(t.score * 100) + '%', '']
     : [new Date(t.at).toISOString(), 'sound', t.tester, t.target, t.alerts.join(' '), '', t.target === 'none' ? (t.alerts.length ? 'false alert' : 'ok') : (t.alerts.includes(t.target) ? 'hit' : 'miss'), t.latencyMs == null ? '' : (t.latencyMs / 1000).toFixed(1)]);
   return [head, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
+}
+
+// ---------- Private captions: speech to text on the phone (Whisper) ----------
+// The microphone's sound is cut into utterances: from a little before someone starts talking to a pause
+// after they stop (or 12 s at most), resampled to 16 kHz for the speech model.
+export const ASR_RATE = 16000;
+export function resampleTo16k(input, rate) {
+  if (rate === ASR_RATE) return Float32Array.from(input);
+  const ratio = rate / ASR_RATE, n = Math.floor(input.length / ratio), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    // average the source samples that fall in this output sample (a simple low-pass)
+    const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio));
+    let s = 0;
+    for (let j = a; j < b && j < input.length; j++) s += input[j];
+    out[i] = s / (Math.min(b, input.length) - a);
+  }
+  return out;
+}
+export class SpeechSegmenter {
+  constructor({ startRatio = 3, minLevel = 0.012, endSilence = 0.7, maxSeconds = 12, minSpeech = 0.35, preRoll = 0.5 } = {}) {
+    Object.assign(this, { startRatio, minLevel, endSilence, maxSeconds, minSpeech, preRoll });
+    this.floor = 0.004; this.reset();
+  }
+  reset() { this.chunks = []; this.len = 0; this.pre = []; this.preLen = 0; this.talking = false; this.speech = 0; this.quiet = 0; }
+  get threshold() { return Math.max(this.minLevel, this.floor * this.startRatio); }
+  // block: one channel of microphone samples at `rate`. Returns a finished utterance or null.
+  push(block, rate) {
+    const x = resampleTo16k(block, rate);
+    if (!x.length) return null;
+    let sum = 0;
+    for (let i = 0; i < x.length; i++) sum += x[i] * x[i];
+    const rms = Math.sqrt(sum / x.length), secs = x.length / ASR_RATE;
+    const loud = rms > this.threshold;
+    if (!this.talking) {
+      // the room's quiet level drifts slowly, and only while nobody is talking
+      this.floor = loud ? this.floor : this.floor * 0.95 + Math.max(rms, 0.0005) * 0.05;
+      this.pre.push(x); this.preLen += x.length;
+      while (this.preLen - this.pre[0].length > this.preRoll * ASR_RATE) this.preLen -= this.pre.shift().length;
+      if (!loud) return null;
+      this.talking = true; this.chunks = this.pre; this.len = this.preLen; this.pre = []; this.preLen = 0;
+      this.speech = secs; this.quiet = 0;
+      return null;
+    }
+    this.chunks.push(x); this.len += x.length;
+    if (loud) { this.speech += secs; this.quiet = 0; } else this.quiet += secs;
+    if (this.quiet >= this.endSilence || this.len >= this.maxSeconds * ASR_RATE) return this.cut();
+    return null;
+  }
+  cut() {
+    const enough = this.speech >= this.minSpeech;
+    const out = new Float32Array(this.len);
+    let o = 0;
+    for (const c of this.chunks) { out.set(c, o); o += c.length; }
+    this.reset();
+    return enough ? { samples: out, seconds: out.length / ASR_RATE } : null;
+  }
+  flush() { return this.talking ? this.cut() : null; }
+}
+// Whisper sometimes writes things nobody said, mostly on noise or silence. Those never become captions.
+const ASR_JUNK = /^(thank you\.?|thanks for watching!?|you|bye\.?|\.+|subtitles by.*|please subscribe.*)$/i;
+export function cleanAsrText(text) {
+  let t = String(text || '').replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t || ASR_JUNK.test(t)) return '';
+  // a phrase repeated over and over is a model loop: keep it once
+  const words = t.split(' ');
+  for (let n = 1; n <= 6; n++) {
+    let reps = 1;
+    while ((reps + 1) * n <= words.length && words.slice(reps * n, (reps + 1) * n).join(' ').toLowerCase() === words.slice(0, n).join(' ').toLowerCase()) reps++;
+    if (reps >= 3 && reps * n >= words.length - 1) { t = words.slice(0, n).join(' '); break; }
+  }
+  return /\p{L}|\p{N}/u.test(t) ? t : '';
+}
+// Which model to use: the English-only one is more accurate for English; others need the multilingual one.
+export function asrModelFor(lang) {
+  const english = /^en/i.test(lang || 'en');
+  return { model: english ? 'onnx-community/whisper-tiny.en' : 'onnx-community/whisper-tiny', language: english ? null : languageName(lang) };
+}
+const LANG_NAMES = { es: 'spanish', fr: 'french', de: 'german', it: 'italian', pt: 'portuguese', nl: 'dutch', pl: 'polish', hi: 'hindi', ar: 'arabic', zh: 'chinese', ja: 'japanese', ko: 'korean' };
+function languageName(lang) { return LANG_NAMES[String(lang).slice(0, 2).toLowerCase()] || 'english'; }
+
+// ---------- Catch me up: a short recap of the conversation ----------
+const STOP = new Set(('a an the and or but so if then than that this these those to of in on at for with from by about as into is are was were be been being am ' +
+  'i you he she it we they me him her us them my your his its our their mine yours what which who whom whose when where why how ' +
+  'do does did done have has had will would can could should may might must shall not no yes ok okay oh um uh like just really very ' +
+  'there here up down out over again also too all any some more most much many one two get got go going gonna wanna know think yeah well ' +
+  "i'm you're it's that's don't can't won't i'll we're they're let's").split(' '));
+const PLAN_RE = /\b(\d{1,2}(:\d{2})?\s?(am|pm|a\.m\.|p\.m\.)|\d{1,2}:\d{2}|o'?clock|noon|midnight|today|tonight|tomorrow|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|this week|weekend|morning|afternoon|evening|deadline|due|meet|meeting|appointment|bring|remember|don't forget|homework|test|quiz|room \w+|\$\d+|\d+ dollars)\b/i;
+const words = s => String(s).toLowerCase().match(/[\p{L}\p{N}']+/gu) || [];
+// lines: [{ text, at, voice?, from?, you?, tag? }]. names: the user's own names (for "asked you").
+export function recap(lines, { names = [], who = l => l.from || null, max = 4 } = {}) {
+  const talk = lines.filter(l => !l.tag && !l.you && String(l.text).trim());
+  if (!talk.length) return { count: 0, minutes: 0, points: [], questions: [], plans: [], people: [] };
+  const freq = new Map();
+  for (const l of talk) for (const w of new Set(words(l.text))) if (!STOP.has(w) && w.length > 2) freq.set(w, (freq.get(w) || 0) + 1);
+  const mine = names.map(n => String(n).toLowerCase()).filter(Boolean);
+  const scored = talk.map((l, i) => {
+    const ws = words(l.text).filter(w => !STOP.has(w) && w.length > 2);
+    // a line matters when its words keep coming up in the conversation; very short lines matter less
+    const s = ws.reduce((a, w) => a + Math.log(1 + (freq.get(w) || 0)), 0) / Math.sqrt(Math.max(4, ws.length));
+    return { l, i, n: ws.length, s: s + (PLAN_RE.test(l.text) ? 0.6 : 0) + (ws.length < 3 ? -1 : 0) };
+  });
+  const questions = talk.filter(l => /\?\s*$/.test(l.text) || mine.some(n => words(l.text).includes(n) && /\b(you|can|could|will|would|do|did|are)\b/i.test(l.text)));
+  const plans = talk.filter(l => PLAN_RE.test(l.text) && !questions.includes(l));
+  const used = new Set([...questions, ...plans]);
+  const points = scored.filter(x => !used.has(x.l) && x.n >= 2).sort((a, b) => b.s - a.s).slice(0, max).sort((a, b) => a.i - b.i).map(x => x.l);
+  const people = new Map();
+  for (const l of talk) { const w = who(l); if (w) people.set(w, (people.get(w) || 0) + 1); }
+  const span = talk[talk.length - 1].at - talk[0].at;
+  return {
+    count: talk.length, minutes: Math.max(1, Math.round(span / 60000)),
+    points, questions: questions.slice(-max), plans: plans.slice(-max),
+    people: [...people].sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, n })),
+    topics: [...freq].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([w]) => w),
+  };
+}
+export function recapText(r, who = l => l.from || '') {
+  if (!r.count) return 'Nothing has been said yet.';
+  const line = l => `- ${who(l) ? who(l) + ': ' : ''}${l.text}`;
+  const out = [`${r.count} lines in about ${r.minutes} min.`];
+  if (r.people.length) out.push('Who talked: ' + r.people.map(p => `${p.name} (${p.n})`).join(', '));
+  if (r.topics && r.topics.length) out.push('Talked about: ' + r.topics.join(', '));
+  if (r.questions.length) out.push('', 'Questions:', ...r.questions.map(line));
+  if (r.plans.length) out.push('', 'Plans, times and things to remember:', ...r.plans.map(line));
+  if (r.points.length) out.push('', 'Main points:', ...r.points.map(line));
+  return out.join('\n');
+}
+
+// ---------- Link phones: captions from other people's phones ----------
+// A short code people can read out or type: no look-alike letters (0/O, 1/I/L).
+const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export function makeRoomCode(rand = Math.random) {
+  let c = '';
+  for (let i = 0; i < 6; i++) c += CODE_ABC[Math.floor(rand() * CODE_ABC.length)];
+  return c;
+}
+export function parseRoomCode(text) {
+  const c = String(text || '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^A-Z0-9]/g, '');
+  return c.length === 6 && [...c].every(ch => CODE_ABC.includes(ch)) ? c : null;
+}
+// Phones in one room hear each other's talkers too. A line that another phone already
+// caught (same words, a few seconds apart) is the same speech: keep the clearer copy only.
+export function sameSpeech(a, b) {
+  const wa = words(a), wb = words(b);
+  if (!wa.length || !wb.length) return false;
+  const A = new Set(wa), B = new Set(wb);
+  let both = 0;
+  for (const w of A) if (B.has(w)) both++;
+  return both / Math.min(A.size, B.size) >= 0.6 && Math.min(A.size, B.size) / Math.max(A.size, B.size) >= 0.4;
+}
+// recent: lines on this screen. incoming: { text, at, level } from a linked phone.
+// Returns 'show' (new speech), 'replace' (the same speech, heard better by the other phone) or 'skip'.
+export function roomLineAction(recent, incoming, windowMs = 6000) {
+  const twin = [...recent].reverse().find(l => !l.tag && !l.you && Math.abs(l.at - incoming.at) < windowMs && sameSpeech(l.text, incoming.text));
+  if (!twin) return { action: 'show' };
+  if (twin.from) return { action: 'skip', twin };
+  // the phone next to the talker hears them louder, and usually gets the words right
+  return (incoming.level || 0) > (twin.level || 0) ? { action: 'replace', twin } : { action: 'skip', twin };
 }

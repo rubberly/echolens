@@ -59,6 +59,7 @@
     <ul id="awayList" class="away-list"></ul>
     <div class="row">
       <button class="secondary grow" id="awayShow">Show captions from then</button>
+      <button class="secondary grow" id="awayRecap">Catch me up</button>
       <button class="primary" id="awayOk">OK</button>
     </div>
   </div>
@@ -78,6 +79,8 @@
     <div class="meter" role="img" aria-label="Sound level"><div id="meterFill"></div></div>
     <span id="voiceDot" class="voice-dot" aria-hidden="true"></span>
     <p id="watchText" class="watch-text"></p>
+    <button id="recapBtn" class="text-btn small" aria-label="Catch me up: a short recap of the conversation">Catch up</button>
+    <button id="linkBtn" class="text-btn small" aria-label="Link phones">Link</button>
     <button id="clearBtn" class="text-btn small">Clear</button>
   </div>
 </main>
@@ -106,7 +109,6 @@
       <div class="stack">
         <button class="primary" data-next>Set it up</button>
         <button class="secondary" id="demoFromWelcome">Watch a 20-second demo first</button>
-        <a class="secondary lab-link" href="sim.html">Try it in a 3D mall</a>
       </div>
     </section>
 
@@ -116,7 +118,7 @@
       <dl class="facts">
         <div><dt>Nothing is recorded.</dt><dd>Conversations aren't kept unless you switch on saving yourself. Saved ones stay on this phone.</dd></div>
         <div><dt>Sound alerts work on the phone.</dt><dd>The doorbell, alarm and other checks happen on your phone. That audio isn't sent anywhere.</dd></div>
-        <div><dt>Captions use your browser's speech service.</dt><dd>In Chrome, Google turns speech into words. On iPhone, Apple does.</dd></div>
+        <div><dt>Captions use your browser's speech service, or stay on the phone.</dt><dd>Normally Google (in Chrome) or Apple (on iPhone) turns speech into words. Switch on <strong>Private captions</strong> in Settings and an AI model on your phone does it instead: nothing is sent anywhere, and it works offline.</dd></div>
         <div><dt>One button stops it all.</dt><dd>Pause turns the microphone off.</dd></div>
       </dl>
       <div class="stack"><button class="primary" data-next>Next</button></div>
@@ -169,6 +171,54 @@
   </div>
 </dialog>
 
+<dialog id="recapDlg" class="sheet" aria-labelledby="recapTitle">
+  <div class="sheet-head"><h2 id="recapTitle">Catch me up</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body">
+    <p class="hint" id="recapMeta"></p>
+    <div id="recapBody" class="recap"></div>
+    <div id="recapAI" class="recap-ai" hidden>
+      <button class="secondary" id="recapAIBtn">Write a summary with on-device AI</button>
+      <p class="hint" id="recapAINote" role="status" aria-live="polite"></p>
+      <p id="recapAIText" class="recap-ai-text" hidden></p>
+    </div>
+    <div class="row">
+      <button class="secondary grow" id="recapCopy">Copy</button>
+      <button class="primary grow" data-close>Back to captions</button>
+    </div>
+    <p class="hint">Made on this phone from the captions: the questions, plans and lines that matter most. Check anything important with the person.</p>
+  </div>
+</dialog>
+
+<dialog id="linkDlg" class="sheet" aria-labelledby="linkTitle">
+  <div class="sheet-head"><h2 id="linkTitle">Link phones</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body">
+    <p class="lead-small">Captions are best when the phone is close to the person talking. Link a phone near each person (a teacher, a friend across the table) and everyone's words show up here, with their name.</p>
+    <label class="field"><span>Your name on other phones</span>
+      <input id="linkName" type="text" autocomplete="off" maxlength="24" placeholder="Sam">
+    </label>
+    <div id="linkOff">
+      <button class="primary" id="linkStart">Start a room</button>
+      <p class="label">Or join one</p>
+      <form id="linkJoinForm" class="row">
+        <label class="field grow"><span>Room code</span><input id="linkCode" type="text" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="K7P2QX"></label>
+        <button class="secondary" type="submit" id="linkJoin">Join</button>
+      </form>
+    </div>
+    <div id="linkOn" hidden>
+      <p class="label">Room code</p>
+      <p class="room-code" id="linkShowCode"></p>
+      <p class="hint" id="linkHow"></p>
+      <p class="link-peers" id="linkPeers" role="status" aria-live="polite"></p>
+      <div class="row">
+        <button class="secondary grow" id="linkShare">Share the link</button>
+        <button class="danger grow" id="linkLeave">Leave</button>
+      </div>
+    </div>
+    <p class="hint" id="linkNote" role="status" aria-live="polite"></p>
+    <p class="hint">The other phones need EchoLens open and listening. Words go straight between the phones, encrypted. A public relay only helps them find each other, using the room code. Lines are never stored anywhere but on the phones.</p>
+  </div>
+</dialog>
+
 <dialog id="voiceDlg" class="sheet small-sheet" aria-labelledby="voiceNameTitle">
   <div class="sheet-head"><h2 id="voiceNameTitle">Who is this voice?</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <form id="voiceNameForm" class="sheet-body">
@@ -207,6 +257,13 @@
         <option value="zh-CN">中文 (普通话)</option><option value="ja-JP">日本語</option><option value="ko-KR">한국어</option>
       </select>
     </label>
+    <div class="field"><span>Where speech becomes words</span>
+      <div class="segmented" role="radiogroup" aria-label="Where speech becomes words">
+        <button role="radio" data-engine-pick="browser">Speech service</button>
+        <button role="radio" data-engine-pick="phone">Private, on this phone</button>
+      </div>
+    </div>
+    <p class="hint" id="engineNote" role="status" aria-live="polite"></p>
     <label class="toggle"><input type="checkbox" id="optCaptions"><span>Show captions</span></label>
     <label class="toggle"><input type="checkbox" id="optTags"><span>Write sounds into the captions, like <span class="tag">[laughter]</span></span></label>
     <label class="toggle"><input type="checkbox" id="optUnsure"><span>Mark words that might be wrong</span></label>
@@ -268,7 +325,6 @@
     <div class="stack">
       <button class="secondary" id="replayWelcome">Show the welcome screens again</button>
       <a class="secondary lab-link" href="pitch.html">Project page (for judges and visitors)</a>
-      <a class="secondary lab-link" href="sim.html">Try EchoLens in a 3D mall (simulation)</a>
       <a class="secondary lab-link" href="test.html">Field test: measure how well it works</a>
       <a class="secondary lab-link" href="lab.html">Training lab (for building the product)</a>
       <button class="danger" id="eraseAll">Erase everything EchoLens saved</button>

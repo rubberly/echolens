@@ -21,14 +21,14 @@
     <h1>See every voice in the room.</h1>
     <p class="lead">EchoLens turns the sound around a deaf person into words, alerts and arrows they can see and feel: what is being said, <b>who</b> said it, <b>where</b> it came from, and the sounds that need action, like a fire alarm at night.</p>
     <div class="cta">
-      <a class="primary" href="sim.html?split">Watch the mall walk: without and with</a>
-      <a class="secondary" href="sim.html">Walk it yourself</a>
+      <a class="primary" href="./?demo=1">Watch the 20-second demo</a>
       <a class="secondary" href="./">Open the app</a>
     </div>
-    <figure class="hero-media">
-      <video id="demoVideo" src="media/split-demo.mp4" poster="media/split.jpg" controls playsinline preload="none" aria-describedby="vidCap"></video>
-      <figcaption id="vidCap">The same walk through a mall, side by side. Left: what a deaf person gets, just lips. Right: with EchoLens: captions, who is talking, arrows to every voice and sound, and the way out when the fire alarm goes. No sound in this video, on purpose.</figcaption>
-    </figure>
+    <div class="screens">
+      <figure><img src="media/screen-link.jpg" alt="EchoLens on a deaf student's phone, linked with the teacher's and a classmate's phones. Each line has the speaker's name: Ms. Park, Jordan. Jordan's question to Sam is highlighted, and Sam's typed reply shows in yellow." width="390" height="844"><figcaption><b>Link phones.</b> A phone near each speaker: every line arrives with their name, and what you type shows on theirs.</figcaption></figure>
+      <figure><img src="media/screen-recap.jpg" alt="Catch me up: a recap of the class with what Sam was asked, the dates and things to bring, and the main points." width="390" height="844"><figcaption><b>Catch me up.</b> Looked away, or arrived late? What you were asked, the plans, and the main points.</figcaption></figure>
+      <figure><img src="media/screen-private.jpg" alt="Settings: Where speech becomes words, set to Private, on this phone. Ready: Whisper, a speech AI, runs on this phone; what people say is never sent anywhere, and it works offline." width="390" height="844"><figcaption><b>Private captions.</b> A speech AI on the phone: nothing is sent anywhere, and it works offline.</figcaption></figure>
+    </div>
   </div>
 </header>
 
@@ -46,6 +46,9 @@
   <section class="wrap" aria-labelledby="hWhat">
     <h2 id="hWhat">What EchoLens does</h2>
     <div class="cards">
+      <article><h3>Private captions</h3><p>Whisper, a speech AI, runs on the phone. What people say never leaves it, captions work with no internet, and in browsers with no speech service at all.</p></article>
+      <article><h3>Link phones</h3><p>In class or at a table, a phone near each speaker captions them up close. Every line arrives with a name, and what you type shows on their phones. Direct, encrypted, no account.</p></article>
+      <article><h3>Catch me up</h3><p>One tap: what you were asked, dates and things to bring, and the main points. Also when you come back after looking away.</p></article>
       <article><h3>Captions, with who and where</h3><p>Live captions labelled Voice A, Voice B (tap to rename "Mom"), each with an arrow from the glasses' four microphones: "behind you", "on your left".</p></article>
       <article><h3>Alerts that make sure</h3><p>On-device AI hears alarms, sirens, glass, the door, a baby, your name. Urgent ones keep buzzing until you say "I've seen it", and can text someone for help.</p></article>
       <article><h3>Night guard and watch</h3><p>A sleep mode that listens only for danger and gets stronger until you wake. Every alert also buzzes a paired watch.</p></article>
@@ -63,7 +66,9 @@
       <table class="model-card">
         <thead><tr><th>Part</th><th>What it is</th><th>Runs</th><th>Where it can fail, and what we do</th></tr></thead>
         <tbody>
-          <tr><td>Speech to text</td><td>The browser's speech service (Google in Chrome, Apple in Safari)</td><td>Online</td><td>Noise, distance, accents. Lines it is unsure of are marked "may be wrong"; a hint says "move closer".</td></tr>
+          <tr><td>Private captions</td><td>Whisper tiny (OpenAI's speech model, 39M parameters, 8-bit), run by ONNX Runtime in the browser; utterances cut at pauses by a voice-level detector</td><td>On the phone</td><td>Slower than the online service: words come a second or two after they are said, more on older phones. Weaker in noise. It can invent words on silence, so silence is never sent to it, and known made-up phrases are dropped.</td></tr>
+          <tr><td>Speech to text (default)</td><td>The browser's speech service (Google in Chrome, Apple in Safari)</td><td>Online</td><td>Noise, distance, accents. Lines it is unsure of are marked "may be wrong"; a hint says "move closer". Linked phones fix distance.</td></tr>
+          <tr><td>Catch me up</td><td>Ranks lines by how often their words come up, and picks out questions to you and dates, times and things to bring. Where Chrome has its built-in AI (Gemini Nano), it can also write a summary on the device.</td><td>On the phone</td><td>It picks lines, it doesn't understand them: it can miss a point said in passing. It shows the real lines, not a rewrite.</td></tr>
           <tr><td>Sound AI</td><td>YAMNet, a neural network trained on Google's AudioSet: 521 kinds of sound</td><td>On the phone</td><td>Look-alike sounds (alarm clock and smoke alarm). Alerts need 2 of 3 half-second frames to agree; levels are tuned against false alerts.</td></tr>
           <tr><td>Your home's layer</td><td>A small softmax classifier on YAMNet's 521 scores (transfer learning), trained on your own 8-second recordings</td><td>On the phone</td><td>Only as good as its examples. The lab tests it on recordings it did not learn from and reports accuracy and mix-ups.</td></tr>
           <tr><td>Direction</td><td>GCC-PHAT: the tiny time differences between the glasses' microphones (signal processing, not learned)</td><td>On the phone</td><td>Needs two or more microphones; echoes in small rooms. Unclear readings are left out.</td></tr>
@@ -79,16 +84,17 @@
     <p id="resultsSource" class="muted"></p>
     <div id="results"></div>
     <div class="tiles">
-      <div class="tile"><b>57</b><span>unit tests of the logic (direction, alerts, voices, mouth shapes)</span></div>
-      <div class="tile"><b>254</b><span>browser checks of every screen, in real Chrome, incl. accessibility (WCAG AA)</span></div>
+      <div class="tile"><b>59</b><span>unit tests of the logic (direction, alerts, voices, speech cutting, recaps, linking)</span></div>
+      <div class="tile"><b>233</b><span>browser checks of every screen, in real Chrome, incl. accessibility (WCAG AA)</span></div>
     </div>
   </section>
 
   <section class="wrap" aria-labelledby="hResp">
     <h2 id="hResp">Responsible by design</h2>
     <ul class="checks">
-      <li>Sound AI, direction, voices and face tracking run on the phone. No audio is stored.</li>
-      <li>Captions use the browser's speech service, and the app says so.</li>
+      <li>Sound AI, direction, voices, face tracking and the recap run on the phone. No audio is stored.</li>
+      <li>Captions can stay on the phone too (private captions). The default uses the browser's speech service, and the app says so.</li>
+      <li>Linked phones talk to each other directly, encrypted. No accounts, nothing kept on a server.</li>
       <li>Not a certified safety device: smoke alarms and flashing doorbells stay in place.</li>
       <li>Speaking is always a choice. Speech practice says it is not a speech therapist.</li>
       <li>Big type, high contrast, works offline, no account, nothing to buy.</li>
@@ -98,7 +104,7 @@
   <section class="wrap" aria-labelledby="hTry">
     <h2 id="hTry">Try it now</h2>
     <div class="qrs">
-      <a href="sim.html"><img src="media/qr-mall.svg" alt="QR code for the mall simulation" width="180" height="180"><span>Mall simulation</span></a>
+      <a href="./?demo=1"><img src="media/qr-demo.svg" alt="QR code for the 20-second demo" width="180" height="180"><span>20-second demo</span></a>
       <a href="./"><img src="media/qr-app.svg" alt="QR code for the EchoLens app" width="180" height="180"><span>The app</span></a>
       <a href="pitch.html"><img src="media/qr-pitch.svg" alt="QR code for this page" width="180" height="180"><span>This page</span></a>
     </div>

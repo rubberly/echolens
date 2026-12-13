@@ -468,3 +468,28 @@ dialog.night[data-stage="2"] .night-alarm, dialog.night[data-stage="3"] .night-a
 .rating input { width: 20px; height: 20px; accent-color: var(--accent); }
 .field-summary { white-space: pre-wrap; font: inherit; font-size: 17px; line-height: 1.5; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; margin: 8px 0; }
 .field-page a { color: var(--accent-text); font-weight: 700; }
+
+/* lines from a linked phone: the person's name */
+.line .from-chip {
+  display: inline-block; font: 700 14px/1 var(--font); letter-spacing: .02em; color: var(--text);
+  border: 2px solid var(--info); border-radius: 999px; padding: 6px 10px; margin: 0 10px 4px 0; vertical-align: .3em;
+}
+/* catch me up */
+.recap-head { font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; }
+.recap-head.q { color: var(--accent-text); }
+.recap-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.recap-list li { background: var(--raised); border-radius: 10px; padding: 10px 12px; font-size: 19px; line-height: 1.4; }
+.recap-list .who { display: block; font-size: 14px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+.recap-list .time { display: block; font-size: 13px; color: var(--dim); margin-top: 4px; }
+.recap-empty { font-size: 18px; color: var(--muted); }
+.recap-ai { margin: 16px 0 4px; display: grid; gap: 8px; }
+.recap-ai-text { white-space: pre-line; font-size: 18px; line-height: 1.5; background: var(--raised); border-radius: 10px; padding: 12px; margin: 0; }
+/* link phones */
+.lead-small { font-size: 17px; line-height: 1.45; color: var(--muted); margin: 0 0 12px; }
+.room-code { font: 700 44px/1.1 var(--font); letter-spacing: .12em; color: var(--accent-text); margin: 4px 0 8px; }
+.link-peers { font-size: 18px; font-weight: 700; }
+#linkJoinForm { align-items: flex-end; }
+#linkJoinForm .field { margin: 0; }
+#linkCode { text-transform: uppercase; letter-spacing: .1em; }
+@media (max-width: 360px) { .strip { gap: 6px; padding-left: 12px; } .meter { width: 32px; } .strip .text-btn.small { padding: 8px 4px; } .watch-text { display: none; } }
+.strip .text-btn.small { min-width: 44px; }

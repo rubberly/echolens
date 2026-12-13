@@ -12,7 +12,4 @@ if (trials.length) {
   src.textContent = '';
   el.innerHTML = '<p class="placeholder">Field testing with deaf and hard-of-hearing people is under way. Results appear here as charts: words captioned right in each kind of room, sounds caught, false alerts, and what testers said.</p>';
 }
-// the demo video: if it isn't there, show the live split screen link instead
-const v = document.getElementById('demoVideo');
-v.addEventListener('error', () => { v.closest('figure').hidden = true; }, true);
 window.__pitch = { trials, source };

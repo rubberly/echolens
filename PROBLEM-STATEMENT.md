@@ -38,7 +38,9 @@ One device and app that turns the sound around a person into information they ca
 | Catch up after looking away | "While you were away": a list of the alerts, name calls and talking that were missed |
 | Fit each person's own home | A training lab that teaches the AI the person's own doorbell, alarm and everyday noises (transfer learning on YAMNet), sent to every phone automatically |
 | Practise speaking without hearing yourself (for those who choose to) | Speech practice: the camera scores mouth shapes, the microphone shows loudness and pitch, and the phone shows which words were understood |
-| Help hearing people understand the problem | A 3D mall to walk through without hearing (lips only, with a lip-reading check) and then with EchoLens |
+| Follow a teacher or a group from a distance | Link phones: a phone near each speaker captions them up close, and every line arrives with their name |
+| Keep conversations private | Private captions: a speech AI on the phone turns speech into words, with nothing sent anywhere, even offline |
+| Catch up after looking away or arriving late | Catch me up: what you were asked, plans and times, and the main points, in one tap |
 | Answer back | Type or speak a reply, show it large, or use a face-to-face split screen |
 
 ## Measures of success

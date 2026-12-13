@@ -28,6 +28,10 @@ body.deck { overflow: hidden; height: 100%; background: #000; }
 .slide .cards h3 { font-size: 30px; }
 .slide .cards p { font-size: 24px; }
 .slide ul { padding-left: 40px; display: grid; gap: 14px; }
+.slide-screens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; height: 640px; }
+.slide-screens figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; min-height: 0; }
+.slide-screens img { height: 580px; width: auto; border-radius: 26px; border: 2px solid var(--line); }
+.slide-screens figcaption { font-size: 28px; color: var(--text); font-weight: 700; }
 .slide video, .slide .diagram { width: 100%; max-height: 640px; object-fit: contain; border-radius: 18px; background: #000; }
 .slide .placeholder { font-size: 30px; }
 .slide .qrs img { width: 230px; height: 230px; }
@@ -53,9 +57,13 @@ body.deck { overflow: hidden; height: 100%; background: #000; }
   <p class="edit">[Team names · school · town]</p>
 </section>
 
-<section class="slide" data-notes="Let the video play with no sound. Say: &quot;This is a mall if you're deaf. On the left, lips and nothing else. Someone just called from behind. They'd never know. On the right, the same moment with EchoLens.&quot; Stop talking for five seconds and let them watch.">
-  <h2>This is a mall, if you're deaf.</h2>
-  <video src="media/split-demo.mp4" poster="media/split.jpg" muted loop playsinline preload="metadata"></video>
+<section class="slide" data-notes="Walk through the three phones left to right. Left: the teacher's and a classmate's phones are linked, so every line has a name and Sam's typed answer reaches them. Middle: Sam looked away; one tap shows what they were asked and what to bring. Right: all of it can run on the phone, with nothing sent anywhere. Then do it live if you can: two phones, one room code.">
+  <h2>A classroom, with EchoLens.</h2>
+  <div class="slide-screens">
+    <figure><img src="media/screen-link.jpg" alt="Linked phones: every line has the speaker's name"><figcaption>Every voice, with a name</figcaption></figure>
+    <figure><img src="media/screen-recap.jpg" alt="Catch me up: what you were asked, plans, main points"><figcaption>Looked away? Catch up</figcaption></figure>
+    <figure><img src="media/screen-private.jpg" alt="Private captions on the phone"><figcaption>Private: nothing leaves the phone</figcaption></figure>
+  </div>
 </section>
 
 <section class="slide" data-notes="Say the WHO number, then make it personal: who in your community, or in your family, gave you the idea. Name the three questions slowly.">
@@ -75,12 +83,15 @@ body.deck { overflow: hidden; height: 100%; background: #000; }
 <section class="slide" data-notes="Point at each card in two or three words. Don't read them. The details come in the demo.">
   <h2>What EchoLens does</h2>
   <div class="cards">
-    <article><h3>Captions + who + where</h3><p>Voice A, Voice B, and an arrow to each voice</p></article>
-    <article><h3>Alerts that make sure</h3><p>Fire, siren, glass, door, baby, your name</p></article>
+    <article><h3>Captions + who + where</h3><p>Names, and an arrow to each voice</p></article>
+    <article><h3>Link phones</h3><p>A phone near each speaker</p></article>
+    <article><h3>Private captions</h3><p>Speech AI on the phone, offline</p></article>
+    <article><h3>Catch me up</h3><p>Questions, plans, main points</p></article>
+    <article><h3>Alerts that make sure</h3><p>Fire, siren, glass, door, your name</p></article>
     <article><h3>Night guard + watch</h3><p>Gets stronger until you wake</p></article>
     <article><h3>Trained on your home</h3><p>Your own doorbell, your own noise</p></article>
-    <article><h3>Speech practice</h3><p>Camera mouth shapes, pitch, loudness</p></article>
-    <article><h3>Answer back</h3><p>Type, speak, or show it big</p></article>
+    <article><h3>Speech practice</h3><p>Mouth shapes, pitch, loudness</p></article>
+    <article><h3>Answer back</h3><p>Type, speak, show it big</p></article>
   </div>
 </section>
 
@@ -105,23 +116,23 @@ body.deck { overflow: hidden; height: 100%; background: #000; }
 <section class="slide" data-notes="Use your real numbers, including what didn't work and what you changed because of it. Judges reward honest testing. Say how many testers and rooms.">
   <h2>Does it work?</h2>
   <div id="slideResults"></div>
-  <p>Plus 57 unit tests and 254 browser checks, accessibility included.</p>
+  <p>Plus 59 unit tests and 233 browser checks, accessibility included.</p>
 </section>
 
-<section class="slide" data-notes="Short and confident. Privacy, honesty about limits, and choice. If a judge asks about Google: captions use the browser's speech service, the same as phone dictation, and the app tells users.">
+<section class="slide" data-notes="Short and confident. Privacy, honesty about limits, and choice. If a judge asks about Google: the default captions use the browser's speech service, the same as phone dictation, and the app tells users; private captions keep everything on the phone.">
   <h2>Responsible by design</h2>
   <ul>
-    <li><b>On the phone:</b> sound AI, direction, voices, face tracking. No audio stored.</li>
-    <li><b>Honest:</b> captions use the browser's speech service, and the app says so.</li>
+    <li><b>On the phone:</b> sound AI, direction, voices, face tracking, the recap, and captions if you choose. No audio stored.</li>
+    <li><b>Honest:</b> the default captions use the browser's speech service, and the app says so.</li>
     <li><b>Not a replacement</b> for smoke alarms or certified safety devices.</li>
     <li><b>Speaking is a choice:</b> practice is a helper, not therapy.</li>
   </ul>
 </section>
 
-<section class="slide" data-notes="End on the invitation: scan and walk the mall yourself. Thank the judges. Then: questions.">
+<section class="slide" data-notes="End on the invitation: scan and try the demo on your own phone. Thank the judges. Then: questions.">
   <h2>Try it now</h2>
   <div class="qrs">
-    <a href="sim.html"><img src="media/qr-mall.svg" alt="QR code for the mall simulation"><span>Walk the mall</span></a>
+    <a href="./?demo=1"><img src="media/qr-demo.svg" alt="QR code for the 20-second demo"><span>20-second demo</span></a>
     <a href="./"><img src="media/qr-app.svg" alt="QR code for the app"><span>The app</span></a>
     <a href="pitch.html"><img src="media/qr-pitch.svg" alt="QR code for the project page"><span>Project page</span></a>
   </div>

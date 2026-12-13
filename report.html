@@ -28,6 +28,8 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
 .report .qrs img { width: 1.3in; height: 1.3in; border: 1px solid #d4ccbb; }
 .report .qrs span { font-size: 12pt; color: #1b1916; }
 .report a { color: #6b4e00; }
+.cover-shots { display: flex; gap: 10pt; margin: 8pt 0; }
+.cover-shots img { height: 2.6in; border-radius: 8px; border: 1px solid #d4ccbb; }
 /* charts on paper */
 .report .tile { background: #f7f4ec; border-color: #d4ccbb; }
 .report .tile b { color: #1b1916; font-size: 24pt; }
@@ -53,16 +55,21 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
   <h1>EchoLens</h1>
   <p style="font-size:18pt">See every voice in the room: caption glasses and an app for deaf and hard-of-hearing people.</p>
   <div class="write"><b>Team:</b> [names, grades, school, town] · <b>Supervising Adult:</b> [name, role]</div>
+  <div class="cover-shots">
+    <img src="media/screen-link.jpg" alt="Linked phones: every line has the speaker's name">
+    <img src="media/screen-recap.jpg" alt="Catch me up: what you were asked, plans, main points">
+    <img src="media/screen-private.jpg" alt="Private captions on the phone">
+  </div>
   <h3>Try it (no account, any browser)</h3>
   <div class="qrs">
-    <a href="https://rubberly.github.io/echolens/pitch.html"><img src="media/qr-pitch.svg" alt="QR code: project page"><span>Project page and demo video</span></a>
-    <a href="https://rubberly.github.io/echolens/sim.html"><img src="media/qr-mall.svg" alt="QR code: mall simulation"><span>Mall simulation</span></a>
+    <a href="https://rubberly.github.io/echolens/pitch.html"><img src="media/qr-pitch.svg" alt="QR code: project page"><span>Project page</span></a>
+    <a href="https://rubberly.github.io/echolens/?demo=1"><img src="media/qr-demo.svg" alt="QR code: 20-second demo"><span>20-second demo</span></a>
     <a href="https://rubberly.github.io/echolens/"><img src="media/qr-app.svg" alt="QR code: the app"><span>The app</span></a>
   </div>
   <ul>
     <li>Video (4 minutes): <span class="write" style="display:inline-block;padding:2pt 8pt">[link]</span></li>
     <li>Project page: <a href="https://rubberly.github.io/echolens/pitch.html">rubberly.github.io/echolens/pitch.html</a></li>
-    <li>App: <a href="https://rubberly.github.io/echolens/">rubberly.github.io/echolens</a> · Mall: <a href="https://rubberly.github.io/echolens/sim.html">/sim.html</a> · Field test: <a href="https://rubberly.github.io/echolens/test.html">/test.html</a> · Speech practice: <a href="https://rubberly.github.io/echolens/speak.html">/speak.html</a></li>
+    <li>App: <a href="https://rubberly.github.io/echolens/">rubberly.github.io/echolens</a> · Field test: <a href="https://rubberly.github.io/echolens/test.html">/test.html</a> · Speech practice: <a href="https://rubberly.github.io/echolens/speak.html">/speak.html</a></li>
     <li>Code: <a href="https://github.com/rubberly/echolens">github.com/rubberly/echolens</a></li>
   </ul>
 </section>
@@ -81,11 +88,20 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
   <h2>3. What we built and how it works</h2>
   <p class="crit">Scored: technical implementation (20 points, second tie-break)</p>
   <img class="diagram" src="media/diagram.svg" alt="How EchoLens works: hear, understand on the phone, tell you">
+  <div class="write"><b>Write this yourselves:</b> in a few sentences, how each part works and why you chose it. Add a photo of the 3D-printed glasses.</div>
+</section>
+
+<section class="page">
+  <h2>3. What we built (continued): the parts</h2>
+  <p class="crit">Scored: technical implementation</p>
   <h3>The AI parts</h3>
   <table>
     <thead><tr><th>Part</th><th>What it is</th><th>Runs</th></tr></thead>
     <tbody>
-      <tr><td>Speech to text</td><td>The browser's speech service</td><td>Online</td></tr>
+      <tr><td>Private captions</td><td>Whisper tiny speech model (8-bit), ONNX Runtime in the browser</td><td>Phone</td></tr>
+      <tr><td>Speech to text (default)</td><td>The browser's speech service</td><td>Online</td></tr>
+      <tr><td>Catch me up</td><td>Ranks lines by recurring words; finds questions to you, dates and things to bring</td><td>Phone</td></tr>
+      <tr><td>Link phones</td><td>Direct encrypted connection between phones (WebRTC); not AI</td><td>Phones</td></tr>
       <tr><td>Sound AI</td><td>YAMNet neural network (AudioSet, 521 sound types), through MediaPipe</td><td>Phone</td></tr>
       <tr><td>Your home's layer</td><td>Softmax classifier on YAMNet's 521 scores (transfer learning), trained in the lab</td><td>Phone</td></tr>
       <tr><td>Direction</td><td>GCC-PHAT time differences between four glasses microphones</td><td>Phone</td></tr>
@@ -93,14 +109,19 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
       <tr><td>Face landmarks</td><td>MediaPipe Face Landmarker (52 face movements) for speech practice</td><td>Phone</td></tr>
     </tbody>
   </table>
-  <div class="write"><b>Write this yourselves:</b> in a few sentences, how each part works and why you chose it. Add a photo of the 3D-printed glasses.</div>
+  <h3>Three features built for classrooms and groups</h3>
+  <ul>
+    <li><b>Private captions:</b> speech becomes words on the phone, never sent anywhere, and works offline.</li>
+    <li><b>Link phones:</b> a phone near each speaker; lines arrive with names, typed replies go back.</li>
+    <li><b>Catch me up:</b> questions to you, plans and times, and main points, from the captions.</li>
+  </ul>
 </section>
 
 <section class="page">
   <h2>4. Testing and accuracy</h2>
   <p class="crit">Scored: use of AI and validation (15 points)</p>
   <div id="reportResults"></div>
-  <p>Automated tests: 57 unit tests of the logic and 254 browser checks of every screen in real Chrome, including WCAG AA accessibility checks. The training lab reports accuracy on recordings it did not learn from.</p>
+  <p>Automated tests: 59 unit tests of the logic and 233 browser checks of every screen in real Chrome, including WCAG AA accessibility checks. The training lab reports accuracy on recordings it did not learn from.</p>
   <div class="write"><b>Write this yourselves:</b> who tested (how many, deaf or hard-of-hearing or hearing), where, what worked, what didn't, and what you changed because of it.</div>
 </section>
 
@@ -113,7 +134,8 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
       <tr><td>Dec 8, 2026</td><td>First app: live captions, sound alerts, name alerts, replies</td></tr>
       <tr><td>Dec 9</td><td>Lip-reading mode; training lab with transfer learning on YAMNet</td></tr>
       <tr><td>Dec 11</td><td>Password-locked lab that sends training to every phone</td></tr>
-      <tr><td>Dec 12</td><td>Who is talking, urgent alerts, direction, night guard, watch, speech practice, mall simulation, field test</td></tr>
+      <tr><td>Dec 12</td><td>Who is talking, urgent alerts, direction, night guard, watch, speech practice, field test</td></tr>
+      <tr><td>Dec 12</td><td>Private captions on the phone (Whisper), linked phones, catch me up</td></tr>
     </tbody>
   </table>
   <div class="write"><b>Write this yourselves:</b> three or four setbacks and what you changed. Ideas that really happened: a pasted training file broke the app, so we built automatic sending; keeping a key safe on a public site; first direction tests used identical sound at every microphone, which the code rightly rejected; a new button pushed the top bar off small phones.</div>
@@ -136,7 +158,8 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
     <li>YAMNet sound classifier and the AudioSet dataset (Google)</li>
     <li>MediaPipe Tasks: audio classifier and Face Landmarker (Google)</li>
     <li>Web Speech API (speech to text in the browser)</li>
-    <li>three.js (3D mall simulation), Onshape (glasses CAD), Bambu Studio (3D printing)</li>
+    <li>Whisper (OpenAI) through transformers.js and ONNX Runtime Web (Hugging Face), for private captions</li>
+    <li>Trystero (direct phone-to-phone links), Onshape (glasses CAD), Bambu Studio (3D printing)</li>
   </ul>
   <div class="write"><b>Add yourselves:</b> AI assistants used (for example Claude, an AI coding assistant, for writing code) and what you used them for; anything else you used.</div>
 </section>

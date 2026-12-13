@@ -5,7 +5,10 @@ import {
   SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise, parseModelFile,
   VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink,
   soundDirection, directionWords, DirectionTrack, NIGHT_SOUNDS, nightStage,
+  recap, recapText, makeRoomCode, parseRoomCode, roomLineAction, sameSpeech, capitalize,
 } from './core.js';
+import { PrivateASR } from './private-asr.js';
+import { RoomLink } from './room.js';
 
 const MP_VERSION = '1.3.0';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@${MP_VERSION}`;
@@ -137,7 +140,11 @@ function fillLineEl(p, line) {
     p.appendChild(arrow);
   }
   if (line.you) { /* label added above */ }
-  else if (line.voice && voicesShown()) {
+  else if (line.from) {
+    const chip = el('span', 'who from-chip', line.from + (line.typed ? ' (typed)' : ''));
+    chip.title = 'From their phone';
+    p.appendChild(chip);
+  } else if (line.voice && voicesShown()) {
     const chip = el('button', 'voice-chip v-' + line.voice, voiceLabel(line.voice));
     chip.setAttribute('aria-label', `${voiceLabel(line.voice)}. Tap to name this voice`);
     chip.addEventListener('click', () => nameVoice(line.voice));
@@ -221,6 +228,20 @@ function onInterim(text) {
 
 function onFinal(text, confidence, demoTone, demoVoice) {
   if (state.speaking) return;
+  if (state.asrOn) renderPrivateInterim();
+  // a linked phone already sent these words: it's the same speech, so show it once
+  const twin = room.linked && [...transcript.lines].slice(-10).reverse().find(l => l.from && Date.now() - l.at < 6000 && sameSpeech(l.text, text));
+  if (twin) {
+    $('interim').textContent = ''; $('f2fInterim').textContent = '';
+    if ((state.lineLevel || 0) > (twin.level || 0)) {
+      // this phone heard it better: its words replace theirs, and go to the other phones
+      Object.assign(twin, { text: capitalize(String(text).trim()), confidence, level: state.lineLevel, from: undefined, typed: false });
+      const p = [...$('lines').children].find(x => Number(x.dataset.at) === twin.at);
+      if (p) fillLineEl(p, twin);
+      room.send(twin.text, { level: twin.level });
+    }
+    return;
+  }
   const r = transcript.addFinal(text, confidence);
   $('interim').textContent = '';
   $('f2fInterim').textContent = '';
@@ -250,6 +271,8 @@ function onFinal(text, confidence, demoTone, demoVoice) {
       newVoice = before < 2 && state.voiceSet.size >= 2;
     }
     away.note({ kind: 'line', at: r.line.at });
+    r.line.level = state.lineLevel || 0;
+    room.send(r.line.text, { level: r.line.level });
   } else { voicePrint.reset(); const d = S.direction ? dirLine.take() : null; if (d && !r.line.dir) r.line.dir = d; }
   if (newVoice && S.voices) { rerenderLines(); checkName(text); return; }
   if (r.replaced && lastLineEl) { fillLineEl(lastLineEl, r.line); renderF2F(); renderLip(); }
@@ -470,6 +493,11 @@ function audioBlock(channels, rate) {
     for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
     const rms = Math.sqrt(sum / input.length);
     $('meterFill').style.width = Math.min(100, Math.round(Math.sqrt(rms) * 220)) + '%';
+    state.lineLevel = Math.max((state.lineLevel || 0) * 0.995, rms);
+    if (state.asrOn) {
+      asr.push(input, rate);
+      if (asr.talking !== state.asrTalking) { state.asrTalking = asr.talking; if (asr.talking) heardWords(); renderPrivateInterim(); }
+    }
     feelVoice(rms, input, rate);
     if (S.voices && !state.speaking) voicePrint.push(input, rate, rms, voice.floor);
     // where it came from: only for clear sounds, louder than the room
@@ -737,13 +765,13 @@ async function startListening() {
   notice(null);
   heardWords();
 
-  if (S.captions && SR && !state.night) {
+  if (S.captions && !state.night && usePrivate()) {
+    startPrivate();
+  } else if (S.captions && SR && !state.night) {
     state.recogWanted = true;
     startRecognition();
-  } else if (S.captions && !SR) {
-    notice('This browser can\'t make captions. Use Chrome (Android or computer) or Safari (iPhone). Sound alerts still work here.', { sticky: true });
   }
-  if (S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone || S.voices || state.lipMode || state.night) await startAudio(stream);
+  if (state.asrOn || S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone || S.voices || state.lipMode || state.night) await startAudio(stream);
   else stream.getTracks().forEach(t => t.stop());
   keepAwake();
   setStatus();
@@ -753,6 +781,7 @@ function stopListening() {
   const was = state.listening;
   state.listening = false;
   stopRecognition();
+  stopPrivate();
   stopAudio();
   releaseAwake();
   $('unclear').hidden = true;
@@ -813,6 +842,7 @@ async function startNight() {
   else {
     nightStartedMic = false;
     if (state.recog) stopRecognition(); // captions rest for the night
+    stopPrivate();
     state.recogWanted = false;
     if (!state.audio && state.micShared) await getMic().then(startAudio).catch(() => {});
   }
@@ -827,7 +857,7 @@ function stopNight() {
   document.body.classList.remove('night-on');
   close($('night'));
   if (nightStartedMic) stopListening();
-  else if (state.listening && S.captions && SR) { state.recogWanted = true; startRecognition(); }
+  else if (state.listening && S.captions) captionsOn();
 }
 // An alert at night: the screen becomes the alarm, and it grows until "I'm awake".
 function nightAlarm(type, def, dw) {
@@ -889,6 +919,11 @@ function cameBack(now = Date.now()) {
   if (s.urgent) { buzz(SOUND_TYPES.alarm.vibrate); if (S.flash) flashScreen('urgent'); }
 }
 $('awayOk').addEventListener('click', () => { $('away').hidden = true; });
+$('awayRecap').addEventListener('click', () => {
+  const since = Number($('away').dataset.since);
+  $('away').hidden = true;
+  openRecap(transcript.lines.filter(l => l.at >= since), 'While you were away');
+});
 $('awayShow').addEventListener('click', () => {
   const since = Number($('away').dataset.since);
   const first = [...$('lines').children].find(p => Number(p.dataset.at) >= since);
@@ -993,6 +1028,7 @@ function openSettings() {
   $('vibrateNote').textContent = canVibrate ? '' : 'This browser can\'t vibrate (iPhones don\'t allow it). Keep "Flash the screen" on.';
   renderTypeList();
   syncFeelPick();
+  syncEnginePick();
   $('eraseAll').textContent = 'Erase everything EchoLens saved';
   eraseArmed = false;
   open($('settings'));
@@ -1037,6 +1073,7 @@ document.querySelectorAll('[data-theme-pick]').forEach(b => b.addEventListener('
 $('langSelect').addEventListener('change', (e) => {
   S.language = e.target.value; save();
   if (state.recog) { try { state.recog.abort(); } catch { /* it restarts with the new language */ } }
+  if (state.asrOn) startPrivate(); // the right model for the new language
 });
 function bindToggle(id, key, after) {
   $(id).addEventListener('change', (e) => { S[key] = e.target.checked; save(); if (after) after(); setStatus(); });
@@ -1044,12 +1081,14 @@ function bindToggle(id, key, after) {
 bindToggle('optCaptions', 'captions', () => {
   if (!state.listening) return;
   if (S.captions) {
-    if (SR) {
+    if (usePrivate()) captionsOn();
+    else if (SR) {
       if (!state.micShared) stopAudio(); // give the mic back to captions on phones that can't share it
       state.recogWanted = true; startRecognition();
     }
   } else {
     stopRecognition();
+    stopPrivate();
     $('unclear').hidden = true;
     if (!state.audio) getMic().then(startAudio).catch(() => {});
   }
@@ -1180,6 +1219,7 @@ function speakOut(text) {
 function addYou(text) {
   const line = transcript.addYou(text);
   if (line) addLineEl(line);
+  if (line) room.send(text, { typed: true });
 }
 $('speakBtn').addEventListener('click', () => {
   const text = $('replyText').value.trim();
@@ -1387,8 +1427,187 @@ if ('serviceWorker' in navigator && params.get('nosw') !== '1') {
 }
 
 // Test hooks (used by the automated tests; harmless for users).
+// ---------- private captions (speech to text on the phone) ----------
+// Used when chosen in Settings, and always in browsers with no speech service (Firefox, some Androids).
+const asr = new PrivateASR({ onText: text => onFinal(text, 1), onChange: () => { renderEngineNote(); renderPrivateInterim(); renderPrivateNotice(); } });
+function usePrivate() { return S.engine === 'phone' || !SR; }
+function mb(n) { return Math.round(n / 1e6); }
+function renderEngineNote() {
+  const n = $('engineNote');
+  if (!n) return;
+  if (!usePrivate()) { n.textContent = 'Fast. Your browser\'s speech service turns speech into words: Google in Chrome, Apple on iPhone. It needs the internet.'; return; }
+  const why = S.engine !== 'phone' ? 'This browser has no speech service, so captions are made on the phone. ' : '';
+  if (asr.state === 'loading') n.textContent = why + (asr.progress ? `Downloading the speech AI, once: ${mb(asr.progress.loaded)} of ${mb(asr.progress.total)} MB.` : 'Getting the speech AI ready…');
+  else if (asr.state === 'failed') n.textContent = why + 'The speech AI couldn\'t load (it needs the internet the first time). ' + (SR ? 'Switch back to "Speech service" for now.' : '');
+  else if (asr.state === 'ready') n.textContent = why + 'Ready. Whisper, a speech AI, runs on this phone: what people say is never sent anywhere, and it works offline. Words come a second or two after they are said.';
+  else n.textContent = why + 'Whisper, a speech AI, turns speech into words on this phone. Nothing is sent anywhere, and after a one-time download (about 40 MB) it works offline. Words come a second or two after they are said.';
+}
+function renderPrivateInterim() {
+  if (!state.asrOn || state.speaking) return;
+  const t = asr.talking ? '…' : asr.working ? 'Writing it down…' : '';
+  $('interim').textContent = t; $('f2fInterim').textContent = t;
+}
+function renderPrivateNotice() {
+  if (!state.asrOn) return;
+  if (asr.state === 'loading') notice(asr.progress ? `Getting private captions ready (one-time download): ${mb(asr.progress.loaded)} of ${mb(asr.progress.total)} MB` : 'Getting private captions ready…', { sticky: true, tone: 'info' });
+  else if (asr.state === 'failed') notice('Private captions couldn\'t load. The first time, the phone needs the internet to download the speech AI.', { sticky: true, action: SR ? 'Use the speech service' : undefined, onAction: () => { S.engine = 'browser'; save(); stopPrivate(); captionsOn(); } });
+  else if (asr.state === 'ready' && state.asrNotice) { state.asrNotice = false; notice('Private captions are on. Speech stays on this phone.', { tone: 'info' }); }
+}
+function startPrivate() {
+  stopRecognition();
+  state.asrOn = true; state.asrNotice = asr.state !== 'ready';
+  asr.load(S.language).catch(() => {});
+  if (state.listening && !state.audio) getMic().then(startAudio).catch(() => {});
+  renderPrivateNotice();
+}
+function stopPrivate() {
+  if (!state.asrOn) return;
+  state.asrOn = false; state.asrTalking = false;
+  asr.stop();
+  $('interim').textContent = '';
+}
+function captionsOn() {
+  if (usePrivate()) startPrivate();
+  else if (SR) { stopPrivate(); state.recogWanted = true; startRecognition(); }
+}
+function syncEnginePick() {
+  document.querySelectorAll('[data-engine-pick]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.enginePick === S.engine)));
+  renderEngineNote();
+}
+document.querySelectorAll('[data-engine-pick]').forEach(b => b.addEventListener('click', () => {
+  S.engine = b.dataset.enginePick; save(); syncEnginePick();
+  if (S.engine === 'phone') asr.load(S.language).catch(() => {}); // start the download right away
+  if (state.listening && S.captions && !state.night) captionsOn();
+}));
+
+// ---------- catch me up ----------
+function recapWho(l) { return l.from || (l.voice && voicesShown() ? voiceLabel(l.voice) : null); }
+let recapLines = [];
+function openRecap(lines = transcript.lines, title = 'Catch me up') {
+  recapLines = lines;
+  const r = recap(lines, { names: activeNames(), who: recapWho });
+  $('recapTitle').textContent = title;
+  const body = $('recapBody');
+  body.textContent = '';
+  if (!r.count) {
+    $('recapMeta').textContent = '';
+    body.appendChild(el('p', 'recap-empty', 'Nothing has been said yet. Start listening, and come back here when you need a quick recap.'));
+  } else {
+    $('recapMeta').textContent = `${r.count} line${r.count === 1 ? '' : 's'} in about ${r.minutes} min` +
+      (r.people.length ? ` · ${r.people.map(p => p.name).join(', ')}` : '') + (r.topics.length ? ` · about ${r.topics.slice(0, 3).join(', ')}` : '');
+    const section = (head, list, cls) => {
+      if (!list.length) return;
+      body.appendChild(el('h3', 'recap-head ' + cls, head));
+      const ul = el('ul', 'recap-list');
+      for (const l of list) {
+        const li = el('li');
+        const w = recapWho(l);
+        if (w) li.appendChild(el('span', 'who', w));
+        li.appendChild(el('span', 'txt', l.text));
+        li.appendChild(el('span', 'time', timeLabel(l.at)));
+        ul.appendChild(li);
+      }
+      body.appendChild(ul);
+    };
+    section('Asked you', r.questions, 'q');
+    section('Plans, times, things to remember', r.plans, 'plan');
+    section('Main points', r.points, 'point');
+  }
+  setupAISummary(r.count);
+  open($('recapDlg'));
+}
+// Chrome's built-in AI (Gemini Nano, on the device) can write a summary where it's available.
+async function setupAISummary(count) {
+  $('recapAI').hidden = true; $('recapAIText').hidden = true; $('recapAINote').textContent = '';
+  if (!count || !('Summarizer' in self)) return;
+  try { if ((await self.Summarizer.availability()) === 'unavailable') return; } catch { return; }
+  $('recapAI').hidden = false;
+}
+$('recapAIBtn').addEventListener('click', async () => {
+  const note = $('recapAINote');
+  $('recapAIBtn').disabled = true; note.textContent = 'Writing a summary on this device…';
+  try {
+    const s = await self.Summarizer.create({ type: 'key-points', format: 'plain-text', length: 'short',
+      monitor: m => m.addEventListener('downloadprogress', e => { note.textContent = `Downloading the on-device AI: ${Math.round(e.loaded * 100)}%`; }) });
+    const text = recapLines.filter(l => !l.tag).map(l => `${l.you ? 'Me' : recapWho(l) || 'Someone'}: ${l.text}`).join('\n');
+    const out = await s.summarize(text.slice(-12000), { context: 'A conversation captioned for a deaf person. Say what they need to know.' });
+    $('recapAIText').textContent = out; $('recapAIText').hidden = false; note.textContent = 'Written by Chrome\'s built-in AI on this device. It can be wrong.';
+  } catch { note.textContent = 'The on-device AI isn\'t available right now.'; }
+  $('recapAIBtn').disabled = false;
+});
+$('recapBtn').addEventListener('click', () => openRecap());
+$('recapCopy').addEventListener('click', async () => {
+  const text = recapText(recap(recapLines, { names: activeNames(), who: recapWho }), recapWho);
+  try { await navigator.clipboard.writeText(text); $('recapCopy').textContent = 'Copied'; } catch { $('recapCopy').textContent = 'Couldn\'t copy'; }
+  setTimeout(() => { $('recapCopy').textContent = 'Copy'; }, 2000);
+});
+
+// ---------- link phones ----------
+const room = new RoomLink({ onLine: showRoomLine, onChange: renderLink });
+function showRoomLine({ text, name, level, typed }) {
+  const at = Date.now();
+  const r = roomLineAction(transcript.lines.slice(-15), { text, at, level });
+  if (r.action === 'skip') return;
+  if (r.action === 'replace') {
+    // the other phone was closer to the talker: its words replace this phone's
+    Object.assign(r.twin, { text: capitalize(text.trim()), from: name, level, typed, confidence: 1 });
+    const p = [...$('lines').children].find(x => Number(x.dataset.at) === r.twin.at);
+    if (p) fillLineEl(p, r.twin);
+    renderF2F();
+    return;
+  }
+  const last = transcript.lines[transcript.lines.length - 1];
+  const line = transcript.push({ text: capitalize(text.trim()), confidence: 1, at, from: name, typed, level, newTurn: !last || last.from !== name });
+  transcript.lastSpeechAt = at;
+  away.note({ kind: 'line', at });
+  addLineEl(line);
+  heardWords();
+  checkName(text);
+}
+function renderLink() {
+  const on = room.state === 'on';
+  $('linkBtn').textContent = on ? `Linked ${room.peers.size + 1}` : 'Link';
+  $('linkBtn').setAttribute('aria-label', on ? `Linked phones: ${room.peers.size + 1}. Open` : 'Link phones');
+  $('linkOff').hidden = on; $('linkOn').hidden = !on;
+  if (on) {
+    $('linkShowCode').textContent = room.code.replace(/(...)(...)/, '$1 $2');
+    $('linkHow').textContent = 'On the other phones: open EchoLens, tap Link, type this code. Or share the link.';
+    $('linkPeers').textContent = room.peers.size ? `Linked with ${room.names.join(', ')}.` : 'Waiting for other phones…';
+  }
+  $('linkNote').textContent = room.state === 'joining' ? 'Linking…' : room.state === 'failed' ? room.error : '';
+}
+function linkName() { const n = $('linkName').value.trim().slice(0, 24); if (n !== S.myName) { S.myName = n; save(); room.setName(n || S.names[0] || 'Someone'); } return n || S.names[0] || 'Someone'; }
+async function joinRoom(code) {
+  const ok = await room.join(code, linkName());
+  if (ok && !state.listening && !state.demo) startListening();
+}
+$('linkBtn').addEventListener('click', () => { $('linkName').value = S.myName || S.names[0] || ''; renderLink(); open($('linkDlg')); });
+$('linkName').addEventListener('change', linkName);
+$('linkStart').addEventListener('click', () => joinRoom(makeRoomCode(() => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32)));
+$('linkJoinForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const code = parseRoomCode($('linkCode').value);
+  if (!code) { $('linkNote').textContent = 'A room code is 6 letters and numbers, like K7P 2QX.'; $('linkCode').focus(); return; }
+  joinRoom(code);
+});
+$('linkLeave').addEventListener('click', () => room.leave());
+$('linkShare').addEventListener('click', async () => {
+  const url = new URL(location.href); url.search = ''; url.hash = ''; url.searchParams.set('room', room.code);
+  const t = new URLSearchParams(location.search).get('linkTransport'); if (t) url.searchParams.set('linkTransport', t);
+  try {
+    if (navigator.share) await navigator.share({ title: 'EchoLens room', text: `Join my EchoLens room: ${room.code}`, url: url.href });
+    else { await navigator.clipboard.writeText(url.href); $('linkNote').textContent = 'Link copied.'; }
+  } catch { /* closed the share sheet */ }
+});
+// a shared link: ?room=CODE opens the dialog ready to join
+{
+  const code = parseRoomCode(new URLSearchParams(location.search).get('room'));
+  if (code && S.onboarded) { $('linkCode').value = code; $('linkName').value = S.myName || S.names[0] || ''; renderLink(); open($('linkDlg')); }
+}
+renderLink();
+
 window.__echo = {
   get S() { return S; }, state, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
-  onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
+  asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

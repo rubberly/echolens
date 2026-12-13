@@ -17,39 +17,38 @@ This plan was written on December 12, 2026. Check it against the official rules 
 |---|---|---|---|
 | Problem identification and impact | 10 | PROBLEM-STATEMENT.md: WHO figures, who it's for, needs mapped to features | Add **local** facts: deaf and hard-of-hearing people in your town or county, a local school's program for deaf and hard-of-hearing students, and a person or organization who told you about the problem |
 | Relevance to the President and his Administration (first tie-break) | 10 | A K-12 team building and testing its own SI tools for a real community problem | Read the September 29, 2026 executive order ("Inaugurating the Era of Super Intelligence") and the Challenge announcement, then explain the connection **in your own words** |
-| Technical implementation (second tie-break) | 20 | YAMNet sound AI (521 sound types) with transfer learning, speech-to-text, MediaPipe face landmarks for speech practice, direction finding (GCC-PHAT) from the glasses' microphones, voice prints, a PWA that works offline, CAD for the glasses, 57 unit tests and over 200 browser checks | One clear diagram: microphones → phone → AI models → captions, alerts and arrows. Name each model and what it does. |
+| Technical implementation (second tie-break) | 20 | Whisper speech-to-text running privately on the phone, YAMNet sound AI (521 sound types) with transfer learning, linked phones (WebRTC), a conversation recap, MediaPipe face landmarks for speech practice, direction finding (GCC-PHAT) from the glasses' microphones, voice prints, a PWA that works offline, CAD for the glasses, 59 unit tests and over 230 browser checks | One clear diagram: microphones → phone → AI models → captions, alerts and arrows. Name each model and what it does. |
 | Process and development | 15 | 19 commits from December 8 to 12, each one a feature or a fix | Write up 3 or 4 real setbacks and what you changed (see "Setbacks to write about" below). Include screenshots of early and late versions. |
 | Use of AI and validation | 15 | **Field test page** (test.html): words right per room, sounds caught and how fast, false alerts, tester ratings. Automated tests. The training lab reports accuracy on recordings it didn't learn from. | **Run the field test with real people.** Aim for at least 5 testers and 4 rooms, and include deaf or hard-of-hearing testers if you can (through a local Deaf organization or school program, with consent). Report the real numbers, including the bad ones. |
-| Originality and creativity | 10 | Direction arrows from glasses microphones, a night guard, camera speech practice, and a mall walk that teaches hearing people what lip-reading is like | Say in one sentence what no other caption app does |
+| Originality and creativity | 10 | Linked phones (a phone near each speaker, lines arrive with names, typed replies go back), private on-phone captions, catch me up, direction arrows from glasses microphones, a night guard, camera speech practice | Say in one sentence what no other caption app does |
 | Supporting narrative (at least 500 words) | 10 | README.md and PROBLEM-STATEMENT.md as source material | Write it **yourselves**: purpose, how you built it, the AI used, community impact, next steps. Cite every tool, including AI assistants. |
-| Presentation and media quality | 10 | The mall simulation makes strong video footage, and judges can try it in a browser with no hardware | Film the 4-minute video (shot list below). Put the live links in the PDF. |
+| Presentation and media quality | 10 | Judges can try the app and the 20-second demo in any browser with no hardware, and link two phones on the spot | Film the 4-minute video (shot list below). Put the live links in the PDF. |
 
 Links for the PDF:
 - App: https://rubberly.github.io/echolens/
-- Mall simulation: https://rubberly.github.io/echolens/sim.html
+- 20-second demo: https://rubberly.github.io/echolens/?demo=1
+- Project page: https://rubberly.github.io/echolens/pitch.html
 - Field test: https://rubberly.github.io/echolens/test.html
 - Speech practice: https://rubberly.github.io/echolens/speak.html
 
-## Why the mall simulation is worth it
+## Three things no other caption app does together
 
-Judges score media quality, originality and how clearly you show the problem. Most judges can hear, so they have never experienced the problem themselves. The simulation lets a judge feel it in two minutes:
-1. With the glasses off, there is no sound. Their friend calls from behind and they never know. The "What did they say?" check shows how little lip-reading catches. The loudspeaker and the breaking glass simply never happened for them.
-2. With the glasses on, the same walk has captions, a name for each voice, an arrow for every voice and sound, and an arrow to the exit when the fire alarm goes.
-
-The summary at the end puts the two walks side by side. It is also your best video opening.
+1. **Link phones.** Caption apps fail at a distance and can't tell who is talking. A phone near each speaker fixes both: every line arrives with a name, and the deaf student's typed answer shows on the teacher's phone. Try it with two phones and one room code.
+2. **Private captions.** A speech AI (Whisper) runs on the phone: nothing is sent to anyone, and it works with no internet.
+3. **Catch me up.** A deaf student who looks down to take notes can't read lips or captions at the same moment, so they miss what comes next. One tap shows what they were asked, the dates and things to bring, and the main points.
 
 ## Video shot list (4 minutes, filmed horizontally)
 
 | Time | Shot |
 |---|---|
-| 0:00-0:20 | Mall simulation with the glasses off: mouths moving, total silence. Text on screen: "This is a mall if you're deaf." |
+| 0:00-0:20 | A classroom with the sound off: the teacher talking across the room, a classmate asking a question. Text on screen: "This is class, if you're deaf." |
 | 0:20-0:45 | The problem: the WHO numbers, your local angle, why your team cares |
-| 0:45-1:15 | Turn the glasses on in the simulation: captions, "Voice A" becoming "Maya", the "behind you" arrow, the fire alarm with its arrow to the exit |
+| 0:45-1:15 | The same class with EchoLens: link the teacher's phone, lines arrive with her name, the deaf student types a reply that shows on the teacher's phone, then "Catch me up" after looking away |
 | 1:15-2:10 | The real app on a phone in a real room: captions, a real doorbell alert, someone saying the user's name, night guard, a watch buzzing |
 | 2:10-2:40 | How the AI works: the sound model, training a home's own doorbell in the lab, the face model in speech practice. Use your diagram. |
 | 2:40-3:15 | Validation: your field-test numbers and one or two quotes from testers |
 | 3:15-3:40 | The glasses: the CAD model, the 3D print, where the four microphones go |
-| 3:40-4:00 | What's next, and the honest limits: on-phone sound AI, captions use the browser's speech service, not a safety device |
+| 3:40-4:00 | What's next, and the honest limits: private captions are a second or two slower, recaps pick lines rather than understand them, not a safety device |
 
 ## Setbacks to write about (they really happened)
 
@@ -76,5 +75,5 @@ The summary at the end puts the two walks side by side. It is also your best vid
 - Slides (N for speaker notes, F for full screen): https://rubberly.github.io/echolens/slides.html
 - PDF template, with dashed boxes the team writes itself: https://rubberly.github.io/echolens/report.html
 - Judge question practice: https://rubberly.github.io/echolens/qa.html
-- Video footage: `sim.html?split` (without and with, side by side) and `sim.html?tour` (hands-free walk with callouts). Recordings are in `C:\Users\lucas\echolens-footage`.
+- App screenshots for the PDF and slides: `media/screen-link.jpg`, `media/screen-recap.jpg`, `media/screen-private.jpg`.
 - Field-test results reach the pitch page and the report through "Send results to the site" on the field test page.

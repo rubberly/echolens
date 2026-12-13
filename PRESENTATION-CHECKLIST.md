@@ -6,38 +6,36 @@ Written December 12, 2026 after a walkthrough of the live site in Chrome. Claude
 
 | What | Where |
 |---|---|
-| Split screen, without and with | https://rubberly.github.io/echolens/sim.html?split |
-| Hands-free tour with callouts | https://rubberly.github.io/echolens/sim.html?tour (add `&sound` to hear the voices) |
+| 20-second demo (no microphone needed) | https://rubberly.github.io/echolens/?demo=1 |
 | Pitch page for judges | https://rubberly.github.io/echolens/pitch.html |
 | Slides with speaker notes (N for notes, F for full screen) | https://rubberly.github.io/echolens/slides.html |
 | PDF template (print, then "Save as PDF") | https://rubberly.github.io/echolens/report.html |
-| Judge question practice (25 questions) | https://rubberly.github.io/echolens/qa.html |
-| Diagram, QR codes, demo video and poster | `media/` (the full-quality recordings are in `C:\Users\lucas\echolens-footage`) |
+| Judge question practice (28 questions) | https://rubberly.github.io/echolens/qa.html |
+| Diagram, QR codes, app screenshots | `media/` |
 | Sending field-test results to the pitch page | Field test page, under Results (needs the lab password) |
 
-## A. Fixes found in the Chrome walkthrough (do first)
+## A. The mall simulation was removed (December 12)
 
-- [x] **[Claude]** In the mall, the caption panel sits over the speaker's face and mouth, which is the one thing a lip-reader needs. Move captions to the bottom edge, the way the glasses show them, and nudge them aside when a talking face is behind them.
-- [x] **[Claude]** The reply hint ("Your answer…") is pale text on a pale floor and hard to read. Put it on a dark pill.
-- [x] **[Claude]** People are tiny in the wide view. With the glasses on, show a small glowing ring under whoever is talking, so viewers see who the caption belongs to.
-- [x] **[Claude]** Add a faint glasses-lens frame around the view when the glasses are on, so "glasses on" reads instantly on video.
-- [ ] **[Team]** Check the mall on a real phone (touch walking, speed). Claude checked a phone-sized screen in Chrome; it runs at 60 fps on desktop Chrome.
+The team asked to take the 3D mall out and put the effort into the app itself. Its fixes, tour mode, split screen and recordings went with it. Instead, Claude added three features aimed at the judges' hardest questions (privacy, distance, "who said that?"):
+
+- [x] **[Claude]** **Private captions**: Whisper runs on the phone, nothing is sent anywhere, works offline. Tested with real recorded speech through a fake microphone.
+- [x] **[Claude]** **Link phones**: a phone near each speaker; lines arrive with names; typed replies go back; the same words heard twice show once. Tested between two real browsers over the internet.
+- [x] **[Claude]** **Catch me up**: questions to you, plans and times, main points, from the captions; also on the "While you were away" card.
+- [x] **[Claude]** New app screenshots for the pitch page, slides and report (`media/screen-*.jpg`).
+- [ ] **[Team]** Try linking two real phones in a real classroom, and put what happened in the write-up.
 
 ## B. Wow moments for the video and the live demo
 
-- [x] **[Claude]** **Tour mode** (`sim.html?tour`): a hands-free 90-second walk with a scripted camera, which the team can screen-record. No fumbling with the controls on stage.
-- [x] **[Claude]** **Split screen**: the same moment side by side, with glasses off on the left (silent lips) and glasses on on the right (captions and arrows). This is the strongest single image for the video's first 20 seconds.
-- [x] **[Claude]** Freeze-frame callouts in tour mode ("Voice A → Maya", "arrow: behind you", "fire alarm → exit"), so judges see each feature named as it happens.
-- [x] **[Claude]** Automatic footage: record tour mode and the app demo to MP4 with Puppeteer at 1080p, ready for the editor. The team's narration goes on top.
 - [x] **[Claude]** An animated architecture diagram (SVG): microphones → phone → YAMNet, speech-to-text and direction → captions, alerts and arrows. Usable in the PDF, the video and the slides.
-- [ ] **[Team]** Film the real app in a real room: a doorbell ringing, someone calling the user's name, the phone buzzing, a watch lighting up. Real footage beats any simulation.
+- [ ] **[Team]** Live demo for the judges: hand one judge a phone, start a room, read the code out, and talk. Their phone shows your words with your name.
+- [ ] **[Team]** Film the real app in a real room: a teacher's phone linked to a student's, a doorbell ringing, someone calling the user's name, the phone buzzing, a watch lighting up.
 - [ ] **[Team]** A 3D-printed glasses frame in hand on camera, even if unfinished.
 
 ## C. A pitch page to link in the PDF
 
-- [x] **[Claude]** `pitch.html`: one scrolling page for judges. The problem in one sentence, a "try it" button for the mall, the field-test numbers as charts, how the AI works, honest limits, and links. This is the one link to put at the top of the PDF.
+- [x] **[Claude]** `pitch.html`: one scrolling page for judges. The problem in one sentence, a "try it" button for the demo, the field-test numbers as charts, how the AI works, honest limits, and links. This is the one link to put at the top of the PDF.
 - [x] **[Claude]** Results charts that read the field-test CSV, so real numbers turn into clean charts for the PDF and slides.
-- [x] **[Claude]** A QR code to the mall simulation for slides and posters.
+- [x] **[Claude]** QR codes to the app, the demo and the project page for slides and posters.
 
 ## D. Proof: the 15 points for AI and testing
 
@@ -61,7 +59,7 @@ Written December 12, 2026 after a walkthrough of the live site in Chrome. Claude
 
 ## G. Stage safety
 
-- [x] **[Claude]** Make sure the mall and the app work with no Wi-Fi after one visit (the service worker caches them), and test that in Chrome offline mode.
+- [x] **[Claude]** Make sure the app and the slides work with no Wi-Fi after one visit (the service worker caches them), and test that in Chrome offline mode.
 - [x] **[Claude]** A backup video of the full demo, in case anything fails live.
 - [ ] **[Team]** Bring a charged phone, a cable, and the backup video on a USB stick.
 
