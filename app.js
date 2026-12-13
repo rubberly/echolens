@@ -1429,7 +1429,18 @@ document.addEventListener('keydown', (e) => {
 // ---------- boot ----------
 applyLook();
 setStatus();
-if (!S.onboarded || new URLSearchParams(location.search).get('home') === '1') { showStep(0); open($('welcome')); }
+// The home page shows on first visit, with ?home=1, and on computers once per browser tab
+// (a wide screen with a mouse, not the installed app, and not a demo or link-phones link).
+function landsOnHome() {
+  const q = new URLSearchParams(location.search);
+  if (!S.onboarded || q.get('home') === '1') return true;
+  if (q.has('demo') || q.has('room') || q.has('lab')) return false;
+  const computer = matchMedia('(min-width: 900px) and (pointer: fine)').matches && !matchMedia('(display-mode: standalone)').matches;
+  let seen = false;
+  try { seen = sessionStorage.getItem('echolens.homeSeen') === '1'; sessionStorage.setItem('echolens.homeSeen', '1'); } catch {}
+  return computer && !seen;
+}
+if (landsOnHome()) { showStep(0); open($('welcome')); }
 const params = new URLSearchParams(location.search);
 loadProductModel();
 if (params.get('demo') === '1') { close($('welcome')); startDemo(); }
