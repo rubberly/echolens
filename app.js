@@ -130,26 +130,29 @@ function fillLineEl(p, line) {
     p.append(el('span', 'txt', `[${line.text}]`), el('span', 'time', timeLabel(line.at)));
     return;
   }
-  p.appendChild(el('span', 'time', timeLabel(line.at)));
-  if (line.you) p.appendChild(el('span', 'who', 'You'));
+  // a small header row: who said it, where from, when
+  const meta = el('span', 'meta');
+  p.appendChild(meta);
+  meta.appendChild(el('span', 'time', timeLabel(line.at))); // shown last (CSS order); first in the text for screen readers' "when, who, what"
+  if (line.you) meta.appendChild(el('span', 'who', 'You'));
   const dw = !line.you && !line.tag && S.direction ? directionWords(line.dir) : null;
-  if (dw) {
-    const arrow = el('span', 'dir-arrow', dw.arrow);
-    arrow.setAttribute('aria-label', `From ${dw.text}`);
-    arrow.title = dw.text;
-    p.appendChild(arrow);
-  }
   if (line.you) { /* label added above */ }
   else if (line.from) {
     const chip = el('span', 'who from-chip', line.from + (line.typed ? ' (typed)' : ''));
     chip.title = 'From their phone';
-    p.appendChild(chip);
+    meta.appendChild(chip);
   } else if (line.voice && voicesShown()) {
     const chip = el('button', 'voice-chip v-' + line.voice, voiceLabel(line.voice));
     chip.setAttribute('aria-label', `${voiceLabel(line.voice)}. Tap to name this voice`);
     chip.addEventListener('click', () => nameVoice(line.voice));
-    p.appendChild(chip);
+    meta.appendChild(chip);
     p.classList.add('v-' + line.voice);
+  }
+  if (dw) {
+    const arrow = el('span', 'dir-arrow', dw.arrow);
+    arrow.setAttribute('aria-label', `From ${dw.text}`);
+    arrow.title = dw.text;
+    meta.appendChild(arrow);
   }
   const txt = el('span', 'txt');
   if (line.you) txt.textContent = line.text;
@@ -1566,7 +1569,8 @@ function showRoomLine({ text, name, level, typed }) {
 }
 function renderLink() {
   const on = room.state === 'on';
-  $('linkBtn').textContent = on ? `Linked ${room.peers.size + 1}` : 'Link';
+  $('linkBtnText').textContent = on ? `Linked ${room.peers.size + 1}` : 'Link';
+  $('linkBtn').classList.toggle('on', on);
   $('linkBtn').setAttribute('aria-label', on ? `Linked phones: ${room.peers.size + 1}. Open` : 'Link phones');
   $('linkOff').hidden = on; $('linkOn').hidden = !on;
   if (on) {

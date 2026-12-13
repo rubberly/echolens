@@ -66,8 +66,22 @@
 
   <section id="captions" class="captions" role="log" aria-live="polite" aria-label="Live captions" tabindex="-1">
     <div id="emptyState" class="empty">
+      <svg class="empty-art" viewBox="0 0 240 150" aria-hidden="true">
+        <g class="art-waves"><path d="M30 60q-10 15 0 30"/><path d="M18 50q-18 25 0 50"/><path d="M210 60q10 15 0 30"/><path d="M222 50q18 25 0 50"/></g>
+        <rect class="art-card" x="48" y="20" width="144" height="110" rx="16"/>
+        <rect class="art-chip a" x="64" y="38" width="44" height="12" rx="6"/>
+        <rect class="art-text" x="64" y="58" width="112" height="10" rx="5"/>
+        <rect class="art-text" x="64" y="74" width="84" height="10" rx="5"/>
+        <rect class="art-chip b" x="64" y="94" width="36" height="12" rx="6"/>
+        <rect class="art-text hi" x="106" y="94" width="70" height="12" rx="6"/>
+      </svg>
       <p class="empty-title">Put the phone near whoever is talking.</p>
       <p class="empty-sub">Tap <strong>Start</strong>. Their words show up here, and sounds show up in brackets, like <span class="tag">[door]</span>.</p>
+      <ul class="empty-tips">
+        <li><svg aria-hidden="true"><use href="#i-link"/></svg><span><strong>Link</strong> a phone near the teacher or a friend: every line comes with their name.</span></li>
+        <li><svg aria-hidden="true"><use href="#i-recap"/></svg><span>Looked away? <strong>Catch up</strong> shows what you were asked and what matters.</span></li>
+        <li><svg aria-hidden="true"><use href="#i-lock"/></svg><span><strong>Private captions</strong> keep speech on this phone (Settings).</span></li>
+      </ul>
     </div>
     <div id="lines"></div>
     <p id="interim" class="interim" aria-hidden="true"></p>
@@ -79,9 +93,9 @@
     <div class="meter" role="img" aria-label="Sound level"><div id="meterFill"></div></div>
     <span id="voiceDot" class="voice-dot" aria-hidden="true"></span>
     <p id="watchText" class="watch-text"></p>
-    <button id="recapBtn" class="text-btn small" aria-label="Catch me up: a short recap of the conversation">Catch up</button>
-    <button id="linkBtn" class="text-btn small" aria-label="Link phones">Link</button>
-    <button id="clearBtn" class="text-btn small">Clear</button>
+    <button id="recapBtn" class="pill-btn" aria-label="Catch me up: a short recap of the conversation"><svg aria-hidden="true"><use href="#i-recap"/></svg><span>Catch up</span></button>
+    <button id="linkBtn" class="pill-btn" aria-label="Link phones"><svg aria-hidden="true"><use href="#i-link"/></svg><span id="linkBtnText">Link</span></button>
+    <button id="clearBtn" class="pill-btn quiet"><span>Clear</span></button>
   </div>
 </main>
 
@@ -103,9 +117,18 @@
 <dialog id="welcome" class="sheet full" aria-labelledby="wTitle">
   <div class="steps">
     <section class="step" data-step="0">
-      <svg class="hero-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg>
+      <div class="hero-badge" aria-hidden="true">
+        <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+        <svg class="hero-mark" viewBox="0 0 64 64"><use href="#logo"/></svg>
+      </div>
+      <p class="kicker">EchoLens</p>
       <h1 id="wTitle">Captions for the room you're in.</h1>
       <p class="lead">Hold your phone near the person talking and read what they say. If the doorbell goes, an alarm sounds or someone says your name, the phone buzzes and flashes.</p>
+      <ul class="hero-points">
+        <li><svg aria-hidden="true"><use href="#i-speech"/></svg>Live captions, with who said it</li>
+        <li><svg aria-hidden="true"><use href="#i-alarm"/></svg>Alarms, the door and your name, felt and seen</li>
+        <li><svg aria-hidden="true"><use href="#i-lock"/></svg>Can run fully on your phone</li>
+      </ul>
       <div class="stack">
         <button class="primary" data-next>Set it up</button>
         <button class="secondary" id="demoFromWelcome">Watch a 20-second demo first</button>
@@ -423,6 +446,9 @@
     <path d="M24 28h16M24 37h10" stroke="#141311" stroke-width="5" stroke-linecap="round"/>
   </symbol>
   <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <symbol id="i-recap" viewBox="0 0 24 24"><path d="M4 6h16M4 11h10M4 16h7"/><path d="M15.5 14.5l2 2 3.5-4"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
