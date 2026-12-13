@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-theme="dark">
@@ -90,7 +90,8 @@
   <button id="jumpBtn" class="jump" hidden>New words <svg aria-hidden="true"><use href="#i-down"/></svg></button>
 
   <div class="strip">
-    <div class="meter" role="img" aria-label="Sound level"><div id="meterFill"></div></div>
+    <div class="wave" role="img" aria-label="Sound level"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="meter" aria-hidden="true"><div id="meterFill"></div></div>
     <span id="voiceDot" class="voice-dot" aria-hidden="true"></span>
     <p id="watchText" class="watch-text"></p>
     <button id="recapBtn" class="pill-btn" aria-label="Catch me up: a short recap of the conversation"><svg aria-hidden="true"><use href="#i-recap"/></svg><span>Catch up</span></button>
@@ -117,18 +118,19 @@
 <dialog id="welcome" class="sheet full" aria-labelledby="wTitle">
   <div class="steps">
     <section class="step" data-step="0">
-      <div class="hero-badge" aria-hidden="true">
-        <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
-        <svg class="hero-mark" viewBox="0 0 64 64"><use href="#logo"/></svg>
+      <div class="mock" aria-hidden="true">
+        <div class="mock-phone">
+          <div class="mock-bar"><svg viewBox="0 0 64 64"><use href="#logo"/></svg><span class="mock-live"><i></i>Listening</span></div>
+          <div class="mock-line l1"><span class="mock-who a">Ms. Park</span><p>The science fair is next Friday.</p></div>
+          <div class="mock-line l2"><span class="mock-tag">[door]</span></div>
+          <div class="mock-line l3"><span class="mock-who b">Jordan</span><p><mark>Sam,</mark> can you bring the poster?</p></div>
+          <div class="mock-line l4 you"><p>Yes, I have one!</p></div>
+        </div>
+        <div class="mock-alert"><svg><use href="#i-door"/></svg><span><b>Someone at the door</b>Buzz · flash · watch</span></div>
       </div>
       <p class="kicker">EchoLens</p>
       <h1 id="wTitle">Captions for the room you're in.</h1>
       <p class="lead">Hold your phone near the person talking and read what they say. If the doorbell goes, an alarm sounds or someone says your name, the phone buzzes and flashes.</p>
-      <ul class="hero-points">
-        <li><svg aria-hidden="true"><use href="#i-speech"/></svg>Live captions, with who said it</li>
-        <li><svg aria-hidden="true"><use href="#i-alarm"/></svg>Alarms, the door and your name, felt and seen</li>
-        <li><svg aria-hidden="true"><use href="#i-lock"/></svg>Can run fully on your phone</li>
-      </ul>
       <div class="stack">
         <button class="primary" data-next>Set it up</button>
         <button class="secondary" id="demoFromWelcome">Watch a 20-second demo first</button>
@@ -256,6 +258,7 @@
   <div class="sheet-head"><h2 id="sTitle">Settings</h2><button class="icon-btn" data-close aria-label="Close settings"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="sheet-body">
     <h3>Captions</h3>
+    <div class="group">
     <label class="field"><span>Text size</span>
       <input id="sizeRange" type="range" min="18" max="72" step="2">
     </label>
@@ -290,8 +293,11 @@
     <label class="toggle"><input type="checkbox" id="optCaptions"><span>Show captions</span></label>
     <label class="toggle"><input type="checkbox" id="optTags"><span>Write sounds into the captions, like <span class="tag">[laughter]</span></span></label>
     <label class="toggle"><input type="checkbox" id="optUnsure"><span>Mark words that might be wrong</span></label>
+    </div>
+
 
     <h3>How people talk</h3>
+    <div class="group">
     <label class="toggle"><input type="checkbox" id="optVoiceTone"><span>Mark lines said loudly or quietly</span></label>
     <label class="toggle"><input type="checkbox" id="optVoices"><span>Tell voices apart (Voice A, Voice B)</span></label>
     <p class="hint">In a group, each line gets a label for whose voice it was, from how high or low the voice is. It's a guess, so tap a label to give it a name ("Mom"). Labels appear once two voices are heard.</p>
@@ -308,8 +314,11 @@
       <button class="secondary" id="openLipFromSettings">Open lip-reading mode</button>
       <a class="secondary lab-link" href="speak.html">Practise speaking (camera and microphone)</a>
     </div>
+    </div>
+
 
     <h3>Alerts</h3>
+    <div class="group">
     <label class="field"><span>Your name and nicknames, separated by commas</span>
       <input id="namesInput" type="text" autocomplete="off" placeholder="Sam, Sammy">
     </label>
@@ -326,10 +335,16 @@
     <label class="toggle"><input type="checkbox" id="optDirection"><span>Show where sounds come from</span></label>
     <p class="hint" id="directionNote"></p>
     <label class="toggle"><input type="checkbox" id="optSwapSides"><span>Swap left and right</span></label>
+    </div>
+
     <h3>Night guard</h3>
+    <div class="group">
     <p class="hint">For sleeping: the phone on the nightstand listens only for alarms, sirens, glass, a baby or the door, and keeps getting stronger until you wake up. Put it on a charger.</p>
     <button class="secondary" id="nightFromSettings">Start night guard</button>
+    </div>
+
     <h3>Help with urgent alerts</h3>
+    <div class="group">
     <p class="hint">Urgent alerts (alarm, siren, glass breaking) keep buzzing and flashing until you tap "I've seen it". If you add someone here, the alert also has a button that writes them a text: "my phone heard a smoke alarm, please check on me". You still tap send. Kept on this phone only.</p>
     <label class="field"><span>Their name</span>
       <input id="helpName" type="text" autocomplete="off" placeholder="Mom">
@@ -337,13 +352,19 @@
     <label class="field"><span>Their phone number</span>
       <input id="helpNumber" type="tel" autocomplete="off" placeholder="+1 555 123 4567">
     </label>
+    </div>
+
 
     <h3>Phone</h3>
+    <div class="group">
     <label class="toggle"><input type="checkbox" id="optAwake"><span>Keep the screen on while listening</span></label>
     <label class="toggle"><input type="checkbox" id="optHistory"><span>Save conversations on this phone</span></label>
     <p class="hint">Off unless you turn it on. Saved conversations never leave this phone.</p>
+    </div>
+
 
     <h3>About</h3>
+    <div class="group">
     <p class="hint">EchoLens can miss sounds and get words wrong. Keep your smoke alarms, flashing doorbell and other alerts working too.</p>
     <div class="stack">
       <button class="secondary" id="replayWelcome">Show the welcome screens again</button>
@@ -352,7 +373,8 @@
       <a class="secondary lab-link" href="lab.html">Training lab (for building the product)</a>
       <button class="danger" id="eraseAll">Erase everything EchoLens saved</button>
     </div>
-  </div>
+    </div>
+</div>
 </dialog>
 
 <!-- Type -->
@@ -440,10 +462,12 @@
 </dialog>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset=".5" stop-color="#f5c518"/><stop offset="1" stop-color="#e29a00"/></linearGradient>
   <symbol id="logo" viewBox="0 0 64 64">
-    <rect width="64" height="64" rx="14" fill="#f5c518"/>
-    <path d="M21 17h-6v30h6M43 17h6v30h-6" fill="none" stroke="#141311" stroke-width="5" stroke-linejoin="round"/>
-    <path d="M24 28h16M24 37h10" stroke="#141311" stroke-width="5" stroke-linecap="round"/>
+    <rect width="64" height="64" rx="17" fill="url(#goldGrad)"/>
+    <rect x="1" y="1" width="62" height="62" rx="16" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
+    <path d="M22 18h-6v28h6M42 18h6v28h-6" fill="none" stroke="#141311" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M25 28h14M25 36.5h9" stroke="#141311" stroke-width="4.6" stroke-linecap="round"/>
   </symbol>
   <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <symbol id="i-recap" viewBox="0 0 24 24"><path d="M4 6h16M4 11h10M4 16h7"/><path d="M15.5 14.5l2 2 3.5-4"/></symbol>

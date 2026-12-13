@@ -72,6 +72,7 @@ function setStatus() {
   $('statusText').textContent = text;
   const on = state.listening || state.demo;
   $('mainBtn').classList.toggle('on', on);
+  document.body.classList.toggle('listening', on);
   $('mainLabel').textContent = on ? (state.demo ? 'Stop' : 'Pause') : 'Start';
   $('mainBtn').setAttribute('aria-label', on ? (state.demo ? 'Stop the demo' : 'Pause listening') : 'Start listening');
   useIcon($('mainIcon'), on ? (state.demo ? 'i-stop' : 'i-pause') : 'i-mic');
@@ -496,6 +497,7 @@ function audioBlock(channels, rate) {
     for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
     const rms = Math.sqrt(sum / input.length);
     $('meterFill').style.width = Math.min(100, Math.round(Math.sqrt(rms) * 220)) + '%';
+    document.documentElement.style.setProperty('--lvl', Math.min(1, Math.sqrt(rms) * 2.2).toFixed(2));
     state.lineLevel = Math.max((state.lineLevel || 0) * 0.995, rms);
     if (state.asrOn) {
       asr.push(input, rate);
@@ -542,6 +544,7 @@ function stopAudio() {
   a.stream.getTracks().forEach(t => t.stop());
   a.ctx.close().catch(() => {});
   $('meterFill').style.width = '0';
+  document.documentElement.style.setProperty('--lvl', '0');
   alerter.reset();
   tagger.reset();
 }
