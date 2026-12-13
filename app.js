@@ -988,11 +988,13 @@ document.querySelectorAll('dialog').forEach(d => {
 let step = 0;
 function showStep(i) {
   step = i;
+  $('welcome').classList.toggle('at-home', i === 0);
   document.querySelectorAll('#welcome .step').forEach(s => { s.hidden = Number(s.dataset.step) !== i; });
   const first = document.querySelector(`#welcome .step[data-step="${i}"] h1, #welcome .step[data-step="${i}"] h2`);
   if (first) { first.tabIndex = -1; first.focus(); }
 }
 document.querySelectorAll('#welcome [data-next]').forEach(b => b.addEventListener('click', () => {
+  if (step === 0 && S.onboarded) { close($('welcome')); return; } // already set up: the home page just opens the app
   if (step === 2) { S.names = parseNames($('welcomeName').value); save(); renderWatch(); }
   showStep(step + 1);
 }));
@@ -1145,6 +1147,9 @@ bindToggle('optAwake', 'keepAwake', () => { if (S.keepAwake && state.listening) 
 bindToggle('optHistory', 'saveHistory');
 $('namesInput').addEventListener('change', (e) => { S.names = parseNames(e.target.value); save(); renderWatch(); rerenderLines(); });
 $('replayWelcome').addEventListener('click', () => { close($('settings')); showStep(0); open($('welcome')); });
+$('homeBtn').addEventListener('click', () => { showStep(0); open($('welcome')); document.querySelector('#welcome .steps').scrollTop = 0; });
+// the home page links scroll inside the dialog
+document.querySelectorAll('#welcome .home-link[href^="#"]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth' }); }));
 let eraseArmed = false;
 $('eraseAll').addEventListener('click', () => {
   if (!eraseArmed) { eraseArmed = true; $('eraseAll').textContent = 'Tap again to erase. This can\'t be undone.'; return; }
@@ -1424,7 +1429,7 @@ document.addEventListener('keydown', (e) => {
 // ---------- boot ----------
 applyLook();
 setStatus();
-if (!S.onboarded) { showStep(0); open($('welcome')); }
+if (!S.onboarded || new URLSearchParams(location.search).get('home') === '1') { showStep(0); open($('welcome')); }
 const params = new URLSearchParams(location.search);
 loadProductModel();
 if (params.get('demo') === '1') { close($('welcome')); startDemo(); }

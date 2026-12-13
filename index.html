@@ -13,17 +13,17 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-theme="dark">
 <a class="skip" href="#captions">Skip to captions</a>
 
 <header class="topbar">
-  <div class="brand" role="img" aria-label="EchoLens">
+  <button class="brand" id="homeBtn" aria-label="EchoLens home page">
     <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg>
-    <span class="wordmark" aria-hidden="true">echolens</span>
-  </div>
+    <span class="wordmark" aria-hidden="true">EchoLens</span>
+  </button>
   <p id="status" class="status" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="statusText">Paused</span></p>
   <nav class="top-actions" aria-label="Menu">
     <button id="nightBtn" class="icon-btn" aria-label="Night guard"><svg aria-hidden="true"><use href="#i-moon"/></svg></button>
@@ -66,22 +66,13 @@
 
   <section id="captions" class="captions" role="log" aria-live="polite" aria-label="Live captions" tabindex="-1">
     <div id="emptyState" class="empty">
-      <svg class="empty-art" viewBox="0 0 240 150" aria-hidden="true">
-        <g class="art-waves"><path d="M30 60q-10 15 0 30"/><path d="M18 50q-18 25 0 50"/><path d="M210 60q10 15 0 30"/><path d="M222 50q18 25 0 50"/></g>
-        <rect class="art-card" x="48" y="20" width="144" height="110" rx="16"/>
-        <rect class="art-chip a" x="64" y="38" width="44" height="12" rx="6"/>
-        <rect class="art-text" x="64" y="58" width="112" height="10" rx="5"/>
-        <rect class="art-text" x="64" y="74" width="84" height="10" rx="5"/>
-        <rect class="art-chip b" x="64" y="94" width="36" height="12" rx="6"/>
-        <rect class="art-text hi" x="106" y="94" width="70" height="12" rx="6"/>
-      </svg>
       <p class="empty-title">Put the phone near whoever is talking.</p>
       <p class="empty-sub">Tap <strong>Start</strong>. Their words show up here, and sounds show up in brackets, like <span class="tag">[door]</span>.</p>
-      <ul class="empty-tips">
-        <li><svg aria-hidden="true"><use href="#i-link"/></svg><span><strong>Link</strong> a phone near the teacher or a friend: every line comes with their name.</span></li>
-        <li><svg aria-hidden="true"><use href="#i-recap"/></svg><span>Looked away? <strong>Catch up</strong> shows what you were asked and what matters.</span></li>
-        <li><svg aria-hidden="true"><use href="#i-lock"/></svg><span><strong>Private captions</strong> keep speech on this phone (Settings).</span></li>
-      </ul>
+      <dl class="empty-tips">
+        <div><dt>Link</dt><dd>Put a second phone near the teacher or a friend. Their lines arrive with their name.</dd></div>
+        <div><dt>Catch up</dt><dd>Looked away? See what you were asked and what matters.</dd></div>
+        <div><dt>Private captions</dt><dd>Keep speech on this phone. Turn it on in Settings.</dd></div>
+      </dl>
     </div>
     <div id="lines"></div>
     <p id="interim" class="interim" aria-hidden="true"></p>
@@ -117,24 +108,69 @@
 <!-- Welcome -->
 <dialog id="welcome" class="sheet full" aria-labelledby="wTitle">
   <div class="steps">
-    <section class="step" data-step="0">
-      <div class="mock" aria-hidden="true">
-        <div class="mock-phone">
-          <div class="mock-bar"><svg viewBox="0 0 64 64"><use href="#logo"/></svg><span class="mock-live"><i></i>Listening</span></div>
-          <div class="mock-line l1"><span class="mock-who a">Ms. Park</span><p>The science fair is next Friday.</p></div>
-          <div class="mock-line l2"><span class="mock-tag">[door]</span></div>
-          <div class="mock-line l3"><span class="mock-who b">Jordan</span><p><mark>Sam,</mark> can you bring the poster?</p></div>
-          <div class="mock-line l4 you"><p>Yes, I have one!</p></div>
+    <section class="step home" data-step="0">
+      <nav class="home-nav" aria-label="Home page">
+        <span class="home-brand"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg>EchoLens</span>
+        <a href="#homeWhat" class="home-link">What it does</a>
+        <a href="#homePrivacy" class="home-link">Privacy</a>
+        <a href="pitch.html" class="home-link">The project</a>
+        <button class="home-open" data-next>Open the app</button>
+      </nav>
+
+      <div class="home-hero">
+        <div class="home-copy">
+          <p class="home-eyebrow">For deaf and hard-of-hearing people</p>
+          <h1 id="wTitle">Captions for the room you're in.</h1>
+          <p class="lead">Put your phone near whoever is talking and read what they say, with their name next to it. If the doorbell goes, an alarm sounds or someone says your name, the phone buzzes and flashes.</p>
+          <div class="home-ctas">
+            <button class="primary" data-next>Set it up</button>
+            <button class="secondary" id="demoFromWelcome">Watch a 20-second demo</button>
+          </div>
+          <p class="home-small">Free. No account. Runs in Chrome, Edge and Safari, on a phone or a computer.</p>
         </div>
-        <div class="mock-alert"><svg><use href="#i-door"/></svg><span><b>Someone at the door</b>Buzz · flash · watch</span></div>
+        <figure class="home-shot">
+          <div class="cc" aria-hidden="true">
+            <p class="cc-line"><b>MS. PARK:</b> The science fair is next Friday at six.</p>
+            <p class="cc-line cc-sound">[DOOR KNOCKING]</p>
+            <p class="cc-line"><b>JORDAN:</b> <mark>Sam,</mark> can you bring the poster board?</p>
+          </div>
+          <img src="media/screen-link.jpg" width="390" height="844" alt="EchoLens on a phone: captions from Ms. Park and Jordan, each with their name, and your typed reply.">
+        </figure>
       </div>
-      <p class="kicker">EchoLens</p>
-      <h1 id="wTitle">Captions for the room you're in.</h1>
-      <p class="lead">Hold your phone near the person talking and read what they say. If the doorbell goes, an alarm sounds or someone says your name, the phone buzzes and flashes.</p>
-      <div class="stack">
+
+      <section class="home-sec" id="homeWhat" aria-labelledby="homeWhatT">
+        <h2 id="homeWhatT">What it does</h2>
+        <div class="home-grid">
+          <article><h3>Live captions</h3><p>Words appear as people speak, big enough to read at arm's length. Quiet or shouted lines are marked, and words it isn't sure of are underlined.</p></article>
+          <article><h3>Sounds you'd miss</h3><p>Doorbell, smoke alarm, a baby crying, a dog barking, running water. Each one buzzes, flashes the screen and can show on your watch.</p></article>
+          <article><h3>Your name</h3><p>When someone says your name or a nickname, the phone taps you three times and the line is highlighted.</p></article>
+          <article><h3>Link phones</h3><p>Leave a second phone near the teacher or a friend. Their words come to you with their name on them, even across a loud room.</p></article>
+          <article><h3>Catch me up</h3><p>Looked away for a minute? Get the gist, any question someone asked you, and anything about times, dates or things to bring.</p></article>
+          <article><h3>Talk back</h3><p>Type a reply and show it in large text, or use Face to face: the phone flat on a table, half the screen turned toward them.</p></article>
+        </div>
+      </section>
+
+      <section class="home-sec home-steps" aria-labelledby="homeHowT">
+        <h2 id="homeHowT">Three steps</h2>
+        <ol>
+          <li><b>Open it.</b> No download needed. Add it to your home screen if you like and it works like an app.</li>
+          <li><b>Put the phone down</b> near the person talking, screen up.</li>
+          <li><b>Read.</b> Tap Pause when you're done. Nothing keeps listening in the background.</li>
+        </ol>
+      </section>
+
+      <section class="home-sec" id="homePrivacy" aria-labelledby="homePrivT">
+        <h2 id="homePrivT">Privacy</h2>
+        <div class="home-two">
+          <p>Conversations aren't recorded or kept unless you turn saving on, and then they stay on your device. Sound alerts are worked out on the phone itself.</p>
+          <p>Captions normally use your browser's speech service. Turn on <b>Private captions</b> and a speech model runs on your phone instead, so nothing you hear leaves it, even offline.</p>
+        </div>
+      </section>
+
+      <footer class="home-foot">
         <button class="primary" data-next>Set it up</button>
-        <button class="secondary" id="demoFromWelcome">Watch a 20-second demo first</button>
-      </div>
+        <p><a href="pitch.html">About the project</a> · <a href="test.html">Field test</a> · <a href="https://github.com/rubberly/echolens">Source code</a></p>
+      </footer>
     </section>
 
     <section class="step" data-step="1" hidden>
@@ -367,7 +403,7 @@
     <div class="group">
     <p class="hint">EchoLens can miss sounds and get words wrong. Keep your smoke alarms, flashing doorbell and other alerts working too.</p>
     <div class="stack">
-      <button class="secondary" id="replayWelcome">Show the welcome screens again</button>
+      <button class="secondary" id="replayWelcome">Open the home page</button>
       <a class="secondary lab-link" href="pitch.html">Project page (for judges and visitors)</a>
       <a class="secondary lab-link" href="test.html">Field test: measure how well it works</a>
       <a class="secondary lab-link" href="lab.html">Training lab (for building the product)</a>
@@ -462,12 +498,10 @@
 </dialog>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset=".5" stop-color="#f5c518"/><stop offset="1" stop-color="#e29a00"/></linearGradient>
   <symbol id="logo" viewBox="0 0 64 64">
-    <rect width="64" height="64" rx="17" fill="url(#goldGrad)"/>
-    <rect x="1" y="1" width="62" height="62" rx="16" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
-    <path d="M22 18h-6v28h6M42 18h6v28h-6" fill="none" stroke="#141311" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
-    <path d="M25 28h14M25 36.5h9" stroke="#141311" stroke-width="4.6" stroke-linecap="round"/>
+    <rect width="64" height="64" rx="12" fill="#f5c518"/>
+    <path d="M21 17h-6v30h6M43 17h6v30h-6" fill="none" stroke="#141311" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M24 28h16M24 37h10" stroke="#141311" stroke-width="5" stroke-linecap="round"/>
   </symbol>
   <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <symbol id="i-recap" viewBox="0 0 24 24"><path d="M4 6h16M4 11h10M4 16h7"/><path d="M15.5 14.5l2 2 3.5-4"/></symbol>
