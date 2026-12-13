@@ -102,6 +102,17 @@ const sample = [
   const res = await text(page, '#results');
   check('pitch page: field-test results become tiles and bar charts', /83%/.test(res) && /50%/.test(res) && (await page.$$('.bar-row')).length === 4 && /The arrows are great/.test(res), res.slice(0, 200));
   check('pitch page: QR codes for the mall, app and page', (await page.$$('.qrs img')).length === 3);
+  // Try it right here: who said it, sounds, catch me up
+  const ptabs = await page.$$('#pitchPlay .pl-tab');
+  check('pitch page: four hands-on demos', ptabs.length === 4);
+  await ptabs[1].click(); await (await page.$$('#pitchPlay .pl-person'))[1].click(); await sleep(150);
+  check('demo: tapping Jordan shows their line with name and direction', /JORDAN:.*on your left/.test(await text(page, '#pitchPlay .pl-room-log')));
+  await ptabs[2].click(); await (await page.$$('#pitchPlay .pl-sounds button'))[1].click(); await sleep(150);
+  check('demo: smoke alarm asks "I\'ve seen it"', /I've seen it/.test(await text(page, '#pitchPlay .pl-phone')));
+  await page.click('#pitchPlay .pl-phone .primary'); await sleep(100);
+  await ptabs[3].click(); await page.click('#pitchPlay .pl-recap button'); await sleep(150);
+  check('demo: catch me up finds the question for Sam', /ASKED YOU[\s\S]*Sam, can you bring/i.test(await text(page, '#pitchPlay .pl-recap-out')));
+  await ptabs[0].click();
   await shot(page, '41-pitch');
   await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
   const ax = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => `${v.id}: ${v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));

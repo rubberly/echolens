@@ -692,3 +692,82 @@ body[data-theme="contrast"] .toggle input[type="checkbox"]:checked::after { back
 }
 
 @media (prefers-reduced-motion: reduce) { .status.on .dot { animation: none; } }
+
+/* ---------- Try it right here (play.js), shared by the home page and the pitch page ---------- */
+.home-sub { color: var(--muted); font-size: 18px; margin: -10px 0 20px; }
+.play { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.pl-tabs { display: flex; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.pl-tab { flex: 1 0 auto; min-height: 52px; padding: 0 18px; border: 0; background: none; color: var(--muted); font-size: 17px; font-weight: 700; border-bottom: 3px solid transparent; white-space: nowrap; }
+.pl-tab:hover { color: var(--text); }
+.pl-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.pl-panel { padding: 20px; }
+.pl-lead { color: var(--muted); font-size: 17px; margin: 0 0 16px; max-width: 46em; }
+.pl-lead b { color: var(--text); }
+.pl-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 20px; margin-bottom: 16px; }
+.pl-controls .primary { min-width: 190px; }
+.pl-field { display: grid; gap: 6px; font-size: 15px; color: var(--muted); }
+.pl-field input[type="text"] { width: 170px; padding: 11px 12px; }
+.pl-size input { width: 170px; }
+.pl-stage { position: relative; background: #000; color: #fff; border-radius: 6px; padding: 16px 18px; min-height: 150px; border: 1px solid var(--line); }
+.pl-cc { font: 400 var(--pl-size, 24px)/1.35 var(--font); }
+.pl-line { margin: 0 0 .35em; }
+.pl-line mark { background: #f5c518; color: #000; padding: 0 .12em; font-weight: 700; }
+.pl-who { font-weight: 700; letter-spacing: .04em; }
+.pl-dir { display: inline-block; font-size: .62em; font-weight: 700; color: #f5c518; border: 1px solid #f5c518; padding: 0 .4em; border-radius: 3px; vertical-align: .18em; }
+.pl-interim { color: #a9a395; }
+.pl-hint { color: #a9a395; font-size: 17px; }
+.pl-note { color: var(--dim); font-size: 15px; margin-top: 10px; min-height: 1.4em; }
+.flash-info { animation: pl-flash-i .9s ease-out; }
+.flash-urgent { animation: pl-flash-u .9s ease-out; }
+@keyframes pl-flash-i { 0%, 40% { box-shadow: inset 0 0 0 4px #8fc8ff; background: #0d2236; } 100% { box-shadow: inset 0 0 0 0 transparent; } }
+@keyframes pl-flash-u { 0%, 40% { box-shadow: inset 0 0 0 6px #ff5d4d; background: #3a0d08; } 100% { box-shadow: inset 0 0 0 0 transparent; } }
+
+/* who said it */
+.pl-room-wrap { display: grid; gap: 18px; align-items: center; }
+@media (min-width: 800px) { .pl-room-wrap { grid-template-columns: 340px 1fr; } }
+.pl-room { width: 100%; max-width: 340px; height: auto; }
+.pl-room text { fill: var(--text); font: 700 13px var(--font); text-anchor: middle; }
+.pl-table { fill: var(--raised); stroke: var(--line); }
+.pl-you circle { fill: #f5c518; stroke: none; }
+.pl-you path { stroke: #141311; stroke-width: 3; fill: none; }
+.pl-person { cursor: pointer; outline: none; }
+.pl-person circle:not(.pl-ring) { fill: var(--raised); stroke: var(--muted); stroke-width: 2; transition: fill .2s; }
+.pl-person:hover circle:not(.pl-ring), .pl-person:focus-visible circle:not(.pl-ring) { fill: var(--line); stroke: var(--text); }
+.pl-ring { fill: none; stroke: #f5c518; stroke-width: 3; opacity: 0; }
+.pl-person:focus-visible .pl-ring { opacity: 1; stroke: var(--accent-text); }
+.pl-person.talking circle:not(.pl-ring) { fill: #f5c518; stroke: #f5c518; }
+.pl-person.talking .pl-ring { opacity: 1; animation: pl-talk 1s ease-out 2; transform-box: fill-box; transform-origin: center; }
+@keyframes pl-talk { from { transform: scale(.8); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+.pl-room-log { --pl-size: 22px; min-height: 180px; }
+
+/* sounds */
+.pl-sounds { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.pl-sounds .secondary { min-height: 48px; font-size: 16px; padding: 0 16px; }
+.pl-phone { min-height: 130px; display: grid; align-items: center; }
+.pl-alert { display: grid; gap: 4px; padding: 14px 16px; border-left: 8px solid #8fc8ff; background: #1c1b18; border-radius: 4px; }
+.pl-alert.attention { border-left-color: #ffab3d; }
+.pl-alert.urgent { background: #ff5d4d; color: #1b0a07; border-left-color: #1b0a07; }
+.pl-alert.urgent.done { background: #1c1b18; color: #fff; border-left-color: #46c37b; }
+.pl-alert b { font-size: 24px; }
+.pl-alert span { font-size: 16px; }
+.pl-alert .primary { justify-self: start; margin-top: 8px; background: #000; color: #fff; min-height: 48px; }
+.pl-buzz { display: flex; gap: 8px; height: 14px; margin-top: 12px; }
+.pl-buzz i { height: 10px; background: var(--accent-text); border-radius: 2px; opacity: .25; }
+.pl-buzz.go i { animation: pl-bz .9s ease-out both; }
+.pl-buzz.go i:nth-child(2) { animation-delay: .25s; } .pl-buzz.go i:nth-child(3) { animation-delay: .5s; }
+@keyframes pl-bz { 0% { opacity: 1; transform: translateX(-2px); } 20% { transform: translateX(2px); } 40% { transform: translateX(-2px); } 100% { opacity: .25; transform: none; } }
+
+/* catch me up */
+.pl-split { display: grid; gap: 18px; }
+@media (min-width: 800px) { .pl-split { grid-template-columns: 1fr 1fr; } }
+.pl-transcript { --pl-size: 16px; font: 400 16px/1.45 var(--font); opacity: .8; max-height: 320px; overflow: auto; }
+.pl-recap .primary { min-width: 190px; }
+.pl-recap-out h4 { margin: 16px 0 6px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pl-recap-out h4.q { color: var(--accent-text); }
+.pl-recap-out ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.pl-recap-out li { border-left: 3px solid var(--line); padding-left: 10px; font-size: 17px; line-height: 1.4; }
+.pl-recap-out h4.q + ul li { border-left-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .flash-info, .flash-urgent, .pl-buzz.go i, .pl-person.talking .pl-ring { animation: none; } }
+.pl-room text { stroke: none; }
+.pl-you text { fill: var(--text); }
+@media (max-width: 560px) { .pl-tabs { display: grid; grid-template-columns: 1fr 1fr; } .pl-tab { min-height: 48px; padding: 0 8px; font-size: 15px; } }

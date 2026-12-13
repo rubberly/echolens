@@ -986,9 +986,12 @@ document.querySelectorAll('dialog').forEach(d => {
 
 // Welcome
 let step = 0;
+let homePlay = null;
 function showStep(i) {
   step = i;
   $('welcome').classList.toggle('at-home', i === 0);
+  if (i === 0) import('./play.js').then(m => { homePlay = m.mountPlay($('homePlay')) || homePlay; }).catch(() => {});
+  else if (homePlay) homePlay.stop();
   document.querySelectorAll('#welcome .step').forEach(s => { s.hidden = Number(s.dataset.step) !== i; });
   const first = document.querySelector(`#welcome .step[data-step="${i}"] h1, #welcome .step[data-step="${i}"] h2`);
   if (first) { first.tabIndex = -1; first.focus(); }
@@ -1344,6 +1347,7 @@ function openLip() {
   if (!state.listening && !state.demo) startListening();
   else if (state.listening && !state.audio && state.micShared) getMic().then(startAudio).catch(() => {});
 }
+$('welcome').addEventListener('close', () => { if (homePlay) homePlay.stop(); });
 $('lip').addEventListener('close', () => {
   state.lipMode = false;
   state.buzzing = false;

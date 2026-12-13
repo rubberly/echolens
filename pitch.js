@@ -1,5 +1,8 @@
 // Pitch page: field-test results as charts (from the site, or from this phone's field test).
 import { loadTrials, renderResults } from './results.js';
+import { mountPlay } from './play.js';
+
+mountPlay(document.getElementById('pitchPlay'));
 
 const el = document.getElementById('results'), src = document.getElementById('resultsSource');
 const { trials, source, at } = await loadTrials();
