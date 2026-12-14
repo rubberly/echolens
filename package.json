@@ -5,7 +5,7 @@
   "description": "EchoLens: live captions and sound alerts for deaf and hard-of-hearing people (installable web app).",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/core.test.mjs",
+    "test": "node --test tests/core.test.mjs tests/new.test.mjs",
     "e2e": "node tests/e2e.mjs",
     "e2e:demo": "node tests/e2e-demo.mjs",
     "serve": "python -m http.server 8765"

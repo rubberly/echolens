@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EchoLens: accuracy lab</title>
+<meta name="theme-color" content="#141311">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="dark" class="lab-page acc-page">
+<header class="lab-head">
+  <p class="lab-kicker">EchoLens · accuracy lab</p>
+  <h1>How good is the AI, in numbers?</h1>
+  <p class="lab-lead">This page tests EchoLens's AI on recordings where we know the right answer, then counts what it got right. Everything runs in this browser: no recording leaves the device.</p>
+  <ul class="acc-what">
+    <li><b>Words right.</b> Private captions (Whisper) write down 50 recorded sentences, in a quiet room, with fan noise, and with other people talking.</li>
+    <li><b>Fair to every voice?</b> The same sentences read by five different voices, and yours if you add it.</li>
+    <li><b>How fast.</b> How long the words take to appear after someone stops talking.</li>
+    <li><b>Sound alerts.</b> How many alarms, doorbells and sirens it catches, and how often it goes off when it shouldn't.</li>
+  </ul>
+  <p id="accStatus" class="lab-status" role="status" aria-live="polite"></p>
+</header>
+
+<main class="lab-main">
+  <section class="lab-card acc-saved" id="accSaved" aria-labelledby="hSaved" hidden>
+    <h2 id="hSaved">Last full run</h2>
+    <p class="hint" id="savedMeta"></p>
+    <div class="acc-tiles" id="savedTiles"></div>
+  </section>
+
+  <section class="lab-card" aria-labelledby="hCap">
+    <h2 id="hCap">1. Words right, in three rooms</h2>
+    <p class="hint">Whisper (the private captions model, about 40 MB, downloaded once) listens to each recording. Fan noise and other people's talking are mixed in at realistic levels. The score is word accuracy: 100% minus the word error rate, the standard measure for speech recognition (wrong, missing and extra words, divided by the words said).</p>
+    <fieldset class="field acc-pick"><legend>Rooms</legend><div id="condPick" class="acc-checks"></div></fieldset>
+    <fieldset class="field acc-pick"><legend>Voices</legend><div id="voicePick" class="acc-checks"></div></fieldset>
+    <div class="row">
+      <button class="primary grow" id="capRun">Run the caption test</button>
+      <button class="secondary" id="capStop" hidden>Stop</button>
+    </div>
+    <div class="acc-progress" id="capProg" hidden><div></div></div>
+    <p class="say-heard acc-now" id="capNow" aria-live="polite"></p>
+    <div id="capOut"></div>
+  </section>
+
+  <section class="lab-card" aria-labelledby="hFair">
+    <h2 id="hFair">2. Fair to every voice?</h2>
+    <p class="hint">Speech AI is often worse for some voices and accents than others. The test voices are computer voices: three American English voices, and two Chinese voices reading English, which stand in for an accent. They are not real people, so add real voices: each person reads the ten sentences once, and the next caption test includes them.</p>
+    <div id="fairOut"><p class="hint">Run the caption test to see this.</p></div>
+    <h3 class="acc-sub">Add a voice</h3>
+    <label class="field"><span>Speaker code (not a name)</span><input id="recCode" type="text" value="S1" maxlength="10" autocomplete="off"></label>
+    <p class="label">Read this out loud</p>
+    <p class="say-target" id="recTarget"></p>
+    <div class="row">
+      <button class="primary grow" id="recBtn">Record this sentence</button>
+      <button class="secondary" id="recSkip" aria-label="Next sentence">›</button>
+    </div>
+    <p class="say-result" id="recNote" aria-live="polite"></p>
+  </section>
+
+  <section class="lab-card" aria-labelledby="hLive">
+    <h2 id="hLive">3. The speech service, out loud</h2>
+    <p class="hint">The app's normal captions use the browser's speech service, which only listens to the microphone. This plays the recordings out loud through the speakers and lets it listen, like a person talking. Use a quiet room, turn the volume up, and keep the microphone near the speaker. Takes about 2 minutes.</p>
+    <button class="primary" id="liveRun">Play the sentences out loud</button>
+    <p class="say-heard acc-now" id="liveNow" aria-live="polite"></p>
+    <div id="liveOut"></div>
+  </section>
+
+  <section class="lab-card" aria-labelledby="hSnd">
+    <h2 id="hSnd">4. Sound alerts</h2>
+    <p class="hint">The sound AI (YAMNet, 521 kinds of sound) and the app's alert rules listen to test sounds. "Caught" means the right alert went off; "false alerts" count alerts during sounds that should not set anything off: talking, fan noise and music. The built-in test sounds are made by this page (a smoke alarm's beep pattern, a doorbell, knocking, a siren, a car horn), so also add real recordings below.</p>
+    <label class="field"><span>Add real recordings (WAV, MP3 or M4A)</span><input type="file" id="sndFiles" accept="audio/*" multiple></label>
+    <label class="field"><span>They are</span><select id="sndLabel"></select></label>
+    <p class="hint" id="sndAdded"></p>
+    <button class="primary" id="sndRun">Run the sound test</button>
+    <div class="acc-progress" id="sndProg" hidden><div></div></div>
+    <div id="sndOut"></div>
+  </section>
+
+  <section class="lab-card" aria-labelledby="hDl">
+    <h2 id="hDl">Keep the results</h2>
+    <p class="hint">Every recording and what the AI made of it, for your report.</p>
+    <div class="row">
+      <button class="secondary grow" id="csvBtn" disabled>Download the results (CSV)</button>
+      <button class="secondary grow" id="jsonBtn" disabled>Download the summary (JSON)</button>
+    </div>
+  </section>
+
+  <p class="hint acc-foot">Test recordings: Windows text-to-speech voices made with <code>tools/make-eval-voices.ps1</code>. Speech model: Whisper tiny (OpenAI), run with transformers.js. Sound model: YAMNet (Google), run with MediaPipe. <a href="test.html">Field test with real people</a> · <a href="pitch.html">Project page</a> · <a href="./">Open the app</a></p>
+</main>
+<script type="module" src="accuracy.js"></script>
+</body>
+</html>

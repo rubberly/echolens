@@ -115,13 +115,15 @@
         <a href="#homeWhat" class="home-link">What it does</a>
         <a href="#homePrivacy" class="home-link">Privacy</a>
         <a href="pitch.html" class="home-link">The project</a>
+        <button class="home-link home-lang" data-ui-lang="es" lang="es" data-no-i18n>Español</button>
+        <button class="home-link home-lang" data-ui-lang="en" lang="en" data-no-i18n>English</button>
         <button class="home-open" data-next>Open the app</button>
       </nav>
 
       <div class="home-hero">
         <div class="home-copy">
           <p class="home-eyebrow">For deaf and hard-of-hearing people</p>
-          <h1 id="wTitle">Captions for the room you're in.</h1>
+          <h1 id="wTitle" data-i18n-whole>Captions for the room you're in.</h1>
           <p class="lead">Put your phone near whoever is talking and read what they say, with their name next to it. If the doorbell goes, an alarm sounds or someone says your name, the phone buzzes and flashes.</p>
           <div class="home-ctas">
             <button class="primary" data-next>Set it up</button>
@@ -248,9 +250,10 @@
     </div>
     <div class="row">
       <button class="secondary grow" id="recapCopy">Copy</button>
+      <button class="secondary grow" id="recapNotes">Save class notes</button>
       <button class="primary grow" data-close>Back to captions</button>
     </div>
-    <p class="hint">Made on this phone from the captions: the questions, plans and lines that matter most. Check anything important with the person.</p>
+    <p class="hint">Made on this phone from the captions: the questions, plans and lines that matter most. Check anything important with the person. Class notes save the recap and every line as a page you can keep or print.</p>
   </div>
 </dialog>
 
@@ -323,6 +326,16 @@
         <option value="zh-CN">中文 (普通话)</option><option value="ja-JP">日本語</option><option value="ko-KR">한국어</option>
       </select>
     </label>
+    <label class="field"><span>Translate captions into</span>
+      <select id="transSelect">
+        <option value="">Don't translate</option>
+        <option value="en">English</option><option value="es">Español</option><option value="fr">Français</option>
+        <option value="pt">Português</option><option value="de">Deutsch</option><option value="it">Italiano</option>
+        <option value="zh">中文</option><option value="vi">Tiếng Việt</option><option value="ko">한국어</option>
+        <option value="ja">日本語</option><option value="ar">العربية</option><option value="hi">हिन्दी</option><option value="ru">Русский</option>
+      </select>
+    </label>
+    <p class="hint" id="transNote" role="status" aria-live="polite"></p>
     <div class="field"><span>Where speech becomes words</span>
       <div class="segmented" role="radiogroup" aria-label="Where speech becomes words">
         <button role="radio" data-engine-pick="browser">Speech service</button>
@@ -397,6 +410,9 @@
 
     <h3>Phone</h3>
     <div class="group">
+    <label class="field"><span>App language</span>
+      <select id="uiLangSelect"><option value="en">English</option><option value="es">Español</option></select>
+    </label>
     <label class="toggle"><input type="checkbox" id="optAwake"><span>Keep the screen on while listening</span></label>
     <label class="toggle"><input type="checkbox" id="optHistory"><span>Save conversations on this phone</span></label>
     <p class="hint">Off unless you turn it on. Saved conversations never leave this phone.</p>
@@ -410,6 +426,7 @@
       <button class="secondary" id="replayWelcome">Open the home page</button>
       <a class="secondary lab-link" href="pitch.html">Project page (for judges and visitors)</a>
       <a class="secondary lab-link" href="test.html">Field test: measure how well it works</a>
+      <a class="secondary lab-link" href="accuracy.html">Accuracy lab: words right, fairness, alerts</a>
       <a class="secondary lab-link" href="lab.html">Training lab (for building the product)</a>
       <button class="danger" id="eraseAll">Erase everything EchoLens saved</button>
     </div>

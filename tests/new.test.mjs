@@ -1,0 +1,84 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { wordErrors, evalWords, mixAtSnr, summarizeAccuracy, summarizeAlerts, accuracyCSV, needsTranslation, baseLang, recap, DEFAULT_SETTINGS } from '../core.js';
+import { classNotesHTML, classNotesText, notesFileName } from '../notes.js';
+
+test('word error rate: swaps, missing and extra words', () => {
+  assert.deepEqual(wordErrors('The bus leaves at noon.', 'The bus leaves at noon'), { errors: 0, words: 5, wer: 0 });
+  assert.equal(wordErrors('The bus leaves at noon.', 'the bus leave at noon').errors, 1, 'one swap');
+  assert.equal(wordErrors('The bus leaves at noon.', 'the bus at noon').errors, 1, 'one missing');
+  assert.equal(wordErrors('The bus leaves at noon.', 'oh the bus leaves at noon today').errors, 2, 'two extra');
+  assert.equal(wordErrors('Ready in ten minutes', 'ready in 10 minutes').errors, 0, 'digits count as words');
+  assert.equal(wordErrors('Hello there', '').errors, 2, 'nothing heard');
+  assert.deepEqual(evalWords("It's COLD, isn't it?"), ["it's", 'cold', "isn't", 'it']);
+});
+
+test('noise is mixed at the asked level and never clips', () => {
+  const speech = Float32Array.from({ length: 1600 }, (_, i) => Math.sin(i / 5) * 0.2);
+  const noise = Float32Array.from({ length: 400 }, (_, i) => (i % 2 ? 1 : -1) * 0.3);
+  const mixed = mixAtSnr(speech, noise, 0);
+  const rms = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
+  const left = mixed.map((v, i) => v - speech[i]);
+  assert.ok(Math.abs(rms(left) - rms(speech)) < 0.02, '0 dB: noise as loud as speech');
+  assert.ok(Math.max(...mixAtSnr(speech, noise, -20).map(Math.abs)) <= 0.9901);
+});
+
+test('accuracy summary: by room, by voice, the gap and the speed', () => {
+  const rows = [
+    { voice: 'a', cond: 'quiet', errors: 0, words: 10, ms: 500, seconds: 2 },
+    { voice: 'b', cond: 'quiet', errors: 2, words: 10, ms: 700, seconds: 2 },
+    { voice: 'a', cond: 'crowd', errors: 1, words: 10, ms: 600, seconds: 2 },
+    { voice: 'b', cond: 'crowd', errors: 5, words: 10, ms: 900, seconds: 2 },
+  ];
+  const s = summarizeAccuracy(rows, [{ id: 'a', label: 'Voice A' }, { id: 'b', label: 'Voice B' }]);
+  assert.equal(s.accuracy, 80);
+  assert.deepEqual(s.byCond.map(g => [g.id, g.accuracy]), [['quiet', 90], ['crowd', 70]]);
+  assert.deepEqual(s.byVoice.map(g => [g.label, g.accuracy]), [['Voice A', 95], ['Voice B', 65]]);
+  assert.equal(s.gap.points, 30);
+  assert.equal(s.gap.worst.label, 'Voice B');
+  assert.equal(s.delayMs, 650);
+  assert.equal(s.speed, 3);
+  assert.equal(summarizeAccuracy([]).accuracy, null);
+});
+
+test('sound alert summary: caught, wrong alerts and false alerts', () => {
+  const s = summarizeAlerts([
+    { target: 'alarm', fired: ['alarm'] }, { target: 'alarm', fired: [] }, { target: 'doorbell', fired: ['doorbell', 'phone'] },
+    { target: 'none', fired: [], seconds: 30 }, { target: 'none', fired: ['dog'], seconds: 30 },
+  ]);
+  assert.equal(s.catchRate, 67);
+  assert.deepEqual(s.byType.alarm, { n: 2, caught: 1 });
+  assert.equal(s.wrongType, 1);
+  assert.equal(s.falseAlerts, 1);
+  assert.equal(s.negMinutes, 1);
+  assert.match(accuracyCSV([{ voice: 'a', cond: 'quiet', said: 'Say "hi"', heard: 'hi', errors: 1, words: 2 }]), /"Say ""hi"""/);
+});
+
+test('translation only between different languages', () => {
+  assert.equal(needsTranslation('en-US', 'en'), false);
+  assert.equal(needsTranslation('es-MX', 'en'), true);
+  assert.equal(needsTranslation('en-US', ''), false);
+  assert.equal(baseLang('zh-CN'), 'zh');
+  assert.equal(DEFAULT_SETTINGS.translateTo, '', 'off unless chosen');
+});
+
+test('class notes: recap first, then every line, safely escaped', () => {
+  const lines = [
+    { text: 'Okay everyone, the science fair is next Friday at six.', at: Date.UTC(2026, 11, 14, 15, 0), from: 'Ms. Park' },
+    { text: 'Sam, can you bring the poster?', at: Date.UTC(2026, 11, 14, 15, 1), from: 'Ms. Park' },
+    { tag: true, text: 'laughter', at: Date.UTC(2026, 11, 14, 15, 2) },
+    { text: 'Yes, I will.', at: Date.UTC(2026, 11, 14, 15, 2), you: true },
+    { text: '<script>alert(1)</script> is not code', at: Date.UTC(2026, 11, 14, 15, 3), from: 'Jordan' },
+  ];
+  const r = recap(lines, { names: ['Sam'] });
+  const html = classNotesHTML({ lines, r, at: lines[0].at });
+  assert.match(html, /^<!DOCTYPE html>/);
+  assert.match(html, /Questions asked/);
+  assert.match(html, /bring the poster/);
+  assert.match(html, /Dates, times and things to bring/);
+  assert.match(html, /\[laughter\]/);
+  assert.match(html, /<b>Me<\/b>Yes, I will\./);
+  assert.ok(!html.includes('<script>alert'), 'caption text is escaped');
+  assert.match(classNotesText({ lines, r }), /Everything that was said:[\s\S]*Ms\. Park: Sam, can you bring the poster\?/);
+  assert.match(notesFileName(new Date(2026, 11, 14, 9, 5).getTime()), /^EchoLens notes 2026-12-14 0905\.html$/);
+});

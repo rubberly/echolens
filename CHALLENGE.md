@@ -29,6 +29,7 @@ Links for the PDF:
 - 20-second demo: https://rubberly.github.io/echolens/?demo=1
 - Project page: https://rubberly.github.io/echolens/pitch.html
 - Field test: https://rubberly.github.io/echolens/test.html
+- Accuracy lab (words right, fairness across voices, alert catch rate): https://rubberly.github.io/echolens/accuracy.html
 - Speech practice: https://rubberly.github.io/echolens/speak.html
 
 ## Three things no other caption app does together
@@ -77,3 +78,11 @@ Links for the PDF:
 - Judge question practice: https://rubberly.github.io/echolens/qa.html
 - App screenshots for the PDF and slides: `media/screen-link.jpg`, `media/screen-recap.jpg`, `media/screen-private.jpg`.
 - Field-test results reach the pitch page and the report through "Send results to the site" on the field test page.
+
+## Added December 13, 2026: going past the requirements
+
+- **Accuracy lab** (accuracy.html): Whisper scored on 50 recordings with known words (10 sentences × 5 voices) in three rooms (quiet, fan noise at 10 dB, other people talking at 5 dB), as word accuracy (100% minus word error rate). Also time to caption, a sound-alert test (catch rate, false alerts) and an out-loud test of the browser speech service. Results download as CSV/JSON; the last full run (media/eval/results.json) shows on the project page. Use it in the "Use of AI and validation" section, next to the field test with real people.
+- **Fairness check**: the same test by voice, with the gap between the best and worst voice. The test voices are computer voices (two Chinese voices reading English stand in for an accent); record real testers in "Add a voice" and report their numbers too.
+- **Translate captions** (Settings → Translate captions into): Chrome's built-in translator, on the device. The translation is the caption; the original is shown small under it. Needs Chrome or Edge 138+ on a computer.
+- **Class notes** (Catch me up → Save class notes): the recap and every line as a page to keep or print.
+- **Spanish screens** (Settings → App language, or "Español" on the home page). Captions are never changed.

@@ -1,0 +1,101 @@
+{
+ "at": "2026-12-14T02:23:37.826Z",
+ "device": "Chrome on a Windows laptop (processor only)",
+ "captions": {
+  "n": 150,
+  "accuracy": 90,
+  "byCond": [
+   {
+    "id": "quiet",
+    "n": 50,
+    "accuracy": 97,
+    "label": "Quiet room"
+   },
+   {
+    "id": "noise",
+    "n": 50,
+    "accuracy": 97,
+    "label": "Fan or traffic noise"
+   },
+   {
+    "id": "crowd",
+    "n": 50,
+    "accuracy": 75,
+    "label": "Other people talking"
+   }
+  ],
+  "byVoice": [
+   {
+    "id": "david",
+    "n": 30,
+    "accuracy": 94,
+    "label": "David (US English, male)"
+   },
+   {
+    "id": "zira",
+    "n": 30,
+    "accuracy": 91,
+    "label": "Zira (US English, female)"
+   },
+   {
+    "id": "mark",
+    "n": 30,
+    "accuracy": 97,
+    "label": "Mark (US English, male)"
+   },
+   {
+    "id": "huihui",
+    "n": 30,
+    "accuracy": 84,
+    "label": "Huihui (Chinese voice reading English, female)"
+   },
+   {
+    "id": "kangkang",
+    "n": 30,
+    "accuracy": 82,
+    "label": "Kangkang (Chinese voice reading English, male)"
+   }
+  ],
+  "gap": {
+   "best": {
+    "id": "mark",
+    "n": 30,
+    "accuracy": 97,
+    "label": "Mark (US English, male)"
+   },
+   "worst": {
+    "id": "kangkang",
+    "n": 30,
+    "accuracy": 82,
+    "label": "Kangkang (Chinese voice reading English, male)"
+   },
+   "points": 15
+  },
+  "delayMs": 3630,
+  "speed": 0.6
+ },
+ "sounds": {
+  "caught": 3,
+  "positives": 12,
+  "catchRate": 25,
+  "byType": {
+   "alarm": {
+    "n": 4,
+    "caught": 1
+   },
+   "doorbell": {
+    "n": 4,
+    "caught": 0
+   },
+   "siren": {
+    "n": 4,
+    "caught": 2
+   }
+  },
+  "wrongType": 0,
+  "falseAlerts": 1,
+  "negatives": 6,
+  "negMinutes": 0.3
+ },
+ "soundsNote": "Test sounds are made by the page, not real recordings."
+}

@@ -285,6 +285,9 @@ if (!process.env.BASE_URL) {
   check('…then plans and times, then the main points (no filler)', /Plans, times[^]*Friday at 6 pm[^]*Main points[^]*three photos/i.test(body) && !/Um yeah/.test(body));
   check('…with how long and what it was about', /6 lines in about 1 min · about experiment/.test(await text(page, '#recapMeta')), await text(page, '#recapMeta'));
   await shot(page, '51-catch-up');
+  await page.click('#recapNotes'); await sleep(300);
+  const notes = await page.evaluate(() => window.__echoLastNotes);
+  check('class notes: one tap saves the recap and every line as a page', notes && /Questions asked[^]*poster board[^]*Everything that was said[^]*Um yeah/.test(notes.html) && /Saved to Downloads/.test(await text(page, '#recapNotes')));
   await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
   const ax = await page.evaluate(async () => (await window.axe.run(document.getElementById('recapDlg'), { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => `${v.id}: ${v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
   check('no WCAG AA problems in catch me up', ax.length === 0, ax.join(' | '));
@@ -350,6 +353,55 @@ if (!process.env.BASE_URL) {
   check('leaving the room tells the other phone', await waitFor(teacher, () => /Waiting for other phones/.test(document.getElementById('linkPeers').textContent) || window.__echo.room.peers.size === 0, 5000));
   check('no JavaScript errors (link phones)', [...teacher.errors, ...student.errors].filter(e => !noise(e)).length === 0, [...teacher.errors, ...student.errors].join(' | '));
   await ctx.close();
+}
+
+// translated captions, Spanish screens and the accuracy lab
+{
+  const page = await newPage(390, 844, true);
+  await page.evaluateOnNewDocument(() => {
+    window.Translator = { availability: async () => 'available', create: async () => ({ translate: async t => 'EN: ' + t }) };
+  });
+  await page.goto(BASE + '?nosw=1', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => localStorage.setItem('echolens.settings', JSON.stringify({ onboarded: true, language: 'es-MX', translateTo: 'en' })));
+  await page.reload({ waitUntil: 'networkidle0' });
+  await page.evaluate(() => window.__echo.onFinal('La feria de ciencias es el viernes.', 0.9));
+  check('translate captions: the translation is the caption, the original sits under it',
+    await waitFor(page, () => { const l = document.querySelector('#lines .line:last-child'); return l && /^EN: La feria/.test(l.querySelector('.txt').textContent) && /La feria de ciencias/.test(l.querySelector('.orig').textContent); }, 5000));
+  await page.evaluate(() => localStorage.setItem('echolens.settings', JSON.stringify({ onboarded: true, uiLang: 'es' })));
+  await page.reload({ waitUntil: 'networkidle0' }); await sleep(500);
+  const lbl = await page.$eval('#settingsBtn', e => e.getAttribute('aria-label'));
+  check('Spanish screens: the app\'s own buttons are in Spanish', /Ajustes/.test(lbl), lbl);
+  await page.evaluate(() => window.__echo.onFinal('Hello, the bus leaves at noon.', 0.9));
+  check('…but the captions stay exactly as people said them', /Hello, the bus leaves at noon/.test(await text(page, '#lines')));
+  await page.goto(BASE + '?nosw=1&home=1', { waitUntil: 'networkidle0' }); await sleep(600);
+  check('…and the home page is in Spanish, with a button back to English', !/Captions for the room/.test(await text(page, '#wTitle')) && await visible(page, '.home-lang[data-ui-lang="en"]'), await text(page, '#wTitle'));
+  check('no JavaScript errors (translation, Spanish)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  await page.ctx.close();
+
+  const acc = await newPage(1200, 900, false);
+  await acc.evaluateOnNewDocument(() => {
+    window.__echoFakeASR = async () => 'the bus to the library leaves at noon';
+    window.__echoFakeYamnet = (x) => [{ classifications: [{ categories: [{ categoryName: x.some(v => Math.abs(v) > 0.3) ? 'Smoke detector, smoke alarm' : 'Silence', score: 0.9 }] }] }];
+  });
+  await acc.goto(BASE + 'accuracy.html', { waitUntil: 'networkidle0' });
+  check('accuracy lab: opens with the 50 test recordings and the last saved run', await waitFor(acc, () => window.__accReady, 10000) && /50 test recordings/.test(await text(acc, '#accStatus')) && await visible(acc, '#accSaved'));
+  await acc.click('#capRun');
+  check('accuracy lab: the caption test scores every recording in every room', await waitFor(acc, () => /done: 150 recordings/.test(document.getElementById('accStatus').textContent), 120000), await text(acc, '#accStatus'));
+  check('…with word accuracy by room and by voice, and the fairness gap', (await acc.$$('#capOut .acc-bar')).length === 3 && (await acc.$$('#fairOut .acc-bar')).length === 5 && /Gap|within/.test(await text(acc, '#fairOut')));
+  await acc.click('#sndRun');
+  check('accuracy lab: the sound test counts catches and false alerts', await waitFor(acc, () => /Sound test done/.test(document.getElementById('accStatus').textContent), 60000) && /caught/.test(await text(acc, '#sndOut')));
+  check('…and the results can be downloaded', !(await acc.$eval('#csvBtn', e => e.disabled)));
+  await acc.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+  const ax = await acc.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => `${v.id}: ${v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
+  check('no WCAG AA problems in the accuracy lab', ax.length === 0, ax.join(' | '));
+  await shot(acc, '80-accuracy');
+  check('no JavaScript errors (accuracy lab)', acc.errors.filter(e => !noise(e)).length === 0, acc.errors.join(' | '));
+  await acc.ctx.close();
+
+  const pitch = await newPage(1280, 900, false);
+  await pitch.goto(BASE + 'pitch.html', { waitUntil: 'networkidle0' });
+  check('project page: shows the measured accuracy, by room and by voice', await waitFor(pitch, () => document.querySelectorAll('#measured .acc-bar').length >= 8, 8000));
+  await pitch.ctx.close();
 }
 
 const failed = results.filter(r => !r.ok);

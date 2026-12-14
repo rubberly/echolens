@@ -27,6 +27,8 @@ export const DEFAULT_SETTINGS = {
   feelStyle: 'taps',       // taps: one tap per word | voice: buzz the whole time their voice hums
   engine: 'browser',       // browser: the browser's speech service | phone: private captions (Whisper on the phone)
   myName: '',              // your name on linked phones
+  translateTo: '',         // show captions in this language too ('' = off); translated on the device
+  uiLang: '',              // the app's own screens: '' = the phone's language, 'en' or 'es'
   alertTypes: {
     alarm: true, siren: true, glass: true, doorbell: true, baby: true,
     name: true, phone: true, dog: true, water: false, speech: false, loud: true,
@@ -1344,3 +1346,84 @@ export function roomLineAction(recent, incoming, windowMs = 6000) {
   // the phone next to the talker hears them louder, and usually gets the words right
   return (incoming.level || 0) > (twin.level || 0) ? { action: 'replace', twin } : { action: 'skip', twin };
 }
+
+// ---------- Accuracy lab (accuracy.html): measure the AI on known recordings ----------
+// Word error rate: the fewest word swaps, missing words and extra words that turn what was heard
+// into what was said, divided by the number of words said. Numbers written as digits count as words.
+const NUM_WORDS = { '0': 'zero', '1': 'one', '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine', '10': 'ten', '12': 'twelve' };
+export function evalWords(text) {
+  return String(text || '').split(/[\s\-]+/).map(normalize).filter(Boolean).map(w => NUM_WORDS[w] || w);
+}
+export function wordErrors(said, heard) {
+  const r = evalWords(said), h = evalWords(heard);
+  const d = Array.from({ length: r.length + 1 }, (_, i) => [i, ...new Array(h.length).fill(0)]);
+  for (let j = 1; j <= h.length; j++) d[0][j] = j;
+  for (let i = 1; i <= r.length; i++) {
+    for (let j = 1; j <= h.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (r[i - 1] === h[j - 1] ? 0 : 1));
+    }
+  }
+  const errors = d[r.length][h.length];
+  return { errors, words: r.length, wer: r.length ? errors / r.length : 0 };
+}
+
+// Lays noise under speech so the speech is snrDb louder than the noise (0 dB: just as loud).
+export function mixAtSnr(speech, noise, snrDb) {
+  const rms = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / Math.max(1, x.length)) || 1e-9;
+  const gain = rms(speech) / (rms(noise) * Math.pow(10, snrDb / 20));
+  const out = new Float32Array(speech.length);
+  for (let i = 0; i < speech.length; i++) out[i] = speech[i] + noise[i % noise.length] * gain;
+  let peak = 0;
+  for (const v of out) peak = Math.max(peak, Math.abs(v));
+  if (peak > 0.99) for (let i = 0; i < out.length; i++) out[i] *= 0.99 / peak;
+  return out;
+}
+
+export const EVAL_CONDITIONS = [
+  { id: 'quiet', label: 'Quiet room', snr: null },
+  { id: 'noise', label: 'Fan or traffic noise', snr: 10, noise: 'pink' },
+  { id: 'crowd', label: 'Other people talking', snr: 5, noise: 'babble' },
+];
+
+// rows: { voice, cond, errors, words, ms, seconds } → word accuracy (1 - WER, %) overall, by room and by voice
+export function summarizeAccuracy(rows, voices = []) {
+  const acc = xs => { const w = xs.reduce((a, r) => a + r.words, 0); return w ? Math.max(0, Math.round((1 - xs.reduce((a, r) => a + r.errors, 0) / w) * 100)) : null; };
+  const group = (key, ids) => ids.map(id => { const xs = rows.filter(r => r[key] === id); return { id, n: xs.length, accuracy: acc(xs) }; }).filter(g => g.n);
+  const byCond = group('cond', EVAL_CONDITIONS.map(c => c.id)).map(g => ({ ...g, label: EVAL_CONDITIONS.find(c => c.id === g.id).label }));
+  const voiceIds = [...new Set([...voices.map(v => v.id), ...rows.map(r => r.voice)])];
+  const byVoice = group('voice', voiceIds).map(g => ({ ...g, label: (voices.find(v => v.id === g.id) || {}).label || g.id }));
+  const ranked = byVoice.filter(v => v.accuracy !== null).sort((a, b) => b.accuracy - a.accuracy);
+  const gap = ranked.length >= 2 ? { best: ranked[0], worst: ranked[ranked.length - 1], points: ranked[0].accuracy - ranked[ranked.length - 1].accuracy } : null;
+  const timed = rows.filter(r => r.ms > 0);
+  const median = xs => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  return {
+    n: rows.length, accuracy: acc(rows), byCond, byVoice, gap,
+    delayMs: median(timed.map(r => r.ms)) === null ? null : Math.round(median(timed.map(r => r.ms))),
+    speed: timed.length ? Math.round(timed.reduce((a, r) => a + r.seconds, 0) / (timed.reduce((a, r) => a + r.ms, 0) / 1000) * 10) / 10 : null,
+  };
+}
+
+// Sound-alert trials: { target: 'alarm' | ... | 'none', fired: [types], seconds }
+export function summarizeAlerts(trials) {
+  const pos = trials.filter(t => t.target !== 'none'), neg = trials.filter(t => t.target === 'none');
+  const byType = {};
+  for (const t of pos) { const b = byType[t.target] || (byType[t.target] = { n: 0, caught: 0 }); b.n++; if (t.fired.includes(t.target)) b.caught++; }
+  const wrong = pos.filter(t => t.fired.some(f => f !== t.target)).length;
+  const falseAlerts = neg.reduce((a, t) => a + t.fired.length, 0);
+  const negSeconds = neg.reduce((a, t) => a + (t.seconds || 0), 0);
+  return {
+    caught: pos.filter(t => t.fired.includes(t.target)).length, positives: pos.length,
+    catchRate: pos.length ? Math.round(pos.filter(t => t.fired.includes(t.target)).length / pos.length * 100) : null,
+    byType, wrongType: wrong, falseAlerts, negatives: neg.length, negMinutes: Math.round(negSeconds / 6) / 10,
+  };
+}
+export function accuracyCSV(rows) {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  return ['kind,voice,room,said,heard,errors,words,ms,seconds,target,fired',
+    ...rows.map(r => [r.kind || 'caption', r.voice, r.cond, q(r.said), q(r.heard), r.errors, r.words, r.ms, r.seconds, r.target, q((r.fired || []).join(' '))].map(v => v ?? '').join(','))].join('\n');
+}
+
+// ---------- Translate captions ----------
+// Only when the two languages differ: 'en-US' and 'en' are the same language.
+export function baseLang(tag) { return String(tag || '').slice(0, 2).toLowerCase(); }
+export function needsTranslation(from, to) { return !!to && baseLang(from) !== baseLang(to); }

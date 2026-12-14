@@ -95,3 +95,7 @@ footer.wrap { padding: 30px 22px 50px; font-size: 15px; }
 .qrs img { border-radius: 6px; }
 .placeholder { border-radius: 8px; }
 .quotes blockquote { border-left-color: var(--accent); }
+/* measured accuracy */
+.measured-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 40px; }
+@media (max-width: 760px) { .measured-two { grid-template-columns: 1fr; } }
+.pitch .acc-bar-label { color: var(--muted); }

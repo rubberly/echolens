@@ -6,7 +6,9 @@ import {
   VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink,
   soundDirection, directionWords, DirectionTrack, NIGHT_SOUNDS, nightStage,
   recap, recapText, makeRoomCode, parseRoomCode, roomLineAction, sameSpeech, capitalize,
+  baseLang, needsTranslation,
 } from './core.js';
+import { classNotesHTML, classNotesText, notesFileName } from './notes.js';
 import { PrivateASR } from './private-asr.js';
 import { RoomLink } from './room.js';
 
@@ -26,6 +28,10 @@ function loadJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch
 function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode or full */ } }
 let S = mergeSettings(loadJSON(KEY));
 function save() { saveJSON(KEY, S); }
+// The app's own screens in Spanish: picked in Settings, or the phone's language when it's Spanish
+function uiLang() { return S.uiLang || (/^es/i.test(navigator.language || '') ? 'es' : 'en'); }
+const translator = { obj: null, key: '' }; // set up by setupTranslator() below
+if (uiLang() === 'es') import('./i18n.js').then(m => m.startSpanish()).catch(() => {});
 
 const transcript = new Transcript();
 const alerter = new SoundAlerter();
@@ -156,14 +162,17 @@ function fillLineEl(p, line) {
     meta.appendChild(arrow);
   }
   const txt = el('span', 'txt');
+  const shown = !line.you && line.trans && translator.obj ? line.trans : line.text;
   if (line.you) txt.textContent = line.text;
   else {
-    for (const part of highlightParts(line.text, activeNames())) {
+    for (const part of highlightParts(shown, activeNames())) {
       if (part.name) txt.appendChild(el('mark', 'name-hit', part.text));
       else txt.appendChild(document.createTextNode(part.text));
     }
   }
   p.appendChild(txt);
+  if (shown !== line.text) { const o = el('span', 'orig', line.text); o.lang = baseLang(S.language); p.appendChild(o); txt.lang = baseLang(S.translateTo); }
+  if (!line.you && translator.obj && line.transOf !== line.text) translateLine(line, p);
   const tone = !line.you && S.voiceTone ? line.tone || '' : '';
   p.classList.toggle('loud', tone === 'loud');
   p.classList.toggle('quiet', tone === 'quiet');
@@ -1029,6 +1038,8 @@ function openSettings() {
   $('sizePreview').style.fontWeight = S.boldText ? '700' : '400';
   document.querySelectorAll('[data-theme-pick]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.themePick === S.theme)));
   $('langSelect').value = S.language;
+  $('transSelect').value = S.translateTo;
+  $('uiLangSelect').value = uiLang();
   for (const [id, key] of [['optCaptions', 'captions'], ['optTags', 'soundTags'], ['optUnsure', 'showUnsure'], ['optBold', 'boldText'],
     ['optSound', 'soundAlerts'], ['optVibrate', 'vibrate'], ['optFlash', 'flash'], ['optTorch', 'torch'],
     ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optVoices', 'voices']]) $(id).checked = !!S[key];
@@ -1084,10 +1095,53 @@ document.querySelectorAll('[data-theme-pick]').forEach(b => b.addEventListener('
   document.querySelectorAll('[data-theme-pick]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
 }));
 $('langSelect').addEventListener('change', (e) => {
-  S.language = e.target.value; save();
+  S.language = e.target.value; save(); setupTranslator(true);
   if (state.recog) { try { state.recog.abort(); } catch { /* it restarts with the new language */ } }
   if (state.asrOn) startPrivate(); // the right model for the new language
 });
+$('transSelect').addEventListener('change', (e) => { S.translateTo = e.target.value; save(); setupTranslator(true); });
+$('uiLangSelect').addEventListener('change', (e) => { S.uiLang = e.target.value; save(); location.reload(); });
+document.querySelectorAll('[data-ui-lang]').forEach(b => b.addEventListener('click', () => { S.uiLang = b.dataset.uiLang; save(); location.reload(); }));
+
+// ---------- Translate captions (Chrome's built-in translator, on the device) ----------
+function transNote(text) { $('transNote').textContent = text; }
+async function setupTranslator(gesture = false) {
+  const from = baseLang(S.language), to = baseLang(S.translateTo);
+  if (!needsTranslation(S.language, S.translateTo)) {
+    const had = !!translator.obj; translator.obj = null; translator.key = '';
+    transNote(S.translateTo ? 'People are already speaking that language: nothing to translate.' : '');
+    if (had) rerenderLines();
+    return;
+  }
+  const key = from + '>' + to;
+  if (translator.obj && translator.key === key) return;
+  translator.obj = null;
+  const T = window.Translator;
+  if (!T) { transNote('Translating needs Chrome or Edge on a computer (version 138 or newer). Captions still work in the language people speak.'); return; }
+  let a = 'unavailable';
+  try { a = await T.availability({ sourceLanguage: from, targetLanguage: to }); } catch { /* treated as unavailable */ }
+  if (a === 'unavailable') { transNote('This browser can\'t translate between those two languages yet.'); return; }
+  if (a !== 'available' && !gesture) { transNote('Pick the language again here to download the translator.'); return; }
+  transNote(a === 'available' ? 'Starting the translator…' : 'Downloading the translator to this device…');
+  try {
+    const t = await T.create({ sourceLanguage: from, targetLanguage: to, monitor(m) {
+      m.addEventListener('downloadprogress', e => transNote(`Downloading the translator: ${Math.round((e.loaded || 0) * 100)}%`));
+    } });
+    translator.obj = t; translator.key = key;
+    transNote('Translating on this device. The words don\'t leave the phone. The original is shown small under each line.');
+    rerenderLines();
+  } catch (err) { transNote('The translator couldn\'t start: ' + (err && err.message || 'unknown error')); }
+}
+async function translateLine(line, p) {
+  const t = translator.obj, text = line.text;
+  line.transOf = text;
+  try { line.trans = await t.translate(text); } catch { line.trans = ''; return; }
+  if (t !== translator.obj || line.text !== text) return;
+  if (p.isConnected) fillLineEl(p, line);
+  renderF2F();
+}
+setupTranslator(false);
+
 function bindToggle(id, key, after) {
   $(id).addEventListener('change', (e) => { S[key] = e.target.checked; save(); if (after) after(); setStatus(); });
 }
@@ -1564,6 +1618,19 @@ $('recapAIBtn').addEventListener('click', async () => {
   $('recapAIBtn').disabled = false;
 });
 $('recapBtn').addEventListener('click', () => openRecap());
+$('recapNotes').addEventListener('click', () => {
+  const lines = recapLines.length ? recapLines : transcript.lines;
+  const r = recap(lines, { names: activeNames(), who: recapWho });
+  const html = classNotesHTML({ lines, r, who: recapWho });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  a.download = notesFileName();
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  $('recapNotes').textContent = 'Saved to Downloads';
+  setTimeout(() => { $('recapNotes').textContent = 'Save class notes'; }, 2500);
+  window.__echoLastNotes = { html, text: classNotesText({ lines, r, who: recapWho }) }; // for the browser checks
+});
 $('recapCopy').addEventListener('click', async () => {
   const text = recapText(recap(recapLines, { names: activeNames(), who: recapWho }), recapWho);
   try { await navigator.clipboard.writeText(text); $('recapCopy').textContent = 'Copied'; } catch { $('recapCopy').textContent = 'Couldn\'t copy'; }

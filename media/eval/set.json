@@ -1,0 +1,277 @@
+{
+ "voices": [
+  {
+   "id": "david",
+   "label": "David (US English, male)"
+  },
+  {
+   "id": "zira",
+   "label": "Zira (US English, female)"
+  },
+  {
+   "id": "mark",
+   "label": "Mark (US English, male)"
+  },
+  {
+   "id": "huihui",
+   "label": "Huihui (Chinese voice reading English, female)"
+  },
+  {
+   "id": "kangkang",
+   "label": "Kangkang (Chinese voice reading English, male)"
+  }
+ ],
+ "clips": [
+  {
+   "voice": "david",
+   "file": "david-1.wav",
+   "text": "The bus to the library leaves at noon."
+  },
+  {
+   "voice": "david",
+   "file": "david-2.wav",
+   "text": "Can you pass me the salt, please?"
+  },
+  {
+   "voice": "david",
+   "file": "david-3.wav",
+   "text": "My sister plays soccer on Saturdays."
+  },
+  {
+   "voice": "david",
+   "file": "david-4.wav",
+   "text": "Turn left at the second light."
+  },
+  {
+   "voice": "david",
+   "file": "david-5.wav",
+   "text": "We need milk, eggs and bread."
+  },
+  {
+   "voice": "david",
+   "file": "david-6.wav",
+   "text": "The meeting moved to Thursday at three."
+  },
+  {
+   "voice": "david",
+   "file": "david-7.wav",
+   "text": "Please close the window, it is cold."
+  },
+  {
+   "voice": "david",
+   "file": "david-8.wav",
+   "text": "Where did you park the car?"
+  },
+  {
+   "voice": "david",
+   "file": "david-9.wav",
+   "text": "Dinner will be ready in ten minutes."
+  },
+  {
+   "voice": "david",
+   "file": "david-10.wav",
+   "text": "The doctor can see you now."
+  },
+  {
+   "voice": "zira",
+   "file": "zira-1.wav",
+   "text": "The bus to the library leaves at noon."
+  },
+  {
+   "voice": "zira",
+   "file": "zira-2.wav",
+   "text": "Can you pass me the salt, please?"
+  },
+  {
+   "voice": "zira",
+   "file": "zira-3.wav",
+   "text": "My sister plays soccer on Saturdays."
+  },
+  {
+   "voice": "zira",
+   "file": "zira-4.wav",
+   "text": "Turn left at the second light."
+  },
+  {
+   "voice": "zira",
+   "file": "zira-5.wav",
+   "text": "We need milk, eggs and bread."
+  },
+  {
+   "voice": "zira",
+   "file": "zira-6.wav",
+   "text": "The meeting moved to Thursday at three."
+  },
+  {
+   "voice": "zira",
+   "file": "zira-7.wav",
+   "text": "Please close the window, it is cold."
+  },
+  {
+   "voice": "zira",
+   "file": "zira-8.wav",
+   "text": "Where did you park the car?"
+  },
+  {
+   "voice": "zira",
+   "file": "zira-9.wav",
+   "text": "Dinner will be ready in ten minutes."
+  },
+  {
+   "voice": "zira",
+   "file": "zira-10.wav",
+   "text": "The doctor can see you now."
+  },
+  {
+   "voice": "mark",
+   "file": "mark-1.wav",
+   "text": "The bus to the library leaves at noon."
+  },
+  {
+   "voice": "mark",
+   "file": "mark-2.wav",
+   "text": "Can you pass me the salt, please?"
+  },
+  {
+   "voice": "mark",
+   "file": "mark-3.wav",
+   "text": "My sister plays soccer on Saturdays."
+  },
+  {
+   "voice": "mark",
+   "file": "mark-4.wav",
+   "text": "Turn left at the second light."
+  },
+  {
+   "voice": "mark",
+   "file": "mark-5.wav",
+   "text": "We need milk, eggs and bread."
+  },
+  {
+   "voice": "mark",
+   "file": "mark-6.wav",
+   "text": "The meeting moved to Thursday at three."
+  },
+  {
+   "voice": "mark",
+   "file": "mark-7.wav",
+   "text": "Please close the window, it is cold."
+  },
+  {
+   "voice": "mark",
+   "file": "mark-8.wav",
+   "text": "Where did you park the car?"
+  },
+  {
+   "voice": "mark",
+   "file": "mark-9.wav",
+   "text": "Dinner will be ready in ten minutes."
+  },
+  {
+   "voice": "mark",
+   "file": "mark-10.wav",
+   "text": "The doctor can see you now."
+  },
+  {
+   "voice": "huihui",
+   "file": "huihui-1.wav",
+   "text": "The bus to the library leaves at noon."
+  },
+  {
+   "voice": "huihui",
+   "file": "huihui-2.wav",
+   "text": "Can you pass me the salt, please?"
+  },
+  {
+   "voice": "huihui",
+   "file": "huihui-3.wav",
+   "text": "My sister plays soccer on Saturdays."
+  },
+  {
+   "voice": "huihui",
+   "file": "huihui-4.wav",
+   "text": "Turn left at the second light."
+  },
+  {
+   "voice": "huihui",
+   "file": "huihui-5.wav",
+   "text": "We need milk, eggs and bread."
+  },
+  {
+   "voice": "huihui",
+   "file": "huihui-6.wav",
+   "text": "The meeting moved to Thursday at three."
+  },
+  {
+   "voice": "huihui",
+   "file": "huihui-7.wav",
+   "text": "Please close the window, it is cold."
+  },
+  {
+   "voice": "huihui",
+   "file": "huihui-8.wav",
+   "text": "Where did you park the car?"
+  },
+  {
+   "voice": "huihui",
+   "file": "huihui-9.wav",
+   "text": "Dinner will be ready in ten minutes."
+  },
+  {
+   "voice": "huihui",
+   "file": "huihui-10.wav",
+   "text": "The doctor can see you now."
+  },
+  {
+   "voice": "kangkang",
+   "file": "kangkang-1.wav",
+   "text": "The bus to the library leaves at noon."
+  },
+  {
+   "voice": "kangkang",
+   "file": "kangkang-2.wav",
+   "text": "Can you pass me the salt, please?"
+  },
+  {
+   "voice": "kangkang",
+   "file": "kangkang-3.wav",
+   "text": "My sister plays soccer on Saturdays."
+  },
+  {
+   "voice": "kangkang",
+   "file": "kangkang-4.wav",
+   "text": "Turn left at the second light."
+  },
+  {
+   "voice": "kangkang",
+   "file": "kangkang-5.wav",
+   "text": "We need milk, eggs and bread."
+  },
+  {
+   "voice": "kangkang",
+   "file": "kangkang-6.wav",
+   "text": "The meeting moved to Thursday at three."
+  },
+  {
+   "voice": "kangkang",
+   "file": "kangkang-7.wav",
+   "text": "Please close the window, it is cold."
+  },
+  {
+   "voice": "kangkang",
+   "file": "kangkang-8.wav",
+   "text": "Where did you park the car?"
+  },
+  {
+   "voice": "kangkang",
+   "file": "kangkang-9.wav",
+   "text": "Dinner will be ready in ten minutes."
+  },
+  {
+   "voice": "kangkang",
+   "file": "kangkang-10.wav",
+   "text": "The doctor can see you now."
+  }
+ ],
+ "made": "2026-12-13"
+}
