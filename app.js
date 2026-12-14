@@ -1285,7 +1285,11 @@ $('trainGateForm').addEventListener('submit', async (e) => {
   $('trainGo').disabled = true;
   $('trainGateNote').textContent = 'Checking…';
   try {
-    await (await import('./sitewrite.js')).openSiteKey(pw);
+    // the lab's lock: a GitHub key locked with the password (lab-key.json), or just the password's hash (lab-lock.json)
+    const { loadLock, checkLock } = await import('./lablock.js');
+    const lock = await loadLock();
+    if (lock) { if (!(await checkLock(lock, pw))) throw new Error('That isn\'t the lab password.'); }
+    else await (await import('./sitewrite.js')).openSiteKey(pw);
     sessionStorage.setItem('echolens.lab.unlock', pw); // this tab only, like the lab
     $('trainPass').value = '';
     close($('trainGate'));
@@ -1306,6 +1310,9 @@ $('trainDlg').addEventListener('close', () => {
   // whatever was trained is already saved on this phone: use it now
   localModel = validModel(loadJSON(VOICE_MODEL_KEY)); pickVoiceModel();
   if (localModel) notice('Your new training is on in this app.', { tone: 'info' });
+  // linked phones get it too
+  if (localModel && room.sendTraining(localModel)) notice(`Your new training is on in this app, and was sent to ${room.peers.size} linked phone${room.peers.size === 1 ? '' : 's'}.`, { tone: 'info' });
+  renderLink();
 });
 // the home page links scroll inside the dialog
 document.querySelectorAll('#welcome .home-link[href^="#"]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth' }); }));
@@ -1747,7 +1754,29 @@ $('recapCopy').addEventListener('click', async () => {
 });
 
 // ---------- link phones ----------
-const room = new RoomLink({ onLine: showRoomLine, onChange: renderLink });
+const room = new RoomLink({ onLine: showRoomLine, onChange: renderLink, onTraining: gotTraining });
+// Sound training from a linked phone: asked first, then used on this phone like training made here
+let trainingOffer = null; // waits in Link phones until it's answered
+function gotTraining({ model, name }) {
+  const m = validModel(model);
+  if (!m) return;
+  trainingOffer = { m, name };
+  const ask = `${name} shared sound training (${m.classes.length} kinds of sound). Use it on this phone?`;
+  $('linkOfferText').textContent = ask; $('linkOffer').hidden = false;
+  notice(ask, { sticky: true, tone: 'info', action: 'Use it', onAction: useOffer });
+}
+function useOffer() {
+  if (!trainingOffer) return;
+  const { m, name } = trainingOffer;
+  trainingOffer = null; $('linkOffer').hidden = true;
+  saveJSON(VOICE_MODEL_KEY, m); localModel = m; pickVoiceModel(); renderLink();
+  notice(`Using ${name}'s sound training.`, { tone: 'info' });
+}
+$('linkOfferUse').addEventListener('click', useOffer);
+$('linkOfferNo').addEventListener('click', () => { trainingOffer = null; $('linkOffer').hidden = true; notice(''); });
+$('linkTraining').addEventListener('click', () => {
+  if (room.sendTraining(localModel)) $('linkNote').textContent = `Sent your sound training to ${room.peers.size} phone${room.peers.size === 1 ? '' : 's'}. They're asked before it's used.`;
+});
 function showRoomLine({ text, name, level, typed }) {
   const at = Date.now();
   const r = roomLineAction(transcript.lines.slice(-15), { text, at, level });
@@ -1774,6 +1803,7 @@ function renderLink() {
   $('linkBtn').classList.toggle('on', on);
   $('linkBtn').setAttribute('aria-label', on ? `Linked phones: ${room.peers.size + 1}. Open` : 'Link phones');
   $('linkOff').hidden = on; $('linkOn').hidden = !on;
+  $('linkTraining').hidden = !(on && localModel && room.peers.size);
   if (on) {
     $('linkShowCode').textContent = room.code.replace(/(...)(...)/, '$1 $2');
     $('linkHow').textContent = 'On the other phones: open EchoLens, tap Link, type this code. Or share the link.';

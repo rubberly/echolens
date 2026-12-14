@@ -39,8 +39,9 @@ function localTransport(code) {
 }
 
 export class RoomLink {
-  constructor({ onLine, onChange } = {}) {
+  constructor({ onLine, onChange, onTraining } = {}) {
     this.onLine = onLine || (() => {});
+    this.onTraining = onTraining || (() => {});
     this.onChange = onChange || (() => {});
     this.code = ''; this.name = ''; this.peers = new Map(); this.t = null; this.state = 'off'; this.error = '';
   }
@@ -59,6 +60,12 @@ export class RoomLink {
     this.t.onMessage((m, from) => {
       if (!m || typeof m !== 'object') return;
       if (m.type === 'hello') { this.peers.set(from, String(m.name || 'Someone').slice(0, 24)); this.onChange(); return; }
+      // sound training from a linked phone: only the model (type names and learned numbers), never sound
+      if (m.type === 'training' && m.model && typeof m.model === 'object') {
+        if (JSON.stringify(m.model).length > 400000) return;
+        this.onTraining({ model: m.model, name: String(m.name || this.peers.get(from) || 'Someone').slice(0, 24), peer: from });
+        return;
+      }
       if (m.type === 'line' && typeof m.text === 'string' && m.text.trim()) {
         if (!this.peers.has(from) && m.name) this.peers.set(from, String(m.name).slice(0, 24));
         this.onLine({ text: m.text.slice(0, 500), name: String(m.name || this.peers.get(from) || 'Someone').slice(0, 24), level: Number(m.level) || 0, typed: !!m.typed, peer: from });
@@ -71,6 +78,11 @@ export class RoomLink {
     return true;
   }
   setName(name) { this.name = name || 'Someone'; if (this.t) this.t.send({ type: 'hello', name: this.name }); }
+  sendTraining(model) {
+    if (!this.t || this.state !== 'on' || !model) return false;
+    this.t.send({ type: 'training', model, name: this.name });
+    return true;
+  }
   send(text, { level = 0, typed = false } = {}) {
     if (!this.t || this.state !== 'on' || !text) return;
     this.t.send({ type: 'line', text, level, typed, name: this.name });

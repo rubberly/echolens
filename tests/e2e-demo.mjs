@@ -325,6 +325,15 @@ if (!process.env.BASE_URL) {
   await shot(student, '52-link-joined');
   await teacher.bringToFront();
   check('…and both see who is linked', await waitFor(teacher, () => /Linked with Sam/.test(document.getElementById('linkPeers').textContent), 5000) && /Linked 2/.test(await text(teacher, '#linkBtn')));
+  // sound training goes to linked phones, phone to phone (no GitHub): asked first, then used
+  await teacher.evaluate(async () => window.__echo.room.sendTraining(JSON.parse(await (await fetch('voice-model.json')).text())));
+  await student.bringToFront();
+  const wasOpen = await student.evaluate(() => { const d = document.getElementById('linkDlg'); const o = d.open; if (!o) d.showModal(); return o; }); await sleep(200);
+  check('linked phones: shared sound training arrives, and the phone asks before using it', await waitFor(student, () => /shared sound training/.test(document.getElementById('linkOfferText').textContent) && !document.getElementById('linkOffer').hidden, 5000), await text(student, '#linkOfferText'));
+  await student.click('#linkOfferUse');
+  check('…and after "Use it", this phone uses that training', await waitFor(student, () => { try { return JSON.parse(localStorage.getItem('echolens.voiceModel')).classes.includes('Talking'); } catch { return false; } }, 3000));
+  if (!wasOpen) await student.evaluate(() => document.getElementById('linkDlg').close());
+  await teacher.bringToFront();
   await teacher.keyboard.press('Escape');
   await teacher.evaluate(() => { window.__echo.state.lineLevel = 0.2; window.__echo.onFinal('Open your books to page forty two.', 0.9); });
   await student.bringToFront();
@@ -422,9 +431,10 @@ if (!process.env.BASE_URL) {
 // training inside the app: tap the logo 10 times, then the lab password
 if (!process.env.BASE_URL) {
   const page = await newPage(1280, 900, false);
-  let box = null, keyPut = null;
+  let box = null, keyPut = null, lockFile = null;
   await page.setRequestInterception(true);
   page.on('request', req => {
+    if (req.url().split('?')[0].endsWith('/lab-lock.json')) return lockFile ? req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(lockFile) }) : req.respond({ status: 404, body: '' });
     if (!req.url().startsWith('https://api.github.com/') && req.url().split('?')[0].endsWith('/lab-key.json')) return box ? req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(box) }) : req.respond({ status: 404, body: '' });
     if (req.url().startsWith('https://api.github.com/')) {
       const cors = { 'Access-Control-Allow-Origin': '*' };
@@ -464,7 +474,21 @@ if (!process.env.BASE_URL) {
   await page.evaluate(() => { document.getElementById('trainPass').value = ''; document.getElementById('trainGate').showModal(); });
   const ax = await page.evaluate(async () => (await window.axe.run(document.getElementById('trainGate'), { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id));
   check('no WCAG AA problems in the training password box', ax.length === 0, ax.join(' | '));
-  check('no JavaScript errors (training)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  // no GitHub key at all: the password's hash (lab-lock.json) is the lock
+  box = null;
+  lockFile = await page.evaluate(async () => (await import('./lablock.js')).makeLock('locktest99', 1000));
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload({ waitUntil: 'networkidle0' });
+  for (let i = 0; i < 10; i++) { await page.evaluate(() => (document.querySelector('#welcome[open] .home-brand') || document.getElementById('homeBtn')).click()); await sleep(60); }
+  await page.type('#trainPass', 'wrongpass1'); await page.click('#trainGo');
+  check('without GitHub: a wrong password is refused', await waitFor(page, () => /Wrong password/.test(document.getElementById('trainGateNote').textContent), 8000) && !(await page.$eval('#trainDlg', d => d.open)));
+  await page.$eval('#trainPass', el => { el.value = ''; }); await page.type('#trainPass', 'locktest99'); await page.click('#trainGo');
+  check('without GitHub: the password alone opens the training lab in the app, training stays on this phone',
+    await waitFor(page, () => { const d = document.getElementById('trainFrame').contentDocument; return d && !d.getElementById('labContent').hidden && /isn't connected to GitHub/.test(d.getElementById('transferNote').textContent); }, 12000));
+  await page.click('#trainDlg [data-close]');
+  // 404s are expected here: the app looks for whichever lock the site uses (lab-lock.json or lab-key.json)
+  const real = page.errors.filter(e => !noise(e) && !/status of 404/.test(e));
+  check('no JavaScript errors (training)', real.length === 0, real.join(' | '));
   await page.ctx.close();
 }
 

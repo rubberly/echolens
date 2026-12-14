@@ -96,6 +96,8 @@ async function labPage({ keyBox = TEST_KEYBOX, unlocked = true } = {}) {
         return json(200, { content: { sha: gh.files[file].sha } });
       }
     }
+    // these checks are about the GitHub-key lab: the site's password-only lock is left out
+    if (url.split('?')[0].endsWith('/lab-lock.json')) return req.respond({ status: 404, contentType: 'text/plain', body: 'Not Found' });
     for (const f of ['lab-key.json', 'voice-model.json']) {
       if (url.includes('/' + f)) {
         const cur = gh.files[f];

@@ -10,6 +10,7 @@ import {
   LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise,
   mergeSettings, findName, SOUND_TYPES, parseModelFile,
 } from './core.js';
+import { loadLock, checkLock } from './lablock.js';
 
 const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@1.3.0';
 const YAMNET_URL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
@@ -542,9 +543,11 @@ async function putFile(path, text, message, token = ghToken) {
 }
 
 // --- the door ---
-let keyBox = null;
+let keyBox = null, lock = null;
 function unlocked(token) {
   ghToken = token;
+  if (!token) $('transferNote').textContent = 'This lab isn\'t connected to GitHub, so training stays on this phone: switched on in the app here, and shared with linked phones from the app (Link phones).';
+  $('passChange').hidden = !token;
   document.body.classList.remove('locked');
   $('gate').hidden = true;
   $('labContent').hidden = false;
@@ -557,11 +560,14 @@ async function loadKeyBox() {
     keyBox = res.ok ? await res.json().catch(() => null) : null;
   } catch { keyBox = undefined; }
   if (keyBox === undefined) { $('gateNote').textContent = 'No connection. The lab needs the internet to open.'; return; }
+  // no GitHub key: the password alone (lab-lock.json) opens the lab
+  if (!keyBox) lock = await loadLock();
   $('gateNote').textContent = '';
-  $('gateOpen').hidden = !keyBox;
-  $('gateSetup').hidden = !!keyBox;
+  $('gateOpen').hidden = !keyBox && !lock;
+  $('gateSetup').hidden = !!keyBox || !!lock;
   const saved = sessionStorage.getItem(UNLOCK_KEY);
   if (keyBox && saved) { try { unlocked(await openToken(keyBox, saved)); return; } catch { sessionStorage.removeItem(UNLOCK_KEY); } }
+  if (!keyBox && lock && saved) { if (await checkLock(lock, saved)) { unlocked(''); return; } sessionStorage.removeItem(UNLOCK_KEY); }
   (keyBox ? $('gatePass') : $('setupToken')).focus();
 }
 $('gateOpen').addEventListener('submit', async e => {
@@ -569,7 +575,8 @@ $('gateOpen').addEventListener('submit', async e => {
   const pw = $('gatePass').value;
   $('gateNote').textContent = 'Checking…';
   try {
-    const token = await openToken(keyBox, pw);
+    const token = keyBox ? await openToken(keyBox, pw) : (await checkLock(lock, pw) ? '' : null);
+    if (token === null) throw new Error('wrong');
     sessionStorage.setItem(UNLOCK_KEY, pw);
     $('gatePass').value = '';
     $('gateNote').textContent = '';

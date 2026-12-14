@@ -104,3 +104,12 @@ test('Whisper loops are cut back to one, real speech is kept', () => {
   assert.equal(cleanAsrText('Yes yes yes I know'), 'Yes yes yes I know', 'a word said three times is real');
   assert.equal(cleanAsrText('The bus the bus leaves at noon'), 'The bus the bus leaves at noon');
 });
+
+import { makeLock, checkLock } from '../lablock.js';
+test('lab password without GitHub: only a salted hash is kept, and it checks', async () => {
+  const lock = await makeLock('locktest99', 1000);
+  assert.ok(!JSON.stringify(lock).includes('locktest99'));
+  assert.equal(await checkLock(lock, 'locktest99'), true);
+  assert.equal(await checkLock(lock, 'locktest98'), false);
+  assert.notEqual((await makeLock('locktest99', 1000)).hash, lock.hash, 'a new salt every time');
+});

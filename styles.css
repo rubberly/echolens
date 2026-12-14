@@ -1045,3 +1045,4 @@ html[lang="es"] .home-lang[data-ui-lang="es"], html:not([lang="es"]) .home-lang[
 @media (max-width: 560px) { .train-bar p { display: none; } .train-bar h2 { flex: 1; } }
 body.in-app .lab-link[href="./"] { display: none; }
 .pass-change { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 10px; } .pass-change h3 { margin: 0; font-size: 18px; }
+.link-offer { margin-top: 14px; padding: 12px 0 0; border-top: 1px solid var(--line); } .link-offer p { margin: 0 0 10px; }
