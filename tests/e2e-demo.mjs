@@ -422,11 +422,17 @@ if (!process.env.BASE_URL) {
 // training inside the app: tap the logo 10 times, then the lab password
 if (!process.env.BASE_URL) {
   const page = await newPage(1280, 900, false);
-  let box = null;
+  let box = null, keyPut = null;
   await page.setRequestInterception(true);
   page.on('request', req => {
-    if (req.url().split('?')[0].endsWith('/lab-key.json')) return box ? req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(box) }) : req.respond({ status: 404, body: '' });
-    if (req.url().startsWith('https://api.github.com/')) return req.respond({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: '{}' });
+    if (!req.url().startsWith('https://api.github.com/') && req.url().split('?')[0].endsWith('/lab-key.json')) return box ? req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(box) }) : req.respond({ status: 404, body: '' });
+    if (req.url().startsWith('https://api.github.com/')) {
+      const cors = { 'Access-Control-Allow-Origin': '*' };
+      if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: { ...cors, 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,PUT' } });
+      if (req.method() === 'PUT') { keyPut = { url: req.url(), body: JSON.parse(req.postData()) }; return req.respond({ status: 201, headers: cors, contentType: 'application/json', body: '{}' }); }
+      if (/lab-key\.json/.test(req.url())) return req.respond({ status: 200, headers: cors, contentType: 'application/json', body: '{"sha":"abc"}' }); // it's on the site already
+      return req.respond({ status: 404, headers: cors, contentType: 'application/json', body: '{}' });
+    }
     req.continue();
   });
   await page.goto(BASE + '?nosw=1', { waitUntil: 'domcontentloaded' });
@@ -442,6 +448,14 @@ if (!process.env.BASE_URL) {
   await page.$eval('#trainPass', el => { el.value = ''; }); await page.type('#trainPass', 'labpass123'); await page.click('#trainGo');
   check('…the lab password opens the training lab inside the app, already unlocked', await waitFor(page, () => document.getElementById('trainDlg').open, 8000) &&
     await waitFor(page, () => { const d = document.getElementById('trainFrame').contentDocument; return d && d.body.classList.contains('in-app') && !d.getElementById('labContent').hidden; }, 10000));
+  // change the password from inside the lab
+  const lab = page.frames().find(f => /lab\.html/.test(f.url()));
+  await lab.type('#newPass', 'newpass456'); await lab.type('#newPass2', 'newpass456'); await lab.click('#passChangeBtn');
+  check('…the lab password can be changed there', await waitFor(page, () => /Changed/.test(document.getElementById('trainFrame').contentDocument.getElementById('passChangeNote').textContent), 15000) && /lab-key\.json$/.test(keyPut && keyPut.url));
+  box = keyPut ? JSON.parse(Buffer.from(keyPut.body.content, 'base64').toString()) : null;
+  check('…after which the new password opens the same key and the old one doesn\'t', box &&
+    await page.evaluate(async () => (await import('./sitewrite.js')).openSiteKey('newpass456')) === 'github_pat_TEST' &&
+    await page.evaluate(async () => { try { await (await import('./sitewrite.js')).openSiteKey('labpass123'); return false; } catch { return true; } }));
   // what the lab trains is saved for this app: closing the training switches it on here at once
   await page.evaluate(async () => localStorage.setItem('echolens.voiceModel', await (await fetch('voice-model.json')).text()));
   await page.click('#trainDlg [data-close]');

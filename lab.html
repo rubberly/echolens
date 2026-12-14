@@ -170,6 +170,14 @@
     <p id="transferNote" class="hint" aria-live="polite"></p>
     <button class="secondary" id="transferBtn">Send again now</button>
     <button class="secondary" id="removeProductBtn" hidden>Remove the training from the product site</button>
+    <form id="passChange" class="pass-change">
+      <h3>Change the lab password</h3>
+      <p class="hint">The same password opens this lab and the training box in the app (tap the logo 10 times). The GitHub key stays the same; only its lock changes.</p>
+      <label class="field"><span>New password (8 characters or more)</span><input id="newPass" type="password" autocomplete="new-password" required minlength="8"></label>
+      <label class="field"><span>Same password again</span><input id="newPass2" type="password" autocomplete="new-password" required minlength="8"></label>
+      <button class="secondary" type="submit" id="passChangeBtn">Change password</button>
+      <p class="hint" id="passChangeNote" role="status" aria-live="polite"></p>
+    </form>
   </section>
 
   <section class="lab-card" aria-labelledby="h6s">

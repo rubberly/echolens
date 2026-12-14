@@ -632,6 +632,27 @@ async function sendNow() {
 $('transferBtn').addEventListener('click', () => autoSend(0));
 
 let removeArmed = false;
+// Change the password: the key (already open in this tab) is locked again with the new one
+$('passChange').addEventListener('submit', async e => {
+  e.preventDefault();
+  const p1 = $('newPass').value, p2 = $('newPass2').value, note = $('passChangeNote');
+  if (!ghToken) { note.textContent = 'Open the lab with the current password first.'; return; }
+  if (p1.length < 8) { note.textContent = 'Pick a password of at least 8 characters.'; return; }
+  if (p1 !== p2) { note.textContent = 'The two passwords don\'t match.'; return; }
+  $('passChangeBtn').disabled = true;
+  note.textContent = 'Changing…';
+  try {
+    const box = await lockToken(ghToken, p1);
+    await putFile(GH.key, JSON.stringify(box) + '\n', 'Change the training lab password', ghToken);
+    keyBox = box;
+    sessionStorage.setItem(UNLOCK_KEY, p1);
+    $('newPass').value = ''; $('newPass2').value = '';
+    note.textContent = 'Changed. Use the new password from now on, here and in the app. The website takes a minute or two to update.';
+  } catch (err) {
+    note.textContent = err.message && !/fetch/i.test(err.message) ? err.message : 'Couldn\'t reach GitHub. Check the internet connection.';
+  }
+  $('passChangeBtn').disabled = false;
+});
 $('removeProductBtn').addEventListener('click', async () => {
   if (!removeArmed) { removeArmed = true; $('removeProductBtn').textContent = 'Tap again to remove it for everyone'; return; }
   removeArmed = false;

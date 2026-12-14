@@ -1044,3 +1044,4 @@ html[lang="es"] .home-lang[data-ui-lang="es"], html:not([lang="es"]) .home-lang[
 .train-full iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
 @media (max-width: 560px) { .train-bar p { display: none; } .train-bar h2 { flex: 1; } }
 body.in-app .lab-link[href="./"] { display: none; }
+.pass-change { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 10px; } .pass-change h3 { margin: 0; font-size: 18px; }
