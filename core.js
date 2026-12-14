@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS = {
   helpNumber: '',
   feelStyle: 'taps',       // taps: one tap per word | voice: buzz the whole time their voice hums
   engine: 'browser',       // browser: the browser's speech service | phone: private captions (Whisper on the phone)
+  asrSize: 'auto',         // private captions model: auto (base with a graphics card, else tiny) | base (more accurate) | tiny (faster)
   myName: '',              // your name on linked phones
   translateTo: '',         // show captions in this language too ('' = off); translated on the device
   uiLang: '',              // the app's own screens: '' = the phone's language, 'en' or 'es'
@@ -1251,22 +1252,47 @@ const ASR_JUNK = /^(thank you\.?|thanks for watching!?|you|bye\.?|\.+|subtitles 
 export function cleanAsrText(text) {
   let t = String(text || '').replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!t || ASR_JUNK.test(t)) return '';
-  // a phrase repeated over and over is a model loop: keep it once
+  // a phrase said three or more times in a row is a model loop ("we know that we know that..."): keep it once,
+  // wherever it starts, and drop the cut-off piece a loop usually ends with
   const words = t.split(' ');
-  for (let n = 1; n <= 6; n++) {
-    let reps = 1;
-    while ((reps + 1) * n <= words.length && words.slice(reps * n, (reps + 1) * n).join(' ').toLowerCase() === words.slice(0, n).join(' ').toLowerCase()) reps++;
-    if (reps >= 3 && reps * n >= words.length - 1) { t = words.slice(0, n).join(' '); break; }
+  const key = w => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+  const out = [];
+  for (let i = 0; i < words.length;) {
+    let cut = 0;
+    for (let n = 1; n <= 8 && !cut; n++) {
+      const g = words.slice(i, i + n).map(key).join(' ');
+      let reps = 1;
+      while (i + (reps + 1) * n <= words.length && words.slice(i + reps * n, i + (reps + 1) * n).map(key).join(' ') === g) reps++;
+      if (reps >= (n === 1 ? 4 : 3)) {
+        out.push(...words.slice(i, i + n));
+        cut = reps * n;
+        // a few words left that only begin the phrase again: the loop was cut off there
+        const rest = words.slice(i + cut).map(key).join(' ');
+        if (rest && g.startsWith(rest)) cut = words.length - i;
+      }
+    }
+    if (cut) i += cut; else out.push(words[i++]);
   }
+  t = out.join(' ');
   return /\p{L}|\p{N}/u.test(t) ? t : '';
 }
 // Which model to use: the English-only one is more accurate for English; others need the multilingual one.
-export function asrModelFor(lang) {
+// size: 'tiny' (fast, about 40 MB) or 'base' (more accurate, about 80 MB)
+export function asrModelFor(lang, size = 'tiny') {
   const english = /^en/i.test(lang || 'en');
-  return { model: english ? 'onnx-community/whisper-tiny.en' : 'onnx-community/whisper-tiny', language: english ? null : languageName(lang) };
+  const s = size === 'base' ? 'base' : 'tiny';
+  return { model: `onnx-community/whisper-${s}${english ? '.en' : ''}`, language: english ? null : languageName(lang) };
 }
-const LANG_NAMES = { es: 'spanish', fr: 'french', de: 'german', it: 'italian', pt: 'portuguese', nl: 'dutch', pl: 'polish', hi: 'hindi', ar: 'arabic', zh: 'chinese', ja: 'japanese', ko: 'korean' };
-function languageName(lang) { return LANG_NAMES[String(lang).slice(0, 2).toLowerCase()] || 'english'; }
+// Whisper's names for the languages it knows (99 of them); a language it doesn't know is detected from the speech
+const LANG_NAMES = { af: 'afrikaans', am: 'amharic', ar: 'arabic', az: 'azerbaijani', bg: 'bulgarian', bn: 'bengali', bs: 'bosnian', ca: 'catalan',
+  cs: 'czech', cy: 'welsh', da: 'danish', de: 'german', el: 'greek', es: 'spanish', et: 'estonian', eu: 'basque', fa: 'persian', fi: 'finnish',
+  fil: 'tagalog', fr: 'french', gl: 'galician', gu: 'gujarati', he: 'hebrew', hi: 'hindi', hr: 'croatian', hu: 'hungarian', hy: 'armenian',
+  id: 'indonesian', is: 'icelandic', it: 'italian', ja: 'japanese', jv: 'javanese', ka: 'georgian', kk: 'kazakh', km: 'khmer', kn: 'kannada',
+  ko: 'korean', lo: 'lao', lt: 'lithuanian', lv: 'latvian', mk: 'macedonian', ml: 'malayalam', mn: 'mongolian', mr: 'marathi', ms: 'malay',
+  my: 'myanmar', ne: 'nepali', nl: 'dutch', nb: 'norwegian', no: 'norwegian', pa: 'punjabi', pl: 'polish', pt: 'portuguese', ro: 'romanian',
+  ru: 'russian', si: 'sinhala', sk: 'slovak', sl: 'slovenian', sq: 'albanian', sr: 'serbian', su: 'sundanese', sv: 'swedish', sw: 'swahili',
+  ta: 'tamil', te: 'telugu', th: 'thai', tr: 'turkish', uk: 'ukrainian', ur: 'urdu', uz: 'uzbek', vi: 'vietnamese', yue: 'cantonese', zh: 'chinese' };
+function languageName(lang) { return LANG_NAMES[String(lang).split('-')[0].toLowerCase()] || null; }
 
 // ---------- Catch me up: a short recap of the conversation ----------
 const STOP = new Set(('a an the and or but so if then than that this these those to of in on at for with from by about as into is are was were be been being am ' +
@@ -1425,5 +1451,11 @@ export function accuracyCSV(rows) {
 
 // ---------- Translate captions ----------
 // Only when the two languages differ: 'en-US' and 'en' are the same language.
-export function baseLang(tag) { return String(tag || '').slice(0, 2).toLowerCase(); }
+// 'en-US' → 'en', 'fil-PH' → 'fil'; Chinese in traditional characters stays 'zh-Hant'
+export function baseLang(tag) {
+  const t = String(tag || '');
+  if (/^zh-(TW|HK|MO|Hant)/i.test(t)) return 'zh-Hant';
+  if (/^yue/i.test(t)) return 'zh-Hant';
+  return t.split('-')[0].toLowerCase();
+}
 export function needsTranslation(from, to) { return !!to && baseLang(from) !== baseLang(to); }

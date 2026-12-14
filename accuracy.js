@@ -1,7 +1,7 @@
 // Accuracy lab: runs EchoLens's AI on recordings with known answers and counts what it got right.
 import {
   wordErrors, mixAtSnr, EVAL_CONDITIONS, summarizeAccuracy, summarizeAlerts, accuracyCSV,
-  SoundAlerter, SOUND_TYPES, FIELD_SENTENCES,
+  SoundAlerter, SOUND_TYPES, FIELD_SENTENCES, cleanAsrText,
 } from './core.js';
 
 const $ = id => document.getElementById(id);
@@ -82,15 +82,18 @@ async function inRoom(c, samples, cond) {
 }
 
 // ---------- Whisper (the same worker the app's private captions use) ----------
-let worker = null, ready = null, runId = 0;
+let worker = null, ready = null, runId = 0, workerModel = '', device = '';
 const waiting = new Map();
 function whisper() {
-  if (ready) return ready;
+  const want = `onnx-community/whisper-${$('modelPick').value}.en`;
+  if (ready && workerModel === want) return ready;
+  if (worker) worker.terminate();
+  workerModel = want;
   worker = new Worker(new URL('./asr-worker.js', import.meta.url), { type: 'module' });
   ready = new Promise((resolve, reject) => {
     worker.onmessage = ({ data: m }) => {
       if (m.type === 'progress') status(`Downloading the speech model: ${Math.round(m.loaded / m.total * 100)}%`);
-      else if (m.type === 'ready') resolve();
+      else if (m.type === 'ready') { device = m.device || 'wasm'; resolve(); }
       else if (m.type === 'text' || m.type === 'error') {
         const w = waiting.get(m.id);
         if (w) { waiting.delete(m.id); m.type === 'text' ? w.resolve(m) : w.reject(new Error(m.message)); }
@@ -99,7 +102,7 @@ function whisper() {
     };
     worker.onerror = e => reject(new Error(e.message || 'The speech model could not start.'));
   });
-  worker.postMessage({ type: 'load', model: 'onnx-community/whisper-tiny.en', language: null });
+  worker.postMessage({ type: 'load', model: want, language: null });
   return ready;
 }
 async function transcribe(samples) {
@@ -205,8 +208,9 @@ async function runCaptions() {
         const raw = c.samples || await clip(c.file);
         const x = await inRoom(c, raw, cond);
         const r = await transcribe(x);
+        r.text = cleanAsrText(r.text); // what the app would show
         const e = wordErrors(c.text, r.text);
-        capRows.push({ kind: 'caption', voice: c.voice, cond, said: c.text, heard: String(r.text || '').trim(), errors: e.errors, words: e.words, ms: Math.round(r.ms), seconds: Math.round(x.length / RATE * 100) / 100 });
+        capRows.push({ kind: 'caption', model: $('modelPick').value, voice: c.voice, cond, said: c.text, heard: String(r.text || '').trim(), errors: e.errors, words: e.words, ms: Math.round(r.ms), seconds: Math.round(x.length / RATE * 100) / 100 });
         progress('capProg', capRows.length, total);
         $('capNow').textContent = `${capRows.length} of ${total}: “${String(r.text || '').trim()}”`;
         status(`Caption test: ${capRows.length} of ${total} recordings`);
@@ -384,7 +388,7 @@ function renderSounds(rows, out) {
 function summary() {
   return {
     at: new Date().toISOString(), device: navigator.userAgent.replace(/\s*\([^)]*\)\s*/, ' ').slice(0, 80),
-    captions: capRows.length ? summarizeAccuracy(capRows, voicesInUse()) : null,
+    captions: capRows.length ? { model: `Whisper ${$('modelPick').value}`, device, ...summarizeAccuracy(capRows, voicesInUse()) } : null,
     live: liveRows.length ? summarizeAccuracy(liveRows, SET.voices) : null,
     sounds: sndRows.length ? summarizeAlerts(sndRows) : null,
   };

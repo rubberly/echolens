@@ -82,3 +82,25 @@ test('class notes: recap first, then every line, safely escaped', () => {
   assert.match(classNotesText({ lines, r }), /Everything that was said:[\s\S]*Ms\. Park: Sam, can you bring the poster\?/);
   assert.match(notesFileName(new Date(2026, 11, 14, 9, 5).getTime()), /^EchoLens notes 2026-12-14 0905\.html$/);
 });
+
+import { asrModelFor } from '../core.js';
+import { SPEECH_LANGS, TRANSLATE_LANGS } from '../languages.js';
+test('every language: full lists, right base codes, the right Whisper model', () => {
+  assert.ok(SPEECH_LANGS.length >= 80 && TRANSLATE_LANGS.length >= 70);
+  assert.equal(new Set(SPEECH_LANGS.map(l => l[0])).size, SPEECH_LANGS.length, 'no duplicates');
+  assert.equal(baseLang('fil-PH'), 'fil');
+  assert.equal(baseLang('zh-TW'), 'zh-Hant');
+  assert.equal(needsTranslation('zh-CN', 'zh-Hant'), true, 'simplified to traditional Chinese');
+  assert.deepEqual(asrModelFor('en-US', 'base'), { model: 'onnx-community/whisper-base.en', language: null });
+  assert.deepEqual(asrModelFor('vi-VN', 'tiny'), { model: 'onnx-community/whisper-tiny', language: 'vietnamese' });
+  assert.equal(asrModelFor('zu-ZA').language, null, 'a language Whisper lacks is detected from the speech');
+  assert.equal(DEFAULT_SETTINGS.asrSize, 'auto');
+});
+
+import { cleanAsrText } from '../core.js';
+test('Whisper loops are cut back to one, real speech is kept', () => {
+  assert.equal(cleanAsrText('We know that '.repeat(40) + 'we kn'), 'We know that');
+  assert.equal(cleanAsrText('Turn left. Thank you. Thank you. Thank you. Thank you.'), 'Turn left. Thank you.');
+  assert.equal(cleanAsrText('Yes yes yes I know'), 'Yes yes yes I know', 'a word said three times is real');
+  assert.equal(cleanAsrText('The bus the bus leaves at noon'), 'The bus the bus leaves at noon');
+});

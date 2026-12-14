@@ -1034,3 +1034,13 @@ html[lang="es"] .home-lang[data-ui-lang="es"], html:not([lang="es"]) .home-lang[
 .acc-foot { margin: 24px 0 40px; }
 @media (max-width: 420px) { .acc-bar { grid-template-columns: 1fr 44px; } .acc-bar-label { grid-column: 1 / -1; } }
 .acc-foot a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+/* training inside the app (tap the logo 10 times) */
+.train-full { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--text); }
+.train-full[open] { display: flex; flex-direction: column; }
+.train-bar { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.train-bar h2 { font-size: 20px; margin: 0; }
+.train-bar p { margin: 0; flex: 1; color: var(--muted); font-size: 15px; }
+.train-bar button { min-height: 44px; padding: 0 20px; }
+.train-full iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
+@media (max-width: 560px) { .train-bar p { display: none; } .train-bar h2 { flex: 1; } }
+body.in-app .lab-link[href="./"] { display: none; }

@@ -484,9 +484,26 @@ export const ES = {
   "Hi! I'm deaf.": '¡Hola! Soy sordo/a.',
   "Private: the speech model runs on the phone. Nothing you hear leaves it, and it works offline.": 'Privado: el modelo de voz funciona en el teléfono. Nada de lo que oyes sale de él y funciona sin conexión.',
   "Normal: speech goes to your browser's speech service (Google in Chrome, Apple on iPhone) and words come back.": 'Normal: la voz va al servicio de voz de tu navegador (Google en Chrome, Apple en iPhone) y vuelve como texto.',
+  "Training": "Entrenamiento",
+  "Lab password": "Contraseña del laboratorio",
+  "Open training": "Abrir entrenamiento",
+  "For the EchoLens team. What you train is used by this app straight away.": "Para el equipo de EchoLens. Lo que entrenes se usa en esta app de inmediato.",
+  "What you train here is used by this app straight away, and sent to every phone.": "Lo que entrenes aquí se usa en esta app de inmediato y se envía a todos los teléfonos.",
+  "Training lab": "Laboratorio de entrenamiento",
+  "Wrong password.": "Contraseña incorrecta.",
+  "Checking…": "Comprobando…",
+  "Your new training is on in this app.": "Tu nuevo entrenamiento ya está activo en esta app.",
+  "Private captions model": "Modelo de subtítulos privados",
+  "More accurate": "Más preciso",
+  "Faster": "Más rápido",
+  "Lines in other languages (from a linked phone, say) will be translated. Lines already in this language stay as they are.": "Las líneas en otros idiomas (por ejemplo, de un teléfono enlazado) se traducirán. Las que ya están en este idioma se quedan igual.",
+  "The translator couldn't start. Try picking the language again.": "No se pudo iniciar el traductor. Elige el idioma otra vez.",
+  "Accuracy lab: words right, fairness, alerts": "Laboratorio de precisión: palabras correctas, equidad, alertas",
+  "Best for this device": "Lo mejor para este equipo",
 };
 // Strings built from parts: {0}, {1}... stand for numbers or names that change.
 export const ES_PATTERNS = [
+  ['Whisper, a speech AI, turns speech into words on this phone. Nothing is sent anywhere, and after a one-time download (about {0} MB) it works offline. Words come a second or two after they are said.', 'Whisper, una IA de voz, convierte la voz en texto en este teléfono. No se envía nada y, tras una descarga única (unos {0} MB), funciona sin internet. Las palabras aparecen uno o dos segundos después de decirlas.'],
   // app.js
   ['Alerts: {0}', 'Alertas: {0}'],
   ['{0}. Tap to name this voice', '{0}. Toca para nombrar esta voz'],

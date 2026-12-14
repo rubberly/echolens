@@ -35,6 +35,7 @@
   <section class="lab-card" aria-labelledby="hCap">
     <h2 id="hCap">1. Words right, in three rooms</h2>
     <p class="hint">Whisper (the private captions model, about 40 MB, downloaded once) listens to each recording. Fan noise and other people's talking are mixed in at realistic levels. The score is word accuracy: 100% minus the word error rate, the standard measure for speech recognition (wrong, missing and extra words, divided by the words said).</p>
+    <label class="field"><span>Speech model</span><select id="modelPick"><option value="base">Whisper base: more accurate (about 80 MB)</option><option value="tiny">Whisper tiny: faster (about 40 MB)</option></select></label>
     <fieldset class="field acc-pick"><legend>Rooms</legend><div id="condPick" class="acc-checks"></div></fieldset>
     <fieldset class="field acc-pick"><legend>Voices</legend><div id="voicePick" class="acc-checks"></div></fieldset>
     <div class="row">

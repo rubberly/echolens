@@ -339,7 +339,7 @@ $('trainBtn').addEventListener('click', () => {
     $('trainNote').textContent = `Trained on ${tr.X.length} half-seconds from ${split.train.length} recordings, ${model.classes.length} types, in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
     showResults();
     syncSliders();
-    if ($('useIt').checked) store(USE_KEY, model);
+    if ($('useIt').checked || IN_APP) store(USE_KEY, model);
     syncUse();
     syncTransfer();
     autoSend();
@@ -411,7 +411,7 @@ for (const [id, key, fmt] of SLIDERS) {
     $(id + 'Out').textContent = fmt(model[key]);
     gate = new SpeechGate(model);
     store(LAB_MODEL_KEY, model);
-    if ($('useIt').checked) store(USE_KEY, model);
+    if ($('useIt').checked || IN_APP) store(USE_KEY, model);
     if (key === 'threshold') showResults();
     autoSend(4000);
   });
@@ -485,6 +485,9 @@ const PLACEHOLDER = { version: 0, note: 'No training on the product site yet. Tr
 const UNLOCK_KEY = 'echolens.lab.unlock'; // this tab only (sessionStorage)
 const ROUNDS = 600000;
 let ghToken = '';
+// Opened inside the app (tap the logo 10 times): new training is switched on in the app at once
+const IN_APP = new URLSearchParams(location.search).get('inapp') === '1';
+if (IN_APP) document.body.classList.add('in-app');
 
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));

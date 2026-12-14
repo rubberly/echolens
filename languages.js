@@ -1,0 +1,41 @@
+// Languages, each written in its own language so people can find theirs.
+// SPEECH: what the browser's speech service can listen to (Chrome's list; Safari has most of these).
+export const SPEECH_LANGS = [
+  ['af-ZA', 'Afrikaans'], ['am-ET', 'አማርኛ'], ['ar-SA', 'العربية (السعودية)'], ['ar-EG', 'العربية (مصر)'],
+  ['az-AZ', 'Azərbaycanca'], ['bg-BG', 'Български'], ['bn-BD', 'বাংলা (বাংলাদেশ)'], ['bn-IN', 'বাংলা (ভারত)'],
+  ['bs-BA', 'Bosanski'], ['ca-ES', 'Català'], ['cs-CZ', 'Čeština'], ['cy-GB', 'Cymraeg'], ['da-DK', 'Dansk'],
+  ['de-DE', 'Deutsch'], ['el-GR', 'Ελληνικά'],
+  ['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['en-AU', 'English (Australia)'], ['en-CA', 'English (Canada)'],
+  ['en-IN', 'English (India)'], ['en-IE', 'English (Ireland)'], ['en-NZ', 'English (New Zealand)'], ['en-NG', 'English (Nigeria)'],
+  ['en-PH', 'English (Philippines)'], ['en-ZA', 'English (South Africa)'],
+  ['es-ES', 'Español (España)'], ['es-MX', 'Español (México)'], ['es-US', 'Español (Estados Unidos)'], ['es-AR', 'Español (Argentina)'],
+  ['es-CO', 'Español (Colombia)'], ['et-EE', 'Eesti'], ['eu-ES', 'Euskara'], ['fa-IR', 'فارسی'], ['fi-FI', 'Suomi'],
+  ['fil-PH', 'Filipino'], ['fr-FR', 'Français (France)'], ['fr-CA', 'Français (Canada)'], ['gl-ES', 'Galego'],
+  ['gu-IN', 'ગુજરાતી'], ['he-IL', 'עברית'], ['hi-IN', 'हिन्दी'], ['hr-HR', 'Hrvatski'], ['hu-HU', 'Magyar'],
+  ['hy-AM', 'Հայերեն'], ['id-ID', 'Bahasa Indonesia'], ['is-IS', 'Íslenska'], ['it-IT', 'Italiano'], ['ja-JP', '日本語'],
+  ['jv-ID', 'Basa Jawa'], ['ka-GE', 'ქართული'], ['kk-KZ', 'Қазақ тілі'], ['km-KH', 'ខ្មែរ'], ['kn-IN', 'ಕನ್ನಡ'],
+  ['ko-KR', '한국어'], ['lo-LA', 'ລາວ'], ['lt-LT', 'Lietuvių'], ['lv-LV', 'Latviešu'], ['mk-MK', 'Македонски'],
+  ['ml-IN', 'മലയാളം'], ['mn-MN', 'Монгол'], ['mr-IN', 'मराठी'], ['ms-MY', 'Bahasa Melayu'], ['my-MM', 'မြန်မာ'],
+  ['ne-NP', 'नेपाली'], ['nl-NL', 'Nederlands'], ['nb-NO', 'Norsk'], ['pa-IN', 'ਪੰਜਾਬੀ'], ['pl-PL', 'Polski'],
+  ['pt-BR', 'Português (Brasil)'], ['pt-PT', 'Português (Portugal)'], ['ro-RO', 'Română'], ['ru-RU', 'Русский'],
+  ['si-LK', 'සිංහල'], ['sk-SK', 'Slovenčina'], ['sl-SI', 'Slovenščina'], ['sq-AL', 'Shqip'], ['sr-RS', 'Српски'],
+  ['su-ID', 'Basa Sunda'], ['sv-SE', 'Svenska'], ['sw-KE', 'Kiswahili'], ['ta-IN', 'தமிழ்'], ['te-IN', 'తెలుగు'],
+  ['th-TH', 'ไทย'], ['tr-TR', 'Türkçe'], ['uk-UA', 'Українська'], ['ur-PK', 'اردو'], ['uz-UZ', 'Oʻzbek'],
+  ['vi-VN', 'Tiếng Việt'], ['yue-HK', '粵語 (香港)'], ['zh-CN', '中文 (普通话)'], ['zh-TW', '中文 (台灣)'], ['zu-ZA', 'isiZulu'],
+];
+// TRANSLATE: languages Chrome's on-device translator can write. Pairs it can't do are reported when picked.
+export const TRANSLATE_LANGS = [
+  ['af', 'Afrikaans'], ['am', 'አማርኛ'], ['ar', 'العربية'], ['az', 'Azərbaycanca'], ['bg', 'Български'], ['bn', 'বাংলা'],
+  ['bs', 'Bosanski'], ['ca', 'Català'], ['cs', 'Čeština'], ['cy', 'Cymraeg'], ['da', 'Dansk'], ['de', 'Deutsch'],
+  ['el', 'Ελληνικά'], ['en', 'English'], ['es', 'Español'], ['et', 'Eesti'], ['eu', 'Euskara'], ['fa', 'فارسی'],
+  ['fi', 'Suomi'], ['fil', 'Filipino'], ['fr', 'Français'], ['gl', 'Galego'], ['gu', 'ગુજરાતી'], ['he', 'עברית'],
+  ['hi', 'हिन्दी'], ['hr', 'Hrvatski'], ['ht', 'Kreyòl ayisyen'], ['hu', 'Magyar'], ['hy', 'Հայերեն'], ['id', 'Bahasa Indonesia'],
+  ['is', 'Íslenska'], ['it', 'Italiano'], ['ja', '日本語'], ['jv', 'Basa Jawa'], ['ka', 'ქართული'], ['kk', 'Қазақ тілі'],
+  ['km', 'ខ្មែរ'], ['kn', 'ಕನ್ನಡ'], ['ko', '한국어'], ['lo', 'ລາວ'], ['lt', 'Lietuvių'], ['lv', 'Latviešu'],
+  ['mk', 'Македонски'], ['ml', 'മലയാളം'], ['mn', 'Монгол'], ['mr', 'मराठी'], ['ms', 'Bahasa Melayu'], ['my', 'မြန်မာ'],
+  ['ne', 'नेपाली'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['pa', 'ਪੰਜਾਬੀ'], ['pl', 'Polski'], ['ps', 'پښتو'],
+  ['pt', 'Português'], ['ro', 'Română'], ['ru', 'Русский'], ['si', 'සිංහල'], ['sk', 'Slovenčina'], ['sl', 'Slovenščina'],
+  ['so', 'Soomaali'], ['sq', 'Shqip'], ['sr', 'Српски'], ['sv', 'Svenska'], ['sw', 'Kiswahili'], ['ta', 'தமிழ்'],
+  ['te', 'తెలుగు'], ['th', 'ไทย'], ['tr', 'Türkçe'], ['uk', 'Українська'], ['ur', 'اردو'], ['uz', 'Oʻzbek'],
+  ['vi', 'Tiếng Việt'], ['yo', 'Yorùbá'], ['zh', '中文 (简体)'], ['zh-Hant', '中文 (繁體)'], ['zu', 'isiZulu'],
+];

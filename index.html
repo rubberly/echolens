@@ -287,6 +287,23 @@
   </div>
 </dialog>
 
+<!-- Training: tap the EchoLens logo 10 times. The lab password is the lock. -->
+<dialog id="trainGate" class="sheet small-sheet" aria-labelledby="tgTitle">
+  <div class="sheet-head"><h2 id="tgTitle">Training</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <form id="trainGateForm" class="sheet-body">
+    <label class="field"><span>Lab password</span>
+      <input id="trainPass" type="password" autocomplete="current-password" required>
+    </label>
+    <button class="primary" type="submit" id="trainGo">Open training</button>
+    <p class="hint" id="trainGateNote" role="status" aria-live="polite">For the EchoLens team. What you train is used by this app straight away.</p>
+  </form>
+</dialog>
+
+<dialog id="trainDlg" class="train-full" aria-labelledby="trainBarTitle">
+  <div class="train-bar"><h2 id="trainBarTitle">Training</h2><p id="trainBarNote">What you train here is used by this app straight away, and sent to every phone.</p><button class="primary" data-close>Done</button></div>
+  <iframe id="trainFrame" title="Training lab"></iframe>
+</dialog>
+
 <dialog id="voiceDlg" class="sheet small-sheet" aria-labelledby="voiceNameTitle">
   <div class="sheet-head"><h2 id="voiceNameTitle">Who is this voice?</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <form id="voiceNameForm" class="sheet-body">
@@ -329,10 +346,6 @@
     <label class="field"><span>Translate captions into</span>
       <select id="transSelect">
         <option value="">Don't translate</option>
-        <option value="en">English</option><option value="es">Español</option><option value="fr">Français</option>
-        <option value="pt">Português</option><option value="de">Deutsch</option><option value="it">Italiano</option>
-        <option value="zh">中文</option><option value="vi">Tiếng Việt</option><option value="ko">한국어</option>
-        <option value="ja">日本語</option><option value="ar">العربية</option><option value="hi">हिन्दी</option><option value="ru">Русский</option>
       </select>
     </label>
     <p class="hint" id="transNote" role="status" aria-live="polite"></p>
@@ -340,6 +353,13 @@
       <div class="segmented" role="radiogroup" aria-label="Where speech becomes words">
         <button role="radio" data-engine-pick="browser">Speech service</button>
         <button role="radio" data-engine-pick="phone">Private, on this phone</button>
+      </div>
+    </div>
+    <div class="field" id="asrSizeField" hidden><span>Private captions model</span>
+      <div class="segmented" role="radiogroup" aria-label="Private captions model">
+        <button role="radio" data-asr-size="auto">Best for this device</button>
+        <button role="radio" data-asr-size="base">More accurate</button>
+        <button role="radio" data-asr-size="tiny">Faster</button>
       </div>
     </div>
     <p class="hint" id="engineNote" role="status" aria-live="polite"></p>

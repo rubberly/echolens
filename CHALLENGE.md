@@ -86,3 +86,6 @@ Links for the PDF:
 - **Translate captions** (Settings → Translate captions into): Chrome's built-in translator, on the device. The translation is the caption; the original is shown small under it. Needs Chrome or Edge 138+ on a computer.
 - **Class notes** (Catch me up → Save class notes): the recap and every line as a page to keep or print.
 - **Spanish screens** (Settings → App language, or "Español" on the home page). Captions are never changed.
+- **Every language** (Dec 13): 90 speech languages and 77 translation languages; each caption line's language is detected (Chrome's on-device language detector), so a linked phone in another language is translated too.
+- **Better speech recognition** (Dec 13): private captions use Whisper base when the device has a graphics card (WebGPU): 93% of words right (was 90%), 83% with other people talking (was 75%), 1.8 s per sentence (was 3.6 s), voice gap 12 points (was 15). Whisper's repeat loops ("we know that we know that...") are cut back to one. The speech service gets your names as hints in newer Chrome.
+- **Training inside the app** (Dec 13): tap the EchoLens logo 10 times, enter the lab password, and the training lab opens in the app, already unlocked. What you train is switched on in that app at once and still sent to every phone.

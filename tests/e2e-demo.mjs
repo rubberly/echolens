@@ -365,8 +365,23 @@ if (!process.env.BASE_URL) {
   await page.evaluate(() => localStorage.setItem('echolens.settings', JSON.stringify({ onboarded: true, language: 'es-MX', translateTo: 'en' })));
   await page.reload({ waitUntil: 'networkidle0' });
   await page.evaluate(() => window.__echo.onFinal('La feria de ciencias es el viernes.', 0.9));
+  check('translate captions: every language is offered (speech: 80+, translate into: 70+)', await page.$eval('#langSelect', e => e.options.length) >= 80 && await page.$eval('#transSelect', e => e.options.length) >= 70);
   check('translate captions: the translation is the caption, the original sits under it',
     await waitFor(page, () => { const l = document.querySelector('#lines .line:last-child'); return l && /^EN: La feria/.test(l.querySelector('.txt').textContent) && /La feria de ciencias/.test(l.querySelector('.orig').textContent); }, 5000));
+  const det = await newPage(390, 844, true);
+  await det.evaluateOnNewDocument(() => {
+    window.Translator = { availability: async () => 'available', create: async (o) => ({ translate: async t => `${o.sourceLanguage}>${o.targetLanguage}: ` + t }) };
+    window.LanguageDetector = { create: async () => ({ detect: async t => [{ detectedLanguage: /feria|viernes/.test(t) ? 'es' : 'en', confidence: 0.95 }] }) };
+  });
+  await det.goto(BASE + '?nosw=1', { waitUntil: 'domcontentloaded' });
+  await det.evaluate(() => localStorage.setItem('echolens.settings', JSON.stringify({ onboarded: true, language: 'en-US', translateTo: 'en' })));
+  await det.reload({ waitUntil: 'networkidle0' });
+  await det.evaluate(() => window.__echo.onFinal('Okay everyone, sit down please.', 0.9));
+  await sleep(2800); // a pause: the next words are a new line
+  await det.evaluate(() => window.__echo.onFinal('La feria de ciencias es el viernes.', 0.9));
+  check('translate captions: each line\'s language is detected (a Spanish line on an English phone is translated, English stays)',
+    await waitFor(det, () => { const ls = [...document.querySelectorAll('#lines .line .txt')].map(x => x.textContent); return ls.some(t => /^es>en: La feria/.test(t)) && ls.some(t => /^Okay everyone/.test(t)); }, 5000));
+  await det.ctx.close();
   await page.evaluate(() => localStorage.setItem('echolens.settings', JSON.stringify({ onboarded: true, uiLang: 'es' })));
   await page.reload({ waitUntil: 'networkidle0' }); await sleep(500);
   const lbl = await page.$eval('#settingsBtn', e => e.getAttribute('aria-label'));
@@ -402,6 +417,41 @@ if (!process.env.BASE_URL) {
   await pitch.goto(BASE + 'pitch.html', { waitUntil: 'networkidle0' });
   check('project page: shows the measured accuracy, by room and by voice', await waitFor(pitch, () => document.querySelectorAll('#measured .acc-bar').length >= 8, 8000));
   await pitch.ctx.close();
+}
+
+// training inside the app: tap the logo 10 times, then the lab password
+if (!process.env.BASE_URL) {
+  const page = await newPage(1280, 900, false);
+  let box = null;
+  await page.setRequestInterception(true);
+  page.on('request', req => {
+    if (req.url().split('?')[0].endsWith('/lab-key.json')) return box ? req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(box) }) : req.respond({ status: 404, body: '' });
+    if (req.url().startsWith('https://api.github.com/')) return req.respond({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: '{}' });
+    req.continue();
+  });
+  await page.goto(BASE + '?nosw=1', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => localStorage.setItem('echolens.settings', JSON.stringify({ onboarded: true })));
+  await page.reload({ waitUntil: 'networkidle0' });
+  box = await page.evaluate(async () => (await import('./sitewrite.js')).lockToken('github_pat_TEST', 'labpass123', 1000));
+  for (let i = 0; i < 4; i++) { await page.click('#homeBtn'); await sleep(60); }
+  check('training: a few logo taps just open the home page', !(await page.$eval('#trainGate', d => d.open)));
+  for (let i = 0; i < 6; i++) { await page.evaluate(() => (document.querySelector('#welcome[open] .home-brand') || document.getElementById('homeBtn')).click()); await sleep(60); }
+  check('training: 10 taps on the logo open a small password box', await page.$eval('#trainGate', d => d.open));
+  await page.type('#trainPass', 'nope-nope'); await page.click('#trainGo');
+  check('…a wrong password is refused', await waitFor(page, () => /Wrong password/.test(document.getElementById('trainGateNote').textContent), 8000) && !(await page.$eval('#trainDlg', d => d.open)));
+  await page.$eval('#trainPass', el => { el.value = ''; }); await page.type('#trainPass', 'labpass123'); await page.click('#trainGo');
+  check('…the lab password opens the training lab inside the app, already unlocked', await waitFor(page, () => document.getElementById('trainDlg').open, 8000) &&
+    await waitFor(page, () => { const d = document.getElementById('trainFrame').contentDocument; return d && d.body.classList.contains('in-app') && !d.getElementById('labContent').hidden; }, 10000));
+  // what the lab trains is saved for this app: closing the training switches it on here at once
+  await page.evaluate(async () => localStorage.setItem('echolens.voiceModel', await (await fetch('voice-model.json')).text()));
+  await page.click('#trainDlg [data-close]');
+  check('…and what was trained is on in this app straight away', await waitFor(page, () => /new training is on/.test(document.body.textContent), 4000));
+  await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+  await page.evaluate(() => { document.getElementById('trainPass').value = ''; document.getElementById('trainGate').showModal(); });
+  const ax = await page.evaluate(async () => (await window.axe.run(document.getElementById('trainGate'), { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id));
+  check('no WCAG AA problems in the training password box', ax.length === 0, ax.join(' | '));
+  check('no JavaScript errors (training)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  await page.ctx.close();
 }
 
 const failed = results.filter(r => !r.ok);

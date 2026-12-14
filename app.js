@@ -9,6 +9,7 @@ import {
   baseLang, needsTranslation,
 } from './core.js';
 import { classNotesHTML, classNotesText, notesFileName } from './notes.js';
+import { SPEECH_LANGS, TRANSLATE_LANGS } from './languages.js';
 import { PrivateASR } from './private-asr.js';
 import { RoomLink } from './room.js';
 
@@ -30,7 +31,7 @@ let S = mergeSettings(loadJSON(KEY));
 function save() { saveJSON(KEY, S); }
 // The app's own screens in Spanish: picked in Settings, or the phone's language when it's Spanish
 function uiLang() { return S.uiLang || (/^es/i.test(navigator.language || '') ? 'es' : 'en'); }
-const translator = { obj: null, key: '' }; // set up by setupTranslator() below
+const translator = { obj: null, key: '', pairs: new Map(), detector: null }; // set up by setupTranslator() below
 if (uiLang() === 'es') import('./i18n.js').then(m => m.startSpanish()).catch(() => {});
 
 const transcript = new Transcript();
@@ -408,6 +409,12 @@ function startRecognition() {
   r.continuous = true;
   r.interimResults = true;
   r.maxAlternatives = 1;
+  // hint the names it should listen for (newer Chrome): fewer misspelled names
+  try {
+    const P = window.SpeechRecognitionPhrase;
+    const names = [...activeNames(), ...transcript.lines.filter(l => l.from).map(l => l.from)].filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 20);
+    if (P && 'phrases' in r && names.length) r.phrases = names.map(n => new P(n, 5));
+  } catch { /* not supported: it still works without hints */ }
   r.onresult = (e) => {
     let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -1104,39 +1111,86 @@ $('uiLangSelect').addEventListener('change', (e) => { S.uiLang = e.target.value;
 document.querySelectorAll('[data-ui-lang]').forEach(b => b.addEventListener('click', () => { S.uiLang = b.dataset.uiLang; save(); location.reload(); }));
 
 // ---------- Translate captions (Chrome's built-in translator, on the device) ----------
+// Every language the translator knows. Each line's language is detected, so a linked phone that
+// hears another language is translated too.
+for (const [code, name] of SPEECH_LANGS) if (![...$('langSelect').options].some(o => o.value === code)) $('langSelect').append(new Option(name, code));
+for (const [code, name] of TRANSLATE_LANGS) if (![...$('transSelect').options].some(o => o.value === code)) $('transSelect').append(new Option(name, code));
+for (const sel of ['langSelect', 'transSelect']) {
+  const first = $(sel).options[0].value === '' ? [...$(sel).options].slice(0, 1) : [];
+  const rest = [...$(sel).options].filter(o => o.value !== '').sort((a, b) => a.text.localeCompare(b.text));
+  $(sel).replaceChildren(...first, ...rest);
+}
 function transNote(text) { $('transNote').textContent = text; }
+// one translator per pair of languages, made once
+function pairTranslator(from, to, gesture = false) {
+  const key = from + '>' + to;
+  if (translator.pairs.has(key)) return translator.pairs.get(key);
+  const T = window.Translator;
+  const p = (async () => {
+    if (!T) return null;
+    let a = 'unavailable';
+    try { a = await T.availability({ sourceLanguage: from, targetLanguage: to }); } catch { /* treated as unavailable */ }
+    if (a === 'unavailable' || (a !== 'available' && !gesture)) return null;
+    return T.create({ sourceLanguage: from, targetLanguage: to, monitor(m) {
+      m.addEventListener('downloadprogress', e => transNote(`Downloading the translator: ${Math.round((e.loaded || 0) * 100)}%`));
+    } }).catch(() => null);
+  })();
+  translator.pairs.set(key, p);
+  p.then(t => { if (!t) translator.pairs.delete(key); });
+  return p;
+}
 async function setupTranslator(gesture = false) {
   const from = baseLang(S.language), to = baseLang(S.translateTo);
-  if (!needsTranslation(S.language, S.translateTo)) {
+  if (!S.translateTo) {
     const had = !!translator.obj; translator.obj = null; translator.key = '';
-    transNote(S.translateTo ? 'People are already speaking that language: nothing to translate.' : '');
+    transNote('');
     if (had) rerenderLines();
     return;
   }
+  const T = window.Translator;
+  if (!T) { translator.obj = null; transNote('Translating needs Chrome or Edge on a computer (version 138 or newer). Captions still work in the language people speak.'); return; }
+  if (!translator.detector && window.LanguageDetector) {
+    try { translator.detector = await window.LanguageDetector.create(); } catch { translator.detector = null; }
+  }
+  // the translator for the language people speak here; other languages are added when they're heard
   const key = from + '>' + to;
   if (translator.obj && translator.key === key) return;
-  translator.obj = null;
-  const T = window.Translator;
-  if (!T) { transNote('Translating needs Chrome or Edge on a computer (version 138 or newer). Captions still work in the language people speak.'); return; }
+  if (from === to) {
+    translator.obj = { same: true }; translator.key = key;
+    transNote('Lines in other languages (from a linked phone, say) will be translated. Lines already in this language stay as they are.');
+    return;
+  }
   let a = 'unavailable';
   try { a = await T.availability({ sourceLanguage: from, targetLanguage: to }); } catch { /* treated as unavailable */ }
-  if (a === 'unavailable') { transNote('This browser can\'t translate between those two languages yet.'); return; }
+  if (a === 'unavailable') { translator.obj = null; transNote('This browser can\'t translate between those two languages yet.'); return; }
   if (a !== 'available' && !gesture) { transNote('Pick the language again here to download the translator.'); return; }
   transNote(a === 'available' ? 'Starting the translator…' : 'Downloading the translator to this device…');
-  try {
-    const t = await T.create({ sourceLanguage: from, targetLanguage: to, monitor(m) {
-      m.addEventListener('downloadprogress', e => transNote(`Downloading the translator: ${Math.round((e.loaded || 0) * 100)}%`));
-    } });
-    translator.obj = t; translator.key = key;
-    transNote('Translating on this device. The words don\'t leave the phone. The original is shown small under each line.');
-    rerenderLines();
-  } catch (err) { transNote('The translator couldn\'t start: ' + (err && err.message || 'unknown error')); }
+  const t = await pairTranslator(from, to, gesture);
+  if (!t) { transNote('The translator couldn\'t start. Try picking the language again.'); return; }
+  translator.obj = t; translator.key = key;
+  transNote('Translating on this device. The words don\'t leave the phone. The original is shown small under each line.');
+  rerenderLines();
+}
+// which language a line is in: detected when the browser can, otherwise the language set for this phone
+async function lineLanguage(text) {
+  const d = translator.detector;
+  if (d && text.split(/\s+/).length >= 3) {
+    try {
+      const [top] = await d.detect(text);
+      if (top && top.confidence >= 0.6 && top.detectedLanguage !== 'und') return baseLang(top.detectedLanguage);
+    } catch { /* fall back below */ }
+  }
+  return baseLang(S.language);
 }
 async function translateLine(line, p) {
-  const t = translator.obj, text = line.text;
+  const obj = translator.obj, text = line.text, to = baseLang(S.translateTo);
   line.transOf = text;
+  const from = await lineLanguage(text);
+  if (from === to) { line.trans = ''; return; }
+  const t = from === baseLang(S.language) && !obj.same ? obj : await pairTranslator(from, to, false);
+  if (!t) { line.trans = ''; return; }
   try { line.trans = await t.translate(text); } catch { line.trans = ''; return; }
-  if (t !== translator.obj || line.text !== text) return;
+  if (obj !== translator.obj || line.text !== text) return;
   if (p.isConnected) fillLineEl(p, line);
   renderF2F();
 }
@@ -1207,6 +1261,52 @@ bindToggle('optHistory', 'saveHistory');
 $('namesInput').addEventListener('change', (e) => { S.names = parseNames(e.target.value); save(); renderWatch(); rerenderLines(); });
 $('replayWelcome').addEventListener('click', () => { close($('settings')); showStep(0); open($('welcome')); });
 $('homeBtn').addEventListener('click', () => { showStep(0); open($('welcome')); document.querySelector('#welcome .steps').scrollTop = 0; });
+
+// ---------- Training, inside the app: tap the EchoLens logo 10 times ----------
+// A small box asks for the lab password (the same lock as lab.html: it opens the site key with AES-GCM).
+// The lab then opens here, and what it trains is switched on in this app at once (no export, no copy).
+const logoTaps = [];
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#homeBtn, .home-brand')) return;
+  const now = Date.now();
+  logoTaps.push(now);
+  while (logoTaps.length && now - logoTaps[0] > 6000) logoTaps.shift();
+  if (logoTaps.length < 10) return;
+  logoTaps.length = 0;
+  close($('welcome'));
+  if (sessionStorage.getItem('echolens.lab.unlock')) { openTraining(); return; }
+  $('trainPass').value = '';
+  open($('trainGate'));
+  $('trainPass').focus();
+}, true);
+$('trainGateForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pw = $('trainPass').value;
+  $('trainGo').disabled = true;
+  $('trainGateNote').textContent = 'Checking…';
+  try {
+    await (await import('./sitewrite.js')).openSiteKey(pw);
+    sessionStorage.setItem('echolens.lab.unlock', pw); // this tab only, like the lab
+    $('trainPass').value = '';
+    close($('trainGate'));
+    openTraining();
+  } catch (err) {
+    $('trainGateNote').textContent = /password/i.test(err.message) ? 'Wrong password.' : err.message;
+    $('trainPass').select();
+  }
+  $('trainGo').disabled = false;
+});
+function openTraining() {
+  if (state.listening) stopListening();
+  $('trainFrame').src = 'lab.html?inapp=1';
+  open($('trainDlg'));
+}
+$('trainDlg').addEventListener('close', () => {
+  $('trainFrame').src = 'about:blank';
+  // whatever was trained is already saved on this phone: use it now
+  localModel = validModel(loadJSON(VOICE_MODEL_KEY)); pickVoiceModel();
+  if (localModel) notice('Your new training is on in this app.', { tone: 'info' });
+});
 // the home page links scroll inside the dialog
 document.querySelectorAll('#welcome .home-link[href^="#"]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth' }); }));
 let eraseArmed = false;
@@ -1513,6 +1613,9 @@ if ('serviceWorker' in navigator && params.get('nosw') !== '1') {
 // Used when chosen in Settings, and always in browsers with no speech service (Firefox, some Androids).
 const asr = new PrivateASR({ onText: text => onFinal(text, 1), onChange: () => { renderEngineNote(); renderPrivateInterim(); renderPrivateNotice(); } });
 function usePrivate() { return S.engine === 'phone' || !SR; }
+// Whisper base is more accurate (93% vs 90% of words, 83% vs 75% with people talking, in the accuracy lab)
+// and fast with a graphics card; without one, tiny keeps up better.
+function asrSize() { return S.asrSize === 'auto' || !S.asrSize ? (navigator.gpu ? 'base' : 'tiny') : S.asrSize; }
 function mb(n) { return Math.round(n / 1e6); }
 function renderEngineNote() {
   const n = $('engineNote');
@@ -1522,7 +1625,7 @@ function renderEngineNote() {
   if (asr.state === 'loading') n.textContent = why + (asr.progress ? `Downloading the speech AI, once: ${mb(asr.progress.loaded)} of ${mb(asr.progress.total)} MB.` : 'Getting the speech AI ready…');
   else if (asr.state === 'failed') n.textContent = why + 'The speech AI couldn\'t load (it needs the internet the first time). ' + (SR ? 'Switch back to "Speech service" for now.' : '');
   else if (asr.state === 'ready') n.textContent = why + 'Ready. Whisper, a speech AI, runs on this phone: what people say is never sent anywhere, and it works offline. Words come a second or two after they are said.';
-  else n.textContent = why + 'Whisper, a speech AI, turns speech into words on this phone. Nothing is sent anywhere, and after a one-time download (about 40 MB) it works offline. Words come a second or two after they are said.';
+  else n.textContent = why + `Whisper, a speech AI, turns speech into words on this phone. Nothing is sent anywhere, and after a one-time download (about ${asrSize() === 'tiny' ? 40 : 80} MB) it works offline. Words come a second or two after they are said.`;
 }
 function renderPrivateInterim() {
   if (!state.asrOn || state.speaking) return;
@@ -1538,7 +1641,7 @@ function renderPrivateNotice() {
 function startPrivate() {
   stopRecognition();
   state.asrOn = true; state.asrNotice = asr.state !== 'ready';
-  asr.load(S.language).catch(() => {});
+  asr.load(S.language, asrSize()).catch(() => {});
   if (state.listening && !state.audio) getMic().then(startAudio).catch(() => {});
   renderPrivateNotice();
 }
@@ -1554,11 +1657,17 @@ function captionsOn() {
 }
 function syncEnginePick() {
   document.querySelectorAll('[data-engine-pick]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.enginePick === S.engine)));
+  document.querySelectorAll('[data-asr-size]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.asrSize === S.asrSize)));
+  $('asrSizeField').hidden = S.engine !== 'phone';
   renderEngineNote();
 }
+document.querySelectorAll('[data-asr-size]').forEach(b => b.addEventListener('click', () => {
+  S.asrSize = b.dataset.asrSize; save(); syncEnginePick();
+  if (state.asrOn) startPrivate(); else if (S.engine === 'phone') asr.load(S.language, asrSize()).catch(() => {});
+}));
 document.querySelectorAll('[data-engine-pick]').forEach(b => b.addEventListener('click', () => {
   S.engine = b.dataset.enginePick; save(); syncEnginePick();
-  if (S.engine === 'phone') asr.load(S.language).catch(() => {}); // start the download right away
+  if (S.engine === 'phone') asr.load(S.language, asrSize()).catch(() => {}); // start the download right away
   if (state.listening && S.captions && !state.night) captionsOn();
 }));
 

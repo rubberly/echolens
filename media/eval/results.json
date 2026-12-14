@@ -1,8 +1,83 @@
 {
- "at": "2026-12-14T02:23:37.826Z",
- "device": "Chrome on a Windows laptop (processor only)",
+ "at": "2026-12-14T02:51:27.342Z",
+ "device": "Chrome on a Windows laptop",
  "captions": {
+  "model": "Whisper base",
+  "device": "graphics card (WebGPU)",
   "n": 150,
+  "accuracy": 93,
+  "byCond": [
+   {
+    "id": "quiet",
+    "n": 50,
+    "accuracy": 99,
+    "label": "Quiet room"
+   },
+   {
+    "id": "noise",
+    "n": 50,
+    "accuracy": 97,
+    "label": "Fan or traffic noise"
+   },
+   {
+    "id": "crowd",
+    "n": 50,
+    "accuracy": 83,
+    "label": "Other people talking"
+   }
+  ],
+  "byVoice": [
+   {
+    "id": "david",
+    "n": 30,
+    "accuracy": 98,
+    "label": "David (US English, male)"
+   },
+   {
+    "id": "zira",
+    "n": 30,
+    "accuracy": 94,
+    "label": "Zira (US English, female)"
+   },
+   {
+    "id": "mark",
+    "n": 30,
+    "accuracy": 98,
+    "label": "Mark (US English, male)"
+   },
+   {
+    "id": "huihui",
+    "n": 30,
+    "accuracy": 88,
+    "label": "Huihui (Chinese voice reading English, female)"
+   },
+   {
+    "id": "kangkang",
+    "n": 30,
+    "accuracy": 86,
+    "label": "Kangkang (Chinese voice reading English, male)"
+   }
+  ],
+  "gap": {
+   "best": {
+    "id": "david",
+    "n": 30,
+    "accuracy": 98,
+    "label": "David (US English, male)"
+   },
+   "worst": {
+    "id": "kangkang",
+    "n": 30,
+    "accuracy": 86,
+    "label": "Kangkang (Chinese voice reading English, male)"
+   },
+   "points": 12
+  },
+  "delayMs": 1791,
+  "speed": 1.2
+ },
+ "compare": {
+  "model": "Whisper tiny (processor only)",
   "accuracy": 90,
   "byCond": [
    {
@@ -24,55 +99,8 @@
     "label": "Other people talking"
    }
   ],
-  "byVoice": [
-   {
-    "id": "david",
-    "n": 30,
-    "accuracy": 94,
-    "label": "David (US English, male)"
-   },
-   {
-    "id": "zira",
-    "n": 30,
-    "accuracy": 91,
-    "label": "Zira (US English, female)"
-   },
-   {
-    "id": "mark",
-    "n": 30,
-    "accuracy": 97,
-    "label": "Mark (US English, male)"
-   },
-   {
-    "id": "huihui",
-    "n": 30,
-    "accuracy": 84,
-    "label": "Huihui (Chinese voice reading English, female)"
-   },
-   {
-    "id": "kangkang",
-    "n": 30,
-    "accuracy": 82,
-    "label": "Kangkang (Chinese voice reading English, male)"
-   }
-  ],
-  "gap": {
-   "best": {
-    "id": "mark",
-    "n": 30,
-    "accuracy": 97,
-    "label": "Mark (US English, male)"
-   },
-   "worst": {
-    "id": "kangkang",
-    "n": 30,
-    "accuracy": 82,
-    "label": "Kangkang (Chinese voice reading English, male)"
-   },
-   "points": 15
-  },
-  "delayMs": 3630,
-  "speed": 0.6
+  "gap": 15,
+  "delayMs": 3630
  },
  "sounds": {
   "caught": 3,

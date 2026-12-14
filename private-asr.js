@@ -19,8 +19,8 @@ export class PrivateASR {
   // Tests can stand in for the model: window.__echoFakeASR(samples) → Promise<text>
   get fake() { return typeof window !== 'undefined' && typeof window.__echoFakeASR === 'function' ? window.__echoFakeASR : null; }
 
-  load(lang) {
-    const { model, language } = asrModelFor(lang);
+  load(lang, size) {
+    const { model, language } = asrModelFor(lang, size);
     this.language = language;
     if (this.fake) { this.state = 'ready'; this.onChange(); return Promise.resolve(); }
     if (this.state === 'ready' && this.model === model) return Promise.resolve();
@@ -38,7 +38,7 @@ export class PrivateASR {
   }
   message(m) {
     if (m.type === 'progress') { this.progress = m; this.onChange(); }
-    else if (m.type === 'ready') { this.state = 'ready'; this.loading = null; this.onChange(); this.loaded && this.loaded(); this.next(); }
+    else if (m.type === 'ready') { this.device = m.device || 'wasm'; this.state = 'ready'; this.loading = null; this.onChange(); this.loaded && this.loaded(); this.next(); }
     else if (m.type === 'text') this.done(m.text, m.ms, m.seconds);
     else if (m.type === 'error') {
       if (this.state === 'loading') this.fail(m.message);
