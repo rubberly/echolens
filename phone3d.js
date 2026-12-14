@@ -5,7 +5,8 @@
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
-const SLICES = 14;
+// fewer edge layers on small or slow devices: the phone still looks solid and turns smoothly
+const SLICES = (navigator.hardwareConcurrency || 4) <= 4 || matchMedia('(pointer: coarse)').matches ? 9 : 14;
 
 const LOGO = '<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#f5c518"/><path d="M21 17h-6v30h6M43 17h6v30h-6" fill="none" stroke="#141311" stroke-width="5" stroke-linejoin="round"/><path d="M24 28h16M24 37h10" stroke="#141311" stroke-width="5" stroke-linecap="round"/></svg>';
 
@@ -64,6 +65,15 @@ export function mountPhone(root, { scroller = null } = {}) {
   root.append(stage, controls);
 
   const lines = screen.querySelector('.p3-lines');
+  const EARLIER = [
+    { who: 'Jordan', dir: '← left', text: 'Did anyone bring extra tape?' },
+    { who: 'Ava', dir: 'right →', text: 'I have some in my bag.' },
+    { tag: 'door closing' },
+    { who: 'Ms. Park', text: 'Good morning, everyone. Phones face down, please.' },
+    { tag: 'chairs moving' },
+    { who: 'Ava', dir: 'right →', text: 'Are we doing the volcano today?' },
+    { who: 'Ms. Park', text: 'Yes, right after we go over the fair.' },
+  ];
   const alertEl = screen.querySelector('.p3-alert');
   const flashEl = screen.querySelector('.p3-flash');
 
@@ -93,17 +103,19 @@ export function mountPhone(root, { scroller = null } = {}) {
     const words = item.text.split(' ');
     let k = 0;
     const tick = () => {
-      k++;
+      k = item.instant ? words.length : k + 1;
       txt.textContent = '';
       const shown = words.slice(0, k).join(' ');
       const m = /^(Sam,?)(.*)$/.exec(shown);
       if (m && !item.you) { txt.append(h('mark', null, m[1]), m[2]); } else txt.textContent = shown;
+      trim();
       if (k === 1 && m && !item.you) { shake(false); flash('info'); buzz([90, 70, 90, 70, 90]); }
       if (k < words.length) later(tick, reduced() ? 0 : 120); else onDone && later(onDone, 1100);
     };
     tick();
   }
-  function trim() { while (lines.children.length > 4) lines.firstElementChild.remove(); }
+  // the screen stays full from the top: the oldest line goes only when there is no more room
+  function trim() { while (lines.children.length > 1 && lines.scrollHeight > lines.clientHeight + 1) lines.firstElementChild.remove(); }
   function showAlert(id, onDone) {
     const a = ALERTS[id];
     clearInterval(urgent);
@@ -124,7 +136,7 @@ export function mountPhone(root, { scroller = null } = {}) {
   }
   function next() {
     if (!playing) return;
-    if (step >= SCRIPT.length) { step = 0; later(() => { lines.textContent = ''; next(); }, 600); return; }
+    if (step >= SCRIPT.length) { step = 0; later(next, 900); return; }
     const item = SCRIPT[step++];
     if (item.alert) showAlert(item.alert, () => later(next, 800));
     else addLine(item, next);
@@ -184,8 +196,19 @@ export function mountPhone(root, { scroller = null } = {}) {
     screen.style.setProperty('--glare-x', (50 - Math.sin(g * Math.PI / 180) * 90).toFixed(1) + '%');
     stage.style.setProperty('--sh', (0.75 + Math.abs(Math.cos(g * Math.PI / 180)) * 0.25).toFixed(2));
   }
-  const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; }, { threshold: 0 });
+  let onScreen = true;
+  const io = new IntersectionObserver(es => { onScreen = es[0].isIntersecting; visible = onScreen && !document.hidden; }, { threshold: 0 });
   io.observe(stage);
+  document.addEventListener('visibilitychange', () => { visible = onScreen && !document.hidden; });
+  // phones and tablets: tilting the device tilts the phone (where the browser allows it without asking)
+  if (matchMedia('(pointer: coarse)').matches && 'DeviceOrientationEvent' in window && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+    addEventListener('deviceorientation', (e) => {
+      if (st.drag || e.gamma == null) return;
+      st.try = -16 + Math.max(-30, Math.min(30, e.gamma)) * 0.9;
+      st.trx = 6 + Math.max(-20, Math.min(20, (e.beta || 45) - 45)) * 0.5;
+      st.lastMove = performance.now();
+    });
+  }
 
   mk('Ring the doorbell', () => { clearTimers(); showAlert('door', () => { if (playing) later(next, 800); }); });
   mk('Say "Sam"', () => { clearTimers(); addLine({ who: 'Coach Lee', dir: '↓ behind', text: 'Sam, you dropped your pencil.' }, () => { if (playing) later(next, 600); }); });
@@ -199,6 +222,7 @@ export function mountPhone(root, { scroller = null } = {}) {
   const api = {
     play() {
       if (playing) return; playing = true;
+      if (!lines.children.length) EARLIER.forEach(i => addLine({ ...i, instant: true }));
       if (!raf && !reduced()) raf = requestAnimationFrame(frame);
       if (reduced()) phone.style.transform = 'rotateX(6deg) rotateY(-16deg)';
       later(next, 400);

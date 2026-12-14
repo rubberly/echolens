@@ -979,3 +979,17 @@ body[data-theme="light"] .p3-shadow { background: radial-gradient(closest-side, 
   .steps-live ol::before, .steps-live ol::after { top: 17px; }
 }
 @media (max-width: 360px) { .home-nav { gap: 4px 10px; } .home-open { padding: 0 10px; font-size: 15px; } .home-brand { font-size: 18px; gap: 8px; } }
+/* the phone's captions start at the top of its screen and fill it */
+.p3-lines { justify-content: flex-start; min-height: 0; padding-top: 10px; }
+.p3-line { flex: none; }
+/* browsers without 3D: a flat phone, still running */
+@supports not (transform-style: preserve-3d) {
+  .p3 { transform: none !important; }
+  .p3-slice, .p3-back, .p3-btn { display: none; }
+}
+/* short screens (phones on their side): a smaller phone */
+@media (max-height: 500px) and (orientation: landscape) { .p3-root { --w: 200px; --h: 412px; --d: 20px; --r: 34px; } .p3-line { font-size: 12.5px; } }
+/* very large screens: a bigger phone */
+@media (min-width: 1800px) and (min-height: 1000px) { .p3-root { --w: 310px; --h: 638px; --d: 28px; --r: 50px; } .p3-line { font-size: 18px; } }
+.home-foot a { display: inline-block; padding: 10px 2px; }
+.home-link { min-width: 44px; text-align: center; display: inline-block; }

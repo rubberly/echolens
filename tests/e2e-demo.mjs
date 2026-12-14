@@ -108,6 +108,13 @@ const sample = [
     await hp.goto(BASE + '?nosw=1&home=1', { waitUntil: 'networkidle0' });
     await hp.waitForSelector('#phone3d .p3', { timeout: 8000 }).catch(() => {});
     check('home page: a 3D phone with four buttons', (await hp.$$('#phone3d .p3-slice')).length > 8 && (await hp.$$('#phone3d .p3-try')).length === 4);
+    check('home page: the phone\'s captions start at the top of its screen', await hp.$eval('#phone3d .p3-lines', l => l.children.length >= 3 && l.firstElementChild.getBoundingClientRect().top - l.getBoundingClientRect().top < 20));
+    for (const [w, hh] of [[375, 667], [915, 412], [820, 1180], [1920, 1080]]) {
+      await hp.setViewport({ width: w, height: hh }); await sleep(250);
+      const fit = await hp.evaluate(() => { const r = document.querySelector('#phone3d .p3').getBoundingClientRect(); return document.querySelector('#welcome .steps').scrollWidth <= innerWidth && r.left >= -1 && r.right <= innerWidth + 1; });
+      check(`home page fits a ${w}x${hh} screen, phone and all`, fit);
+    }
+    await hp.setViewport({ width: 1366, height: 900 }); await sleep(250);
     await (await hp.$$('#phone3d .p3-try'))[0].click(); await sleep(300);
     check('home page: "Ring the doorbell" pops the alert on the phone', /Someone at the door/.test(await text(hp, '#phone3d .p3-alert')) && !(await hp.$eval('#phone3d .p3-alert', e => e.hidden)));
     const tip = await (await hp.$('.home-tip')).boundingBox();
