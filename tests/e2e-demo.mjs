@@ -486,9 +486,55 @@ if (!process.env.BASE_URL) {
   check('without GitHub: the password alone opens the training lab in the app, training stays on this phone',
     await waitFor(page, () => { const d = document.getElementById('trainFrame').contentDocument; return d && !d.getElementById('labContent').hidden && /isn't connected to GitHub/.test(d.getElementById('transferNote').textContent); }, 12000));
   await page.click('#trainDlg [data-close]');
+  // asked once per phone: coming back later goes straight to training
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload({ waitUntil: 'networkidle0' });
+  for (let i = 0; i < 10; i++) { await page.evaluate(() => (document.querySelector('#welcome[open] .home-brand') || document.getElementById('homeBtn')).click()); await sleep(60); }
+  check('…and the phone remembers: next time the 10 taps go straight to training, no password', await waitFor(page, () => document.getElementById('trainDlg').open, 6000) && !(await page.$eval('#trainGate', d => d.open)));
+  check('…without keeping the password anywhere on the phone', await page.evaluate(() => !JSON.stringify({ ...localStorage }).includes('locktest99')));
+  await page.click('#trainDlg [data-close]');
   // 404s are expected here: the app looks for whichever lock the site uses (lab-lock.json or lab-key.json)
   const real = page.errors.filter(e => !noise(e) && !/status of 404/.test(e));
   check('no JavaScript errors (training)', real.length === 0, real.join(' | '));
+  await page.ctx.close();
+}
+
+// Train my home: anyone, no password, this phone only (the sound AI is faked: each sound has its own scores)
+{
+  const page = await newPage(390, 844, true);
+  await page.evaluateOnNewDocument(() => {
+    window.__homeRecSeconds = 2;
+    window.__fakeSound = 'quiet';
+    const IDX = { quiet: [500, 501], door: [377, 378], fan: [80, 81] };
+    window.__echoFakeYamnet = (x) => {
+      const loud = Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
+      const [i, j] = IDX[window.__fakeSound];
+      return [{ classifications: [{ categories: [{ index: i, categoryName: 's' + i, score: 0.9 }, { index: j, categoryName: 's' + j, score: Math.min(0.9, loud * 20) }] }] }];
+    };
+  });
+  await page.goto(BASE + '?nosw=1', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => localStorage.setItem('echolens.settings', JSON.stringify({ onboarded: true })));
+  await page.reload({ waitUntil: 'networkidle0' });
+  await page.click('#settingsBtn'); await sleep(300);
+  await page.click('#homeTrainBtn'); await sleep(300);
+  check('Train my home: opens from Settings, with no password', await page.$eval('#homeTrain', d => d.open) && await page.$eval('#htTrain', b => b.disabled));
+  const rec = async (btn, sound) => { await page.evaluate(s => { window.__fakeSound = s; }, sound); await page.click(btn); await waitFor(page, b => !document.getElementById(b).disabled, 15000, btn.slice(1)); await sleep(100); };
+  await rec('#htQuiet', 'quiet'); await rec('#htQuiet', 'quiet');
+  await page.select('#htSound', 'Doorbell or knock');
+  await rec('#htSoundRec', 'door'); await rec('#htSoundRec', 'door');
+  await page.select('#htIgnore', 'Fan or air conditioning');
+  await rec('#htIgnoreRec', 'fan'); await rec('#htIgnoreRec', 'fan');
+  const list = await text(page, '#htList');
+  check('…records your quiet room, your doorbell and your fan, two of each', /Quiet room: 2/.test(list) && /Doorbell or knock: 2/.test(list) && /Fan or air conditioning: 2/.test(list), list + ' / ' + await text(page, '#htNote'));
+  await page.click('#htTrain'); await sleep(500);
+  check('…trains on the phone and switches it on', /now knows: .*Doorbell or knock/.test(await text(page, '#htResult')) && await page.$eval('#htUse', c => c.checked));
+  check('…keeps only the sound AI\'s scores, never sound', await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('echolens.homeRecs')); return r.length === 6 && r.every(x => Array.isArray(x.frames) && !('samples' in x)); }));
+  await page.click('#htUndo'); await sleep(200);
+  check('…and Undo erases it all', await page.evaluate(() => !localStorage.getItem('echolens.homeModel') && JSON.parse(localStorage.getItem('echolens.homeRecs')).length === 0));
+  await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+  const ax = await page.evaluate(async () => (await window.axe.run(document.getElementById('homeTrain'), { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => `${v.id}: ${v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
+  check('no WCAG AA problems in Train my home', ax.length === 0, ax.join(' | '));
+  check('no JavaScript errors (Train my home)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }
 

@@ -10,7 +10,7 @@ import {
   LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise,
   mergeSettings, findName, SOUND_TYPES, parseModelFile,
 } from './core.js';
-import { loadLock, checkLock } from './lablock.js';
+import { loadLock, checkLock, isTrusted, trust, forget } from './lablock.js';
 
 const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@1.3.0';
 const YAMNET_URL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
@@ -567,6 +567,7 @@ async function loadKeyBox() {
   $('gateSetup').hidden = !!keyBox || !!lock;
   const saved = sessionStorage.getItem(UNLOCK_KEY);
   if (keyBox && saved) { try { unlocked(await openToken(keyBox, saved)); return; } catch { sessionStorage.removeItem(UNLOCK_KEY); } }
+  if (!keyBox && lock && isTrusted(lock)) { unlocked(''); return; }
   if (!keyBox && lock && saved) { if (await checkLock(lock, saved)) { unlocked(''); return; } sessionStorage.removeItem(UNLOCK_KEY); }
   (keyBox ? $('gatePass') : $('setupToken')).focus();
 }
@@ -577,6 +578,7 @@ $('gateOpen').addEventListener('submit', async e => {
   try {
     const token = keyBox ? await openToken(keyBox, pw) : (await checkLock(lock, pw) ? '' : null);
     if (token === null) throw new Error('wrong');
+    if (!keyBox) trust(lock); // remembered on this phone
     sessionStorage.setItem(UNLOCK_KEY, pw);
     $('gatePass').value = '';
     $('gateNote').textContent = '';
@@ -609,7 +611,7 @@ $('gateSetup').addEventListener('submit', async e => {
     $('gateNote').textContent = err.message && !/fetch/i.test(err.message) ? err.message : 'Couldn\'t reach GitHub. Check the internet connection.';
   }
 });
-$('lockBtn').addEventListener('click', () => { sessionStorage.removeItem(UNLOCK_KEY); location.reload(); });
+$('lockBtn').addEventListener('click', () => { sessionStorage.removeItem(UNLOCK_KEY); forget(); location.reload(); });
 
 // --- sending ---
 function syncTransfer() {

@@ -29,3 +29,10 @@ export async function loadLock() {
     return res.ok ? await res.json() : null;
   } catch { return null; }
 }
+
+// Remembered on this phone after the right password: only the lock's public hash is kept as a marker,
+// never the password. A new password (a new lock) makes the phone ask again. "Lock" in the lab forgets it.
+export const TRUST_KEY = 'echolens.lab.trusted';
+export function isTrusted(lock) { try { return !!lock && localStorage.getItem(TRUST_KEY) === lock.hash; } catch { return false; } }
+export function trust(lock) { try { if (lock) localStorage.setItem(TRUST_KEY, lock.hash); } catch { /* private mode */ } }
+export function forget() { try { localStorage.removeItem(TRUST_KEY); } catch { /* nothing */ } }

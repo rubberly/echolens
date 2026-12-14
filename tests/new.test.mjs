@@ -113,3 +113,30 @@ test('lab password without GitHub: only a salted hash is kept, and it checks', a
   assert.equal(await checkLock(lock, 'locktest98'), false);
   assert.notEqual((await makeLock('locktest99', 1000)).hash, lock.hash, 'a new salt every time');
 });
+
+import { trainHome, readyToTrain, framesFor, QUIET } from '../home-train.js';
+import { soundTypeProbs, TrainedEvents, isIgnoredNoise, denseScores } from '../core.js';
+test('Train my home: learns your doorbell and your fan, on the phone', () => {
+  const frame = (i, j) => [[i, 0.9], [j, 0.4]];
+  const rec = (cls, i, j) => ({ cls, frames: Array.from({ length: 12 }, (_, k) => frame(i, j + (k % 3))) });
+  const recs = [rec(QUIET, 500, 10), rec(QUIET, 500, 11), rec('Doorbell or knock', 377, 20), rec('Doorbell or knock', 377, 21), rec('Fan or air conditioning', 80, 30)];
+  assert.equal(readyToTrain(recs), true);
+  assert.equal(readyToTrain(recs.slice(0, 3)), false, 'one doorbell recording is not enough');
+  const m = trainHome(recs);
+  assert.deepEqual(m.classes.sort(), [QUIET, 'Doorbell or knock'].sort(), 'the fan had only one recording, so it waits');
+  assert.equal(m.roles['Doorbell or knock'].alert, 'doorbell');
+  const ev = new TrainedEvents({ now: () => 0 });
+  const door = denseScores(frame(377, 21));
+  ev.push(m, soundTypeProbs(m, door));
+  assert.ok(ev.push(m, soundTypeProbs(m, door)).alerts.includes('doorbell'), 'your doorbell raises the doorbell alert');
+  assert.equal(isIgnoredNoise(m, soundTypeProbs(m, door)), false);
+  // short sounds keep only the loud moments
+  assert.equal(framesFor('Doorbell or knock', { frames: [[[1, 1]], [[2, 1]], [[3, 1]], [[4, 1]], [[5, 1]]], levels: [0.001, 0.001, 0.2, 0.001, 0.001] }).length, 1);
+  assert.equal(framesFor(QUIET, { frames: [[[1, 1]], [[2, 1]]], levels: [0.01, 0.01] }).length, 2);
+});
+
+test('Train my home: a steady sound like running water is kept, silence is not', () => {
+  const f = n => Array.from({ length: n }, (_, i) => [[i, 1]]);
+  assert.equal(framesFor('Water running', { frames: f(14), levels: Array(14).fill(0.05) }).length, 14);
+  assert.equal(framesFor('Water running', { frames: f(4), levels: Array(4).fill(0.0001) }).length, 0);
+});

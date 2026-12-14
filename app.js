@@ -10,6 +10,7 @@ import {
 } from './core.js';
 import { classNotesHTML, classNotesText, notesFileName } from './notes.js';
 import { SPEECH_LANGS, TRANSLATE_LANGS } from './languages.js';
+import { HOME_KEY, HOME_SOUNDS, HOME_IGNORE, QUIET, NEED, loadRecs, saveRecs, readyToTrain, trainHome, recordFrames, framesFor } from './home-train.js';
 import { PrivateASR } from './private-asr.js';
 import { RoomLink } from './room.js';
 
@@ -601,6 +602,10 @@ function validModel(m) {
   return m;
 }
 const trainedEvents = new TrainedEvents();
+// Train my home (Settings): the user's own training, used next to the team's
+let homeModel = null;
+const homeEvents = new TrainedEvents();
+function loadHomeModel() { const m = validModel(loadJSON(HOME_KEY)); homeModel = m && m.enabled !== false ? m : null; homeEvents.reset(); }
 // e.g. " Also trained: 2 alerts, 1 caption tag, 3 noises it leaves alone."
 function trainedSummary() {
   const r = Object.values(voiceModel.roles || {});
@@ -702,13 +707,17 @@ function feelVoiceTrained(rms, samples, rate, now) {
 
 function handleCategories(categories, vec) {
   const probs = classifyType(vec);
+  const hp = homeModel && vec ? soundTypeProbs(homeModel, vec) : null;
+  const home = hp ? homeEvents.push(homeModel, hp) : { alerts: [], tags: [] };
   if (speechScore(categories) >= 0.3) state.voiceAt = Date.now();
   const captionsOn = S.captions && state.recogWanted;
   // The training (lab) adds your own sounds as alerts and tags, and knows your everyday noise:
   // when it's sure a sound is noise it was taught to leave alone, only urgent alerts (alarm, siren,
   // glass) still come from the built-in rules. Urgent sounds are never held back.
   const trained = probs ? trainedEvents.push(voiceModel, probs) : { alerts: [], tags: [] };
-  const noise = probs ? isIgnoredNoise(voiceModel, probs) : false;
+  const noise = (probs ? isIgnoredNoise(voiceModel, probs) : false) || (hp ? isIgnoredNoise(homeModel, hp) : false);
+  for (const t of home.alerts) if (!trained.alerts.includes(t)) trained.alerts.push(t);
+  for (const t of home.tags) if (!trained.tags.includes(t)) trained.tags.push(t);
   if (S.soundAlerts) {
     const enabled = { ...S.alertTypes };
     if (state.night) for (const k of Object.keys(enabled)) enabled[k] = NIGHT_SOUNDS.includes(k);
@@ -732,7 +741,7 @@ function handleCategories(categories, vec) {
 
 async function loadClassifier() {
   if (state.classifier || state.classifierState === 'loading') return;
-  if (!S.soundAlerts && !S.soundTags && !S.voiceFeel && !S.voiceTone && !voiceModel && !state.lipMode) return;
+  if (!S.soundAlerts && !S.soundTags && !S.voiceFeel && !S.voiceTone && !voiceModel && !homeModel && !state.lipMode && !state.homeTraining) return;
   state.classifierState = 'loading';
   renderWatch();
   try {
@@ -1274,11 +1283,18 @@ document.addEventListener('click', (e) => {
   if (logoTaps.length < 10) return;
   logoTaps.length = 0;
   close($('welcome'));
-  if (sessionStorage.getItem('echolens.lab.unlock')) { openTraining(); return; }
+  openTrainingDoor();
+}, true);
+// Asked once per phone: after the right password, the 10 taps go straight to training
+async function openTrainingDoor() {
+  const { loadLock, isTrusted } = await import('./lablock.js');
+  const lock = await loadLock();
+  if ((lock && isTrusted(lock)) || (!lock && sessionStorage.getItem('echolens.lab.unlock'))) { openTraining(); return; }
   $('trainPass').value = '';
+  $('trainGateNote').textContent = 'For the EchoLens team. What you train is used by this app straight away.';
   open($('trainGate'));
   $('trainPass').focus();
-}, true);
+}
 $('trainGateForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const pw = $('trainPass').value;
@@ -1286,9 +1302,9 @@ $('trainGateForm').addEventListener('submit', async (e) => {
   $('trainGateNote').textContent = 'Checking…';
   try {
     // the lab's lock: a GitHub key locked with the password (lab-key.json), or just the password's hash (lab-lock.json)
-    const { loadLock, checkLock } = await import('./lablock.js');
+    const { loadLock, checkLock, trust } = await import('./lablock.js');
     const lock = await loadLock();
-    if (lock) { if (!(await checkLock(lock, pw))) throw new Error('That isn\'t the lab password.'); }
+    if (lock) { if (!(await checkLock(lock, pw))) throw new Error('That isn\'t the lab password.'); trust(lock); }
     else await (await import('./sitewrite.js')).openSiteKey(pw);
     sessionStorage.setItem('echolens.lab.unlock', pw); // this tab only, like the lab
     $('trainPass').value = '';
@@ -1319,8 +1335,8 @@ document.querySelectorAll('#welcome .home-link[href^="#"]').forEach(a => a.addEv
 let eraseArmed = false;
 $('eraseAll').addEventListener('click', () => {
   if (!eraseArmed) { eraseArmed = true; $('eraseAll').textContent = 'Tap again to erase. This can\'t be undone.'; return; }
-  try { for (const k of [KEY, HKEY, VOICE_MODEL_KEY, 'echolens.lab.recs', 'echolens.lab.model', 'echolens.lab.ghToken']) localStorage.removeItem(k); } catch { /* ignore */ }
-  localModel = null; pickVoiceModel();
+  try { for (const k of [KEY, HKEY, VOICE_MODEL_KEY, HOME_KEY, 'echolens.homeRecs', 'echolens.lab.trusted', 'echolens.lab.recs', 'echolens.lab.model', 'echolens.lab.ghToken']) localStorage.removeItem(k); } catch { /* ignore */ }
+  localModel = null; pickVoiceModel(); homeRecs = []; loadHomeModel(); renderHomeTrain();
   S = mergeSettings(null);
   S.onboarded = true; save();
   clearScreen();
@@ -1846,3 +1862,83 @@ window.__echo = {
   get voiceModelSource() { return voiceModelSource; },
   asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };
+
+
+// ---------- Train my home (Settings): anyone, no password, this phone only ----------
+loadHomeModel();
+let homeRecs = loadRecs();
+for (const k of HOME_SOUNDS) $('htSound').append(new Option(k.name, k.name));
+for (const k of HOME_IGNORE) $('htIgnore').append(new Option(k.name, k.name));
+const howOf = (list, name) => (list.find(k => k.name === name) || {}).how || '';
+function renderHomeTrain() {
+  $('htSoundHow').textContent = howOf(HOME_SOUNDS, $('htSound').value);
+  $('htIgnoreHow').textContent = howOf(HOME_IGNORE, $('htIgnore').value);
+  const n = name => homeRecs.filter(r => r.cls === name).length;
+  $('htQuiet').textContent = `Record the quiet room (${Math.min(n(QUIET), NEED)} of ${NEED})`;
+  $('htList').replaceChildren(...[...new Set(homeRecs.map(r => r.cls))].map(c => {
+    const li = el('li', n(c) >= NEED ? 'ok' : '', `${c}: ${n(c)} recording${n(c) === 1 ? '' : 's'}${n(c) < NEED ? ` (needs ${NEED})` : ''}`);
+    const x = el('button', 'link-btn', 'Remove');
+    x.setAttribute('aria-label', `Remove the ${c} recordings`);
+    x.addEventListener('click', () => { homeRecs = homeRecs.filter(r => r.cls !== c); saveRecs(homeRecs); renderHomeTrain(); });
+    li.append(' ', x);
+    return li;
+  }));
+  $('htTrain').disabled = !readyToTrain(homeRecs);
+  const saved = validModel(loadJSON(HOME_KEY));
+  $('htUse').disabled = !saved; $('htUse').checked = !!homeModel;
+  $('htResult').textContent = saved ? `Trained on ${new Date(saved.trainedAt).toLocaleDateString()}: ${saved.classes.filter(c => c !== QUIET).join(', ')}.` : '';
+  $('homeTrainState').textContent = homeModel ? `Using your home training: ${homeModel.classes.filter(c => c !== QUIET).join(', ')}.` : 'Teach this phone your own doorbell, your dog, and the noises to leave alone. Stays on this phone.';
+}
+async function homeRecord(name) {
+  const btns = ['htQuiet', 'htSoundRec', 'htIgnoreRec', 'htTrain'];
+  btns.forEach(id => { $(id).disabled = true; });
+  try {
+    state.homeTraining = true;
+    if (!state.classifier) { $('htNote').textContent = 'Loading the sound AI…'; await loadClassifier(); }
+    const classify = window.__echoFakeYamnet || (state.classifier && ((x, r) => state.classifier.classify(x, r)));
+    if (!classify) throw new Error('The sound AI couldn\'t load. It needs the internet the first time.');
+    $('htNote').textContent = `Recording “${name}”… make the sound now.`;
+    const secs = window.__homeRecSeconds || 8;
+    const rec = await recordFrames(secs, classify, p => { $('htBar').style.width = Math.round(p * 100) + '%'; });
+    const frames = framesFor(name, rec);
+    if (!frames.length) { $('htNote').textContent = 'That one was too quiet to use. Try again, a little closer to the sound.'; }
+    else {
+      homeRecs.push({ cls: name, frames, at: Date.now() });
+      if (!saveRecs(homeRecs)) { homeRecs.pop(); $('htNote').textContent = 'This phone\'s storage is full. Remove some recordings first.'; }
+      else $('htNote').textContent = `Saved “${name}”.`;
+    }
+  } catch (err) {
+    $('htNote').textContent = /Permission|NotAllowed/i.test(err && err.name + err.message) ? 'The microphone is blocked. Allow it in the browser and try again.' : (err.message || 'Couldn\'t record.');
+  }
+  state.homeTraining = false;
+  $('htBar').style.width = '0';
+  btns.forEach(id => { $(id).disabled = false; });
+  renderHomeTrain();
+}
+$('homeTrainBtn').addEventListener('click', () => { renderHomeTrain(); open($('homeTrain')); });
+$('htSound').addEventListener('change', renderHomeTrain);
+$('htIgnore').addEventListener('change', renderHomeTrain);
+$('htQuiet').addEventListener('click', () => homeRecord(QUIET));
+$('htSoundRec').addEventListener('click', () => homeRecord($('htSound').value));
+$('htIgnoreRec').addEventListener('click', () => homeRecord($('htIgnore').value));
+$('htTrain').addEventListener('click', () => {
+  const m = trainHome(homeRecs);
+  if (!m) { $('htResult').textContent = 'Record two different kinds of sound first.'; return; }
+  saveJSON(HOME_KEY, m);
+  loadHomeModel();
+  if (state.audio) loadClassifier();
+  renderHomeTrain();
+  $('htResult').textContent = `Trained. This phone now knows: ${m.classes.filter(c => c !== QUIET).join(', ')}. It's on: test it by making the sound while EchoLens listens.`;
+});
+$('htUse').addEventListener('change', () => {
+  const m = validModel(loadJSON(HOME_KEY));
+  if (m) { m.enabled = $('htUse').checked; saveJSON(HOME_KEY, m); }
+  loadHomeModel(); renderHomeTrain();
+});
+$('htUndo').addEventListener('click', () => {
+  homeRecs = []; saveRecs(homeRecs);
+  try { localStorage.removeItem(HOME_KEY); } catch { /* nothing to remove */ }
+  loadHomeModel(); renderHomeTrain();
+  $('htNote').textContent = 'Erased. EchoLens uses its built-in sounds again.';
+});
+renderHomeTrain();

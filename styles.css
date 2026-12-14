@@ -1046,3 +1046,14 @@ html[lang="es"] .home-lang[data-ui-lang="es"], html:not([lang="es"]) .home-lang[
 body.in-app .lab-link[href="./"] { display: none; }
 .pass-change { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 10px; } .pass-change h3 { margin: 0; font-size: 18px; }
 .link-offer { margin-top: 14px; padding: 12px 0 0; border-top: 1px solid var(--line); } .link-offer p { margin: 0 0 10px; }
+/* Train my home */
+#homeTrain .ht-step { font-size: 18px; margin: 22px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+#homeTrain .sheet-body > button, #homeTrainBtn { width: 100%; }
+.ht-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.ht-list li { padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+.ht-list li.ok { color: var(--text); }
+.ht-list li.ok::before { content: "✓ "; color: #f5c518; }
+.ht-list .link-btn { min-height: 36px; }
+.ht-result { font-weight: 700; margin: 10px 0; }
+#homeTrain .lab-progress { height: 4px; background: var(--line); margin: 14px 0 4px; }
+#homeTrain .lab-progress div { height: 100%; width: 0; background: #f5c518; transition: width .2s; }

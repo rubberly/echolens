@@ -289,6 +289,34 @@
   </div>
 </dialog>
 
+<!-- Train my home: for everyone, on this phone only -->
+<dialog id="homeTrain" class="sheet" aria-labelledby="htTitle">
+  <div class="sheet-head"><h2 id="htTitle">Train my home</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body">
+    <p class="hint">Teach this phone the sounds of your home: your own doorbell, your dog, and the noises it should leave alone. Each recording is 8 seconds. Only the sound AI's description of the sound is kept, never the sound, and it all stays on this phone. Smoke alarms, sirens and breaking glass always come through, whatever you train.</p>
+    <h3 class="ht-step">1. Your home, quiet</h3>
+    <p class="hint">How your home usually sounds, with nothing special going on. Record it twice.</p>
+    <button class="secondary" id="htQuiet">Record the quiet room</button>
+    <h3 class="ht-step">2. Sounds to tell you about</h3>
+    <label class="field"><span>Sound</span><select id="htSound"></select></label>
+    <p class="hint" id="htSoundHow"></p>
+    <button class="secondary" id="htSoundRec">Record this sound</button>
+    <h3 class="ht-step">3. Noises to leave alone</h3>
+    <label class="field"><span>Noise</span><select id="htIgnore"></select></label>
+    <p class="hint" id="htIgnoreHow"></p>
+    <button class="secondary" id="htIgnoreRec">Record this noise</button>
+    <div class="lab-progress" aria-hidden="true"><div id="htBar"></div></div>
+    <p class="hint" id="htNote" role="status" aria-live="polite"></p>
+    <ul class="ht-list" id="htList"></ul>
+    <h3 class="ht-step">4. Train</h3>
+    <p class="hint">Needs the quiet room twice, and at least one other sound or noise twice.</p>
+    <button class="primary" id="htTrain" disabled>Train on my recordings</button>
+    <p class="ht-result" id="htResult" role="status" aria-live="polite"></p>
+    <label class="toggle"><input type="checkbox" id="htUse"><span>Use my home training</span></label>
+    <button class="danger" id="htUndo">Erase my home training and recordings</button>
+  </div>
+</dialog>
+
 <!-- Training: tap the EchoLens logo 10 times. The lab password is the lock. -->
 <dialog id="trainGate" class="sheet small-sheet" aria-labelledby="tgTitle">
   <div class="sheet-head"><h2 id="tgTitle">Training</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
@@ -394,6 +422,8 @@
 
     <h3>Alerts</h3>
     <div class="group">
+    <button class="secondary" id="homeTrainBtn">Train my home: teach it your doorbell, your dog, your noises</button>
+    <p class="hint" id="homeTrainState"></p>
     <label class="field"><span>Your name and nicknames, separated by commas</span>
       <input id="namesInput" type="text" autocomplete="off" placeholder="Sam, Sammy">
     </label>
