@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>EchoLens: live captions and sound alerts</title>
 <meta name="description" content="Live captions of the people around you, sounds written in like TV captions, and a buzz and a flash for the door, alarms and your name.">
+<link rel="canonical" href="https://rubberly.github.io/echolens/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EchoLens">
+<meta property="og:title" content="EchoLens: live captions and sound alerts">
+<meta property="og:description" content="Live captions of the people around you, sounds written in like TV captions, and a buzz and a flash for the door, alarms and your name.">
+<meta property="og:url" content="https://rubberly.github.io/echolens/">
+<meta property="og:image" content="https://rubberly.github.io/echolens/media/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#141311">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -114,7 +124,9 @@
         <span class="home-brand"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg>EchoLens</span>
         <a href="#homeTry" class="home-link">Try it</a>
         <a href="#homeWhat" class="home-link">What it does</a>
+        <a href="#homeUses" class="home-link">Where it helps</a>
         <a href="#homePrivacy" class="home-link">Privacy</a>
+        <a href="#homeFaq" class="home-link">Questions</a>
         <a href="pitch.html" class="home-link">The project</a>
         <button class="home-link home-lang" data-ui-lang="es" lang="es" data-no-i18n>Español</button>
         <button class="home-link home-lang" data-ui-lang="en" lang="en" data-no-i18n>English</button>
@@ -131,12 +143,19 @@
             <button class="secondary" id="demoFromWelcome">Watch a 20-second demo</button>
           </div>
           <p class="home-small">Free. No account. Runs in Chrome, Edge and Safari, on a phone or a computer.</p>
-          <p class="home-tip" aria-hidden="true">Click anywhere around here: the phone hears it.</p>
         </div>
         <div class="home-shot" id="phone3d">
           <noscript><img src="media/screen-link.jpg" width="390" height="844" alt="EchoLens on a phone: captions from Ms. Park and Jordan, each with their name."></noscript>
         </div>
       </div>
+
+      <section class="home-proof" aria-label="EchoLens in numbers">
+        <div><b>93%</b><span>of words right in our accuracy lab, with captions made on the device</span></div>
+        <div><b>90</b><span>speech languages, and captions translated into 77</span></div>
+        <div><b>0</b><span>accounts, ads or fees. Nothing you hear has to leave the phone</span></div>
+        <div><b>Offline</b><span>after the first visit: alerts always, and captions with Private captions on</span></div>
+        <p class="home-proof-note">Measured on 50 test recordings of computer voices in three kinds of room. Field tests with deaf and hard-of-hearing people are under way. <a href="accuracy.html">How we measured</a></p>
+      </section>
 
       <section class="home-sec" id="homeTry" aria-labelledby="homeTryT">
         <h2 id="homeTryT">Try it right here</h2>
@@ -153,6 +172,26 @@
           <article><h3>Link phones</h3><p>Leave a second phone near the teacher or a friend. Their words come to you with their name on them, even across a loud room.</p></article>
           <article><h3>Catch me up</h3><p>Looked away for a minute? Get the gist, any question someone asked you, and anything about times, dates or things to bring.</p></article>
           <article><h3>Talk back</h3><p>Type a reply and show it in large text, or use Face to face: the phone flat on a table, half the screen turned toward them.</p></article>
+        </div>
+
+        <h3 class="home-also-t">Also built in</h3>
+        <ul class="home-also">
+          <li><b>Train my home.</b> Listens for a few minutes and learns your home's sounds, on the phone.</li>
+          <li><b>Sign language help.</b> English idioms explained under the captions, and an interpreter card.</li>
+          <li><b>Text 911.</b> On every urgent alert: says you're Deaf and what the phone heard.</li>
+          <li><b>Videos and calls.</b> Caption a voicemail, a lecture video or a video call.</li>
+          <li><b>Translation.</b> Captions in your language, translated on the device.</li>
+          <li><b>Speech practice.</b> For people who choose to speak: mouth shapes, loudness and pitch.</li>
+        </ul>
+      </section>
+
+      <section class="home-sec" id="homeUses" aria-labelledby="homeUsesT">
+        <h2 id="homeUsesT">Where it helps</h2>
+        <div class="home-uses">
+          <article><p class="home-use-k">In class</p><h3>Follow the teacher and every classmate.</h3><p>A phone near the teacher sends each line to you with their name. Looked down to write? Catch me up shows what you missed.</p></article>
+          <article><p class="home-use-k">At home</p><h3>Know when the house needs you.</h3><p>Your own doorbell, the baby, the tap left running. Teach it your home in a few minutes, and it learns the noises to ignore.</p></article>
+          <article><p class="home-use-k">At night</p><h3>Woken for what matters.</h3><p>Night guard listens only for alarms, sirens, glass, the baby and the door, and gets stronger until you wake. Keep a strobe smoke alarm too.</p></article>
+          <article><p class="home-use-k">Out and about</p><h3>Appointments, shops and calls.</h3><p>Captions face to face, cards to show, a voicemail or a video call written out, and Text 911 when it's urgent.</p></article>
         </div>
       </section>
 
@@ -174,9 +213,36 @@
         <div class="flow" id="privFlow"></div>
       </section>
 
+      <section class="home-sec" id="homeFaq" aria-labelledby="homeFaqT">
+        <h2 id="homeFaqT">Questions</h2>
+        <div class="home-faq">
+          <details><summary>Is it free?</summary><p>Yes. No account, no ads and nothing to buy. EchoLens is a student project, and its code is open on GitHub.</p></details>
+          <details><summary>Which phones and browsers does it work on?</summary><p>Chrome and Edge on Android phones and computers, and Safari on iPhone and iPad. Add it to your home screen to open it like an app.</p></details>
+          <details><summary>Does it record my conversations?</summary><p>No. Nothing is kept unless you turn on saving, and then it stays on your device. With Private captions on, the speech never leaves the phone at all.</p></details>
+          <details><summary>How accurate are the captions?</summary><p>In our accuracy lab, 93% of words came out right: 99% in a quiet room and 83% with other people talking. Lines it isn't sure of are marked. A linked phone close to the speaker helps most.</p></details>
+          <details><summary>Can it replace my smoke alarm?</summary><p>No. A web app can't listen while the phone is locked. Keep a smoke alarm with a strobe light and a bed shaker; in the US many fire departments and the Red Cross install them free. EchoLens is an extra.</p></details>
+          <details><summary>Does it work with sign language?</summary><p>It doesn't turn speech into signing: computer signing isn't good enough yet, and a real interpreter is better. It explains English idioms under the captions, gives you an interpreter card to show, and links to interpreters and video relay calls.</p></details>
+          <details><summary>Do I need the glasses?</summary><p>No. The app works on its own with the phone's microphone. The glasses add four microphones, so captions and alerts can show where a voice or a sound came from.</p></details>
+        </div>
+      </section>
+
+      <section class="home-cta" aria-labelledby="homeCtaT">
+        <h2 id="homeCtaT">Ready for the next room you walk into.</h2>
+        <p>Free, no account, and set up in under a minute.</p>
+        <div class="home-ctas"><button class="primary" data-next>Set it up</button><a class="secondary btn-link" href="?demo=1">Watch the demo</a></div>
+      </section>
+
       <footer class="home-foot">
-        <button class="primary" data-next>Set it up</button>
-        <p><a href="pitch.html">About the project</a> · <a href="test.html">Field test</a> · <a href="https://github.com/rubberly/echolens">Source code</a></p>
+        <div class="foot-cols">
+          <div class="foot-about">
+            <p class="foot-brand"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg>EchoLens</p>
+            <p>Captions and sound alerts for deaf and hard-of-hearing people.</p>
+          </div>
+          <nav aria-label="Use EchoLens"><h3>Use it</h3><a href="?demo=1">20-second demo</a><a href="#homeTry">Try it here</a><a href="speak.html">Speech practice</a><a href="#homeFaq">Questions</a></nav>
+          <nav aria-label="The project"><h3>The project</h3><a href="pitch.html">About EchoLens</a><a href="accuracy.html">Accuracy lab</a><a href="test.html">Field test</a><a href="slides.html">Slides</a></nav>
+          <nav aria-label="More"><h3>More</h3><a href="#homePrivacy">Privacy</a><a href="https://github.com/rubberly/echolens">Source code</a><a href="https://github.com/rubberly/echolens/issues">Report a problem</a></nav>
+        </div>
+        <p class="foot-legal">A student project for the 2027 Presidential SI Challenge. EchoLens is not a medical device and not a smoke alarm. © 2026 the EchoLens team.</p>
       </footer>
     </section>
 

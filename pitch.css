@@ -99,3 +99,12 @@ footer.wrap { padding: 30px 22px 50px; font-size: 15px; }
 .measured-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 40px; }
 @media (max-width: 760px) { .measured-two { grid-template-columns: 1fr; } }
 .pitch .acc-bar-label { color: var(--muted); }
+footer.site-foot { padding: 40px 0 56px; border-top: 1px solid var(--line); margin-top: 40px; font-size: 16px; }
+footer.site-foot p { color: var(--muted); }
+footer.site-foot { margin-top: 56px; }
+.pitch footer.site-foot .foot-cols h3 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 0 0 6px; }
+.pitch footer.site-foot .foot-cols nav a { color: var(--text); text-decoration: none; }
+.pitch footer.site-foot .foot-cols nav a:hover { text-decoration: underline; }
+.pitch footer.site-foot .foot-brand { font-size: 19px; }
+.pitch footer.site-foot .foot-about p:not(.foot-brand) { font-size: 16px; }
+.pitch footer.site-foot { margin-top: 56px; padding-top: 40px; }

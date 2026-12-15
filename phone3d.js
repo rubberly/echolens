@@ -239,7 +239,7 @@ export function mountPhone(root, { scroller = null } = {}) {
 export function reveal(root) {
   if (!root || root.dataset.revealed || reduced() || navigator.webdriver) return;
   root.dataset.revealed = '1';
-  const items = root.querySelectorAll('.home-sec h2, .home-sub, .play, .home-grid article, .home-steps li, .home-two p, .home-foot, main > section.wrap > h2, .tiles .tile, .cards article, .charts .chart, .diagram');
+  const items = root.querySelectorAll('.home-sec h2, .home-sub, .play, .home-grid article, .home-steps li, .home-two p, .home-foot, .home-proof > div, .home-uses article, .home-also li, .home-faq details, .home-cta, main > section.wrap > h2, .tiles .tile, .cards article, .charts .chart, .diagram');
   const io = new IntersectionObserver((es) => {
     for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
   }, { threshold: 0.12 });

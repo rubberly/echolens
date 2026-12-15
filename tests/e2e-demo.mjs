@@ -117,8 +117,8 @@ const sample = [
     await hp.setViewport({ width: 1366, height: 900 }); await sleep(250);
     await (await hp.$$('#phone3d .p3-try'))[0].click(); await sleep(300);
     check('home page: "Ring the doorbell" pops the alert on the phone', /Someone at the door/.test(await text(hp, '#phone3d .p3-alert')) && !(await hp.$eval('#phone3d .p3-alert', e => e.hidden)));
-    const tip = await (await hp.$('.home-tip')).boundingBox();
-    await hp.mouse.click(tip.x + tip.width / 2, tip.y + 40); await sleep(700);
+    const tip = await (await hp.$('.home-small')).boundingBox();
+    await hp.mouse.click(tip.x + tip.width / 2, tip.y + 30); await sleep(700);
     check('home page: a click near the headline shows up on the phone as a [sound]', /\[knock\]/.test(await text(hp, '#phone3d .p3-lines')));
     await hp.waitForSelector('#privFlow input', { timeout: 5000 }).catch(() => {});
     await hp.evaluate(() => document.getElementById('privFlow').scrollIntoView());
