@@ -499,6 +499,43 @@ if (!process.env.BASE_URL) {
   await page.ctx.close();
 }
 
+// For Deaf people: plain English, Text 911, night guard honesty, captions for files, sign language help
+{
+  const page = await newPage(390, 844, true);
+  await page.evaluateOnNewDocument(() => { window.__echoFakeASR = async () => "It's a piece of cake, but the appointment is postponed."; });
+  await page.goto(BASE + '?nosw=1', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => localStorage.setItem('echolens.settings', JSON.stringify({ onboarded: true, plainEnglish: true })));
+  await page.reload({ waitUntil: 'networkidle0' });
+  await page.evaluate(() => window.__echo.onFinal("Let's take a rain check, I'm a bit under the weather.", 0.9));
+  const plain = await page.evaluate(() => [...document.querySelectorAll('#lines .plain-note')].map(n => n.textContent).join(' | '));
+  check('sign language: idioms in the captions get their meaning', /take a rain check” means: do it another time/.test(plain) && /under the weather” means: a little sick/.test(plain), plain);
+  await page.evaluate(() => window.__echo.raiseAlert('alarm'));
+  const t911 = await page.evaluate(() => ({ shown: !document.getElementById('alert911').hidden, href: document.getElementById('alert911').href }));
+  check('urgent alerts offer "Text 911" with a message saying you are Deaf', t911.shown && /^sms:911/.test(t911.href) && /Deaf/.test(decodeURIComponent(t911.href)), t911.href.slice(0, 80));
+  await page.evaluate(() => document.getElementById('alertClose').click());
+  await page.evaluate(() => window.__echo.raiseAlert('doorbell'));
+  check('…but not on everyday alerts like the doorbell', await page.$eval('#alert911', a => a.hidden));
+  await page.evaluate(() => document.getElementById('alertClose').click());
+  await page.click('#settingsBtn'); await sleep(300);
+  check('night guard says plainly it is not a smoke alarm, and points to strobe alarms', await page.$eval('#smokeWarn', p => /not your smoke alarm/.test(p.textContent) && !!p.querySelector('a[href*="redcross.org"]')));
+  check('sign language help: interpreter rights, video relay, interpreters, lessons', await page.$$eval('.sign-links a', as => ['ada.gov', 'fcc.gov', 'rid.org', 'lifeprint.com'].every(d => as.some(a => a.href.includes(d)))));
+  // a recording, captioned with the private speech AI (faked here)
+  await page.click('#mediaBtn'); await sleep(300);
+  const input = await page.$('#mediaFile');
+  await input.uploadFile(path.join(ROOT, 'media/eval/david-1.wav'));
+  await waitFor(page, () => /Done/.test(document.getElementById('mediaStatus').textContent), 60000);
+  const mlines = await page.evaluate(() => ({ s: document.getElementById('mediaStatus').textContent, l: [...document.querySelectorAll('#mediaLines li')].map(li => li.textContent).join(' | '), save: !document.getElementById('mediaSave').disabled }));
+  check('captions for a recording: written out with times, idioms explained, ready to save', /0:00/.test(mlines.l) && /piece of cake/.test(mlines.l) && /means: easy/.test(mlines.l) && mlines.save, mlines.s + ' / ' + mlines.l);
+  await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+  const ax = await page.evaluate(async () => (await window.axe.run(document.getElementById('mediaDlg'), { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => `${v.id}: ${v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
+  check('no WCAG AA problems in captions for videos and recordings', ax.length === 0, ax.join(' | '));
+  await page.evaluate(() => document.getElementById('mediaDlg').close());
+  const ax2 = await page.evaluate(async () => (await window.axe.run(document.getElementById('settings'), { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => `${v.id}: ${v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
+  check('no WCAG AA problems in Settings (sign language, warnings)', ax2.length === 0, ax2.join(' | '));
+  check('no JavaScript errors (for Deaf people)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  await page.ctx.close();
+}
+
 // Train my home: anyone, no password, this phone only (the sound AI is faked: each sound has its own scores)
 {
   const page = await newPage(390, 844, true);

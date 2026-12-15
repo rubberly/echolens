@@ -6,10 +6,10 @@ import {
   VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink,
   soundDirection, directionWords, DirectionTrack, NIGHT_SOUNDS, nightStage,
   recap, recapText, makeRoomCode, parseRoomCode, roomLineAction, sameSpeech, capitalize,
-  baseLang, needsTranslation,
-} from './core.js';
+  baseLang, needsTranslation, plainEnglish, emergencyTextLink } from './core.js';
 import { classNotesHTML, classNotesText, notesFileName } from './notes.js';
 import { SPEECH_LANGS, TRANSLATE_LANGS } from './languages.js';
+import { MediaCaptions, timeStamp } from './media-captions.js';
 import { HOME_KEY, HOME_SOUNDS, HOME_IGNORE, QUIET, NEED, loadRecs, saveRecs, readyToTrain, trainHome, recordFrames, framesFor, autoTrain } from './home-train.js';
 import { PrivateASR } from './private-asr.js';
 import { RoomLink } from './room.js';
@@ -179,6 +179,15 @@ function fillLineEl(p, line) {
   p.classList.toggle('loud', tone === 'loud');
   p.classList.toggle('quiet', tone === 'quiet');
   if (tone) p.appendChild(el('span', 'tone-tag', tone === 'loud' ? 'said loudly' : 'said quietly'));
+  if (!line.you && !line.tag && S.plainEnglish && baseLang(S.language) === 'en') {
+    const pe = plainEnglish(shown);
+    if (pe.notes.length || pe.words.length) {
+      const box = el('span', 'plain');
+      for (const n of pe.notes) box.appendChild(el('span', 'plain-note', `“${n.phrase}” means: ${n.means}`));
+      if (pe.words.length) box.appendChild(el('span', 'plain-note', pe.words.map(w => `${w.word} = ${w.simple}`).join(' · ')));
+      p.appendChild(box);
+    }
+  }
   const unsure = !line.you && S.showUnsure && isUnsure(line.confidence);
   p.classList.toggle('unsure', unsure);
   if (unsure) p.appendChild(el('span', 'unsure-tag', 'may be wrong'));
@@ -355,6 +364,8 @@ function raiseAlert(type, name) {
   const help = lvl === 'urgent' ? helpMessageLink(S.helpNumber, def.title, Date.now()) : '';
   $('alertHelp').hidden = !help;
   if (help) { $('alertHelp').href = help; $('alertHelp').textContent = `Text ${S.helpName || 'my help contact'}`; }
+  $('alert911').hidden = !(lvl === 'urgent' && S.show911);
+  if (lvl === 'urgent' && S.show911) $('alert911').href = emergencyTextLink(def.title, Date.now());
   $('alertClose').textContent = lvl === 'urgent' ? 'I\'ve seen it' : 'OK';
   clearInterval(state.urgentTimer);
   if (lvl === 'urgent') {
@@ -905,6 +916,8 @@ function nightAlarm(type, def, dw) {
   const help = helpMessageLink(S.helpNumber, def.title, t0);
   $('nightHelp').hidden = true;
   if (help) { $('nightHelp').href = help; $('nightHelp').textContent = `Text ${S.helpName || 'my help contact'}`; }
+  $('night911').hidden = !(S.show911 && def.level === 'urgent');
+  if (!$('night911').hidden) $('night911').href = emergencyTextLink(def.title, t0);
   const stage = () => {
     if ($('nightAlarm').hidden) return;
     const st = nightStage(Date.now() - t0);
@@ -1058,7 +1071,8 @@ function openSettings() {
   $('uiLangSelect').value = uiLang();
   for (const [id, key] of [['optCaptions', 'captions'], ['optTags', 'soundTags'], ['optUnsure', 'showUnsure'], ['optBold', 'boldText'],
     ['optSound', 'soundAlerts'], ['optVibrate', 'vibrate'], ['optFlash', 'flash'], ['optTorch', 'torch'],
-    ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optVoices', 'voices']]) $(id).checked = !!S[key];
+    ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optVoices', 'voices'],
+    ['optPlain', 'plainEnglish'], ['opt911', 'show911']]) $(id).checked = !!S[key];
   $('helpName').value = S.helpName;
   for (const [id, key] of [['optNotify', 'notify'], ['optDirection', 'direction'], ['optSwapSides', 'swapSides']]) $(id).checked = !!S[key];
   renderDirectionNote();
@@ -1225,6 +1239,8 @@ bindToggle('optCaptions', 'captions', () => {
 });
 bindToggle('optTags', 'soundTags', () => { if (S.soundTags && state.audio) loadClassifier(); });
 bindToggle('optUnsure', 'showUnsure', rerenderLines);
+bindToggle('optPlain', 'plainEnglish', rerenderLines);
+bindToggle('opt911', 'show911');
 bindToggle('optBold', 'boldText', () => { applyLook(); $('sizePreview').style.fontWeight = S.boldText ? '700' : '400'; });
 function voiceSettingChanged() {
   if (!state.listening || !state.micShared) return;
@@ -1988,3 +2004,72 @@ $('htUndo').addEventListener('click', () => {
   $('htNote').textContent = 'Erased. EchoLens uses its built-in sounds again.';
 });
 renderHomeTrain();
+
+
+// ---------- night guard: say when it can't listen ----------
+// A web app can't listen in the background. If the page is hidden during night guard, a notification says so
+// (it reaches a watch too), and coming back says for how long it was paused.
+let nightHiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (!state.night) return;
+  if (document.hidden) {
+    nightHiddenAt = Date.now();
+    notifyWatch('Night guard paused', 'EchoLens can\'t listen while it\'s in the background or the phone is locked. Open it again to keep listening.', 'attention', [200, 100, 200], 'night-paused');
+  } else if (nightHiddenAt) {
+    const min = Math.round((Date.now() - nightHiddenAt) / 60000);
+    nightHiddenAt = 0;
+    $('nightMicNote').textContent = min >= 1 ? `Night guard couldn't listen for ${min} minute${min === 1 ? '' : 's'} while EchoLens was in the background. It's listening again.` : 'Night guard is listening again.';
+  }
+});
+
+// ---------- captions for videos, calls and recordings ----------
+let media = null;
+const mediaText = [];
+function mediaUI(busy) {
+  $('mediaStop').hidden = !busy;
+  $('mediaFile').disabled = busy; $('mediaShare').disabled = busy;
+  $('mediaSave').disabled = $('mediaCopy').disabled = busy || !mediaText.length;
+}
+function mediaLine({ text, at }) {
+  mediaText.push(`[${timeStamp(at)}] ${text}`);
+  const li = el('li', '', '');
+  li.appendChild(el('span', 'media-at', timeStamp(at)));
+  li.appendChild(el('span', 'media-txt', text));
+  if (S.plainEnglish && baseLang(S.language) === 'en') {
+    const pe = plainEnglish(text);
+    for (const n of pe.notes) li.appendChild(el('span', 'plain-note', `“${n.phrase}” means: ${n.means}`));
+  }
+  $('mediaLines').appendChild(li);
+  $('mediaSave').disabled = $('mediaCopy').disabled = false;
+}
+function getMedia() {
+  if (!media) media = new MediaCaptions({ onLine: mediaLine, onStatus: t => { $('mediaStatus').textContent = t; } });
+  return media;
+}
+$('mediaShareBox').hidden = !MediaCaptions.canShareAudio;
+$('mediaBtn').addEventListener('click', () => open($('mediaDlg')));
+function mediaReset() { mediaText.length = 0; $('mediaLines').textContent = ''; }
+$('mediaFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  mediaReset(); mediaUI(true);
+  try { await getMedia().captionFile(f, S.language, asrSize()); }
+  catch (err) { $('mediaStatus').textContent = /decode|EncodingError/i.test(err && (err.name + err.message)) ? 'This file\'s sound couldn\'t be read. Try an MP3, M4A, WAV or MP4.' : (err.message || 'Couldn\'t caption this file.'); }
+  mediaUI(false);
+  e.target.value = '';
+});
+$('mediaShare').addEventListener('click', async () => {
+  mediaReset(); mediaUI(true);
+  try { await getMedia().captionShared(S.language, asrSize()); }
+  catch (err) { $('mediaStatus').textContent = err.name === 'NotAllowedError' ? 'Nothing was shared.' : (err.message || 'Couldn\'t capture the sound.'); mediaUI(false); }
+});
+$('mediaStop').addEventListener('click', () => { if (media) media.stop(); mediaUI(false); });
+$('mediaDlg').addEventListener('close', () => { if (media) media.stop(); mediaUI(false); });
+$('mediaSave').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([mediaText.join('\n') + '\n'], { type: 'text/plain' }));
+  a.download = 'echolens-captions.txt'; document.body.appendChild(a); a.click(); a.remove();
+});
+$('mediaCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(mediaText.join('\n')); $('mediaStatus').textContent = 'Copied.'; } catch { $('mediaStatus').textContent = 'Couldn\'t copy here. Use Save as text.'; }
+});

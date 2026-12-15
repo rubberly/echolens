@@ -1060,3 +1060,17 @@ body.in-app .lab-link[href="./"] { display: none; }
 .ht-manual { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 12px; }
 .ht-manual summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
 #autoBar { height: 100%; width: 0; background: #f5c518; }
+/* plain English, warnings, 911, media captions */
+.line .plain { display: block; margin-top: 4px; }
+.plain-note { display: block; font-size: 0.62em; line-height: 1.35; color: var(--muted); border-left: 3px solid #f5c518; padding-left: 8px; margin-top: 3px; }
+.warn-box { border: 1px solid #f5c518; padding: 10px 12px; color: var(--text); }
+.warn-box a, .sign-links a { color: var(--text); text-decoration: underline; }
+.sign-links { margin: 8px 0 0; padding-left: 20px; color: var(--muted); line-height: 1.5; }
+.sign-links li { margin: 6px 0; }
+.night-warn { border: 1px solid currentColor; padding: 8px 10px; }
+.alert-911 { background: transparent; color: var(--urgent-ink); border: 2px solid var(--urgent-ink); }
+#mediaBtn { width: 100%; margin-top: 12px; }
+#mediaDlg .sheet-body > button { width: 100%; }
+.media-lines { list-style: none; padding: 0; margin: 12px 0; max-height: 50vh; overflow: auto; }
+.media-lines li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.media-at { display: inline-block; min-width: 3.2em; color: var(--muted); font-variant-numeric: tabular-nums; }

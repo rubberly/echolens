@@ -42,7 +42,7 @@ export class PrivateASR {
     else if (m.type === 'text') this.done(m.text, m.ms, m.seconds);
     else if (m.type === 'error') {
       if (this.state === 'loading') this.fail(m.message);
-      else { this.busy = false; this.next(); }
+      else { this.busy = false; if (this.waiting && this.waiting.length) this.waiting.shift()(''); this.next(); }
     }
   }
   fail(msg) {
@@ -77,11 +77,17 @@ export class PrivateASR {
     }
     this.worker.postMessage({ type: 'run', id: ++this.id, samples, language: this.language }, [samples.buffer]);
   }
+  // One piece of sound (up to 28 s, 16 kHz), straight to Whisper: resolves with its words ('' if none).
+  // For recordings and video files, which go one piece at a time instead of through the microphone's queue.
+  transcribe(samples) {
+    return new Promise(resolve => { (this.waiting = this.waiting || []).push(resolve); this.queue.push(samples); this.next(); });
+  }
   done(text, ms, seconds) {
     this.busy = false;
     this.stats.runs++; this.stats.seconds += seconds || 0; this.stats.ms += ms || 0;
     const t = cleanAsrText(text);
-    if (t) this.onText(t);
+    if (this.waiting && this.waiting.length) this.waiting.shift()(t);
+    else if (t) this.onText(t);
     this.onChange();
     this.next();
   }

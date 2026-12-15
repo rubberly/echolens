@@ -167,3 +167,18 @@ test('Generated training sounds: every kind is made, varies by seed, and is the 
   assert.equal(m.source, 'generated');
   for (const k of [...gen.KINDS, 'Talking']) assert.ok(m.classes.includes(k), 'the site training knows ' + k);
 });
+
+import { plainEnglish, emergencyTextLink, SHOW_CARDS } from '../core.js';
+test('Plain English: idioms get their meaning, hard words a simpler one, ordinary speech nothing', () => {
+  const a = plainEnglish("Don't worry, it's a piece of cake. Let's take a rain check on the appointment.");
+  assert.deepEqual(a.notes.map(n => n.phrase), ['piece of cake', 'take a rain check']);
+  assert.deepEqual(a.words, [{ word: 'appointment', simple: 'meeting time' }]);
+  assert.deepEqual(plainEnglish('I want to go home now.'), { notes: [], words: [] });
+  assert.equal(plainEnglish('She’s under the weather').notes[0].means, 'a little sick', 'curly apostrophes and case');
+});
+test('Emergency: a Text 911 link says you are Deaf and what was heard; the Interpreter and Emergency cards exist', () => {
+  const l = emergencyTextLink('Smoke or fire alarm', Date.UTC(2026, 0, 1, 3, 0));
+  assert.ok(l.startsWith('sms:911?&body='));
+  assert.match(decodeURIComponent(l), /Deaf.*Smoke or fire alarm.*address/);
+  assert.ok(SHOW_CARDS.some(c => c.label === 'Interpreter') && SHOW_CARDS.some(c => c.label === 'Emergency'));
+});

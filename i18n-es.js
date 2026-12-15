@@ -532,6 +532,21 @@ export const ES = {
   "Or record each sound yourself": "O graba cada sonido tú mismo",
   "Done. Your home training is on.": "Listo. El entrenamiento de tu casa está activado.",
   "Done listening. Training…": "Terminó de escuchar. Entrenando…",
+  "Sign language": "Lengua de señas",
+  "Text 911": "Enviar texto al 911",
+  "Offer \"Text 911\" on urgent alerts": "Ofrecer \"Enviar texto al 911\" en alertas urgentes",
+  "Caption a video, a call or a recording": "Subtitular un video, una llamada o una grabación",
+  "Explain English idioms and hard words in the captions, like “piece of cake” (means: easy)": "Explicar modismos y palabras difíciles del inglés en los subtítulos, como “piece of cake” (significa: fácil)",
+  "Keep EchoLens open with the screen on and the phone charging: if the phone locks or another app opens, night guard can't listen. It's an extra, not your smoke alarm.": "Mantén EchoLens abierto con la pantalla encendida y el teléfono cargando: si el teléfono se bloquea o se abre otra app, la guardia nocturna no puede escuchar. Es una ayuda extra, no tu alarma de humo.",
+  "Save as text": "Guardar como texto",
+  "Copy": "Copiar",
+  "Stop": "Detener",
+  "Caption this computer's sound (a video call, a video in a tab)": "Subtitular el sonido de esta computadora (una videollamada, un video en una pestaña)",
+  "A recording or video file (voicemail, a lecture, a video)": "Un archivo de audio o video (buzón de voz, una clase, un video)",
+  "Uses the private speech AI on this device: nothing is sent anywhere. The first time, it downloads the speech AI once.": "Usa la IA de voz privada de este dispositivo: no se envía nada. La primera vez descarga la IA de voz una sola vez.",
+  "Your browser asks what to share: pick the tab or window and turn on “Share audio”.": "Tu navegador pregunta qué compartir: elige la pestaña o ventana y activa “Compartir audio”.",
+  "Interpreter": "Intérprete",
+  "Emergency": "Emergencia",
 };
 // Strings built from parts: {0}, {1}... stand for numbers or names that change.
 export const ES_PATTERNS = [

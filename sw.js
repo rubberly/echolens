@@ -1,11 +1,11 @@
 // EchoLens service worker: the app opens offline after the first visit.
 // The sound model and its runtime are cached the first time sound alerts load.
-const VERSION = 'echolens-v29';
+const VERSION = 'echolens-v30';
 const RUNTIME = 'echolens-runtime';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'lab.html', 'lab.js', 'speak.html', 'speak.js',
   'test.html', 'test.js', 'sitewrite.js', 'results.js', 'private-asr.js', 'asr-worker.js', 'room.js', 'play.js', 'phone3d.js', 'motion.js',
-  'pitch.html', 'pitch.css', 'pitch.js', 'languages.js', 'lablock.js', 'home-train.js', 'accuracy.html', 'accuracy.js', 'notes.js', 'i18n.js', 'i18n-es.js', 'media/eval/set.json', 'slides.html', 'report.html', 'qa.html',
+  'pitch.html', 'pitch.css', 'pitch.js', 'languages.js', 'lablock.js', 'home-train.js', 'media-captions.js', 'accuracy.html', 'accuracy.js', 'notes.js', 'i18n.js', 'i18n-es.js', 'media/eval/set.json', 'slides.html', 'report.html', 'qa.html',
   'media/diagram.svg', 'media/qr-app.svg', 'media/qr-pitch.svg'];
 const RUNTIME_HOSTS = ['cdn.jsdelivr.net', 'storage.googleapis.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 

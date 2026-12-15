@@ -15,6 +15,8 @@ export const DEFAULT_SETTINGS = {
   keepAwake: true,
   saveHistory: false,      // off by default: nothing is kept unless the user asks
   showUnsure: true,        // mark lines the recognizer was unsure about
+  plainEnglish: false,     // explain idioms and hard words (for people whose first language is sign language)
+  show911: true,           // "Text 911" on urgent alerts
   showCard: '',
   voiceFeel: false,        // tap for each word, soft or strong by how loud people talk (off: it's a lot of buzzing)
   voiceTone: true,         // mark lines said loudly or quietly
@@ -492,6 +494,8 @@ export const SHOW_CARDS = [
   { label: 'I lip-read', text: 'I lip-read.\nPlease face me, and don\'t cover your mouth.' },
   { label: 'I sign', text: 'I use sign language.\nPlease type on my phone, or write it down.' },
   { label: 'Type it', text: 'Could you type that on my phone?\nThank you.' },
+  { label: 'Interpreter', text: 'I\'m Deaf and use ASL (sign language).\nPlease get a qualified ASL interpreter.\nUntil then, please type on my phone.' },
+  { label: 'Emergency', text: 'I\'m Deaf and I need help.\nI can\'t hear you. Please type on my phone\nor write it down. Call 911 for me if needed.' },
 ];
 
 export const DEFAULT_SHOW_CARD = SHOW_CARDS[0].text;
@@ -1519,4 +1523,68 @@ export function autoRecordings(buckets, { min = 6, size = 16 } = {}) {
     for (let i = 0; i < frames.length; i += per) out.push({ cls, frames: frames.slice(i, i + per), auto: true });
   }
   return out;
+}
+
+// ---------- Plain English (for people whose first language is sign language) ----------
+// English idioms say something other than their words, which is hard when English is your second language.
+// When a caption has one, its meaning is shown next to it. Hard words get a simpler word in brackets.
+export const IDIOMS = [
+  ['piece of cake', 'easy'], ['break a leg', 'good luck'], ['hit the books', 'study'], ['hit the sack', 'go to bed'],
+  ['call it a day', 'stop working for today'], ['under the weather', 'a little sick'], ['on the same page', 'agreeing, understanding the same thing'],
+  ['get the ball rolling', 'start'], ['the ball is in your court', 'it is your decision now'], ['beat around the bush', 'avoid saying it directly'],
+  ['cut to the chase', 'get to the point'], ['bite the bullet', 'do the hard thing'], ['spill the beans', 'tell the secret'],
+  ['let the cat out of the bag', 'tell the secret'], ['once in a blue moon', 'very rarely'], ['a blessing in disguise', 'a good thing that looked bad at first'],
+  ['cost an arm and a leg', 'very expensive'], ['costs an arm and a leg', 'very expensive'], ['in the same boat', 'in the same situation'],
+  ['hang in there', "don't give up"], ['keep an eye on', 'watch'], ['keep me posted', 'tell me what happens'], ['keep you posted', 'tell you what happens'],
+  ['pull your leg', 'joke with you'], ['pulling your leg', 'joking with you'], ['pulling my leg', 'joking with me'], ['no big deal', 'not important'],
+  ['up in the air', 'not decided yet'], ['on thin ice', 'in a risky situation'], ['the last straw', 'the last problem I can accept'],
+  ['sit tight', 'wait'], ['hold your horses', 'wait, slow down'], ['touch base', 'talk briefly'], ['heads up', 'a warning'],
+  ['give me a heads up', 'tell me before'], ['ballpark figure', 'rough number'], ['in a nutshell', 'in short'], ['get the hang of', 'learn how to do'],
+  ['by the skin of my teeth', 'only just'], ['on the fence', 'not decided'], ['cold feet', 'scared to do it'], ['out of the blue', 'suddenly, unexpectedly'],
+  ['run out of', 'have no more'], ['figure it out', 'find the answer'], ['figure out', 'find the answer to'], ['look into it', 'find out more'],
+  ['wrap up', 'finish'], ['wrap it up', 'finish'], ['catch up', 'talk about news / reach the same point'], ['drop by', 'visit'], ['swing by', 'visit'],
+  ['what\'s up', 'hello, how are you'], ['how\'s it going', 'how are you'], ['my bad', 'sorry, my mistake'], ['no worries', "it's OK"],
+  ['bear with me', 'please wait'], ['rain check', 'do it another time'], ['take a rain check', 'do it another time'], ['play it by ear', 'decide later'],
+  ['get out of hand', 'become hard to control'], ['call the shots', 'make the decisions'], ['over the moon', 'very happy'], ['down in the dumps', 'sad'],
+  ['see eye to eye', 'agree'], ['the elephant in the room', 'the obvious problem nobody talks about'], ['burn the midnight oil', 'work late at night'],
+  ['a dime a dozen', 'very common'], ['beat the clock', 'finish in time'], ['back to square one', 'start again'], ['go the extra mile', 'do more than needed'],
+  ['jump the gun', 'start too early'], ['miss the boat', 'miss the chance'], ['speak of the devil', 'here is the person we were talking about'],
+  ['time flies', 'time passes fast'], ['kill two birds with one stone', 'do two things at once'], ['better late than never', 'late is better than not at all'],
+  ['it\'s not rocket science', "it's not hard"], ['all ears', 'listening carefully'], ['shoot me a text', 'text me'], ['shoot me an email', 'email me'],
+  ['ring a bell', 'sound familiar'], ['rings a bell', 'sounds familiar'], ['on the house', 'free'],
+];
+export const SIMPLE_WORDS = {
+  approximately: 'about', utilize: 'use', utilise: 'use', commence: 'start', terminate: 'end', purchase: 'buy', assist: 'help',
+  assistance: 'help', require: 'need', requires: 'needs', required: 'needed', sufficient: 'enough', additional: 'more', numerous: 'many',
+  obtain: 'get', prior: 'before', subsequently: 'later', regarding: 'about', concerning: 'about', postpone: 'move later', postponed: 'moved later',
+  reschedule: 'change the time', rescheduled: 'changed the time', mandatory: 'required', optional: 'you can choose', eligible: 'allowed',
+  deadline: 'last day', prescription: 'medicine order', dosage: 'how much medicine', appointment: 'meeting time',
+  physician: 'doctor', pharmacy: 'drugstore', allergic: 'body reacts badly to', symptoms: 'signs of sickness', diagnosis: 'what the illness is',
+  immediately: 'now', momentarily: 'in a moment', currently: 'now', frequently: 'often', occasionally: 'sometimes', initially: 'at first',
+  nevertheless: 'but', however: 'but', therefore: 'so', furthermore: 'also', consequently: 'so', regardless: 'anyway', whereas: 'but',
+  facilitate: 'help', implement: 'do', demonstrate: 'show', indicate: 'show', inquire: 'ask', notify: 'tell', permit: 'allow', proceed: 'go on',
+  evacuate: 'leave the building', evacuation: 'leaving the building', boarding: 'getting on', delayed: 'late',
+  cancelled: 'stopped, will not happen', canceled: 'stopped, will not happen', refund: 'money back', receipt: 'paper that shows you paid',
+};
+const IDIOM_RX = IDIOMS.map(([phrase, means]) => ({ phrase, means, rx: new RegExp(`\\b${phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['’]")}\\b`, 'i') }));
+// → { notes: [{ phrase, means }], words: [{ word, simple }] }: what to explain for one caption line
+export function plainEnglish(text) {
+  const s = String(text || '');
+  const notes = [], seen = new Set();
+  for (const i of IDIOM_RX) if (i.rx.test(s)) {
+    // a longer idiom already covers a shorter one ("take a rain check" / "rain check")
+    if (notes.some(n => n.phrase.includes(i.phrase))) continue;
+    for (let k = notes.length - 1; k >= 0; k--) if (i.phrase.includes(notes[k].phrase)) { seen.delete(notes[k].means); notes.splice(k, 1); }
+    if (seen.has(i.means)) continue;
+    notes.push({ phrase: i.phrase, means: i.means }); seen.add(i.means);
+  }
+  const words = [], have = new Set();
+  for (const w of s.toLowerCase().match(/[a-z]+/g) || []) if (SIMPLE_WORDS[w] && !have.has(w)) { have.add(w); words.push({ word: w, simple: SIMPLE_WORDS[w] }); }
+  return { notes, words };
+}
+
+// ---------- Text 911 ----------
+export function emergencyTextLink(title, at, number = '911') {
+  const body = `I am Deaf / hard of hearing and can't call. My phone heard: ${title} at ${timeLabel(at)}. I need help. My address is: `;
+  return `sms:${number}?&body=${encodeURIComponent(body)}`;
 }

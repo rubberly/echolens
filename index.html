@@ -50,6 +50,7 @@
     </div>
     <div class="alert-actions">
       <a id="alertHelp" class="alert-help" hidden>Text my help contact</a>
+      <a id="alert911" class="alert-help alert-911" hidden>Text 911</a>
       <button id="alertClose" class="alert-ok">OK</button>
     </div>
   </div>
@@ -224,6 +225,7 @@
     <h2 id="nightTitle">Night guard is on</h2>
     <p class="night-sub">Listening only for the sounds worth waking up for: smoke or fire alarm, siren, glass breaking, a baby crying, the door. No captions.</p>
     <p class="night-sub">If you don't answer an alert, it gets stronger: after 30 seconds the screen strobes and the buzz doesn't stop; after a minute it asks for help.</p>
+    <p class="night-sub night-warn">Keep EchoLens open with the screen on and the phone charging: if the phone locks or another app opens, night guard can't listen. It's an extra, not your smoke alarm.</p>
     <p class="night-sub" id="nightWatch"></p>
     <p class="night-sub" id="nightMicNote" role="status"></p>
     <button class="secondary" id="nightStop">Stop night guard</button>
@@ -234,6 +236,7 @@
     <p class="night-alarm-detail" id="nightAlarmDetail"></p>
     <button class="night-awake" id="nightAwake">I'm awake</button>
     <a class="night-help" id="nightHelp" hidden>Text my help contact</a>
+    <a class="night-help" id="night911" hidden>Text 911</a>
     <p class="night-stage" id="nightStage"></p>
   </div>
 </dialog>
@@ -286,6 +289,23 @@
     </div>
     <p class="hint" id="linkNote" role="status" aria-live="polite"></p>
     <p class="hint">The other phones need EchoLens open and listening. Words go straight between the phones, encrypted. A public relay only helps them find each other, using the room code. Lines are never stored anywhere but on the phones.</p>
+  </div>
+</dialog>
+
+<!-- Captions for videos, calls and recordings -->
+<dialog id="mediaDlg" class="sheet" aria-labelledby="mdTitle">
+  <div class="sheet-head"><h2 id="mdTitle">Caption a video, a call or a recording</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body">
+    <p class="hint">Uses the private speech AI on this device: nothing is sent anywhere. The first time, it downloads the speech AI once.</p>
+    <label class="field"><span>A recording or video file (voicemail, a lecture, a video)</span><input type="file" id="mediaFile" accept="audio/*,video/*"></label>
+    <div id="mediaShareBox">
+      <button class="secondary" id="mediaShare">Caption this computer's sound (a video call, a video in a tab)</button>
+      <p class="hint">Your browser asks what to share: pick the tab or window and turn on “Share audio”.</p>
+    </div>
+    <button class="secondary" id="mediaStop" hidden>Stop</button>
+    <p class="hint" id="mediaStatus" role="status" aria-live="polite"></p>
+    <ol class="media-lines" id="mediaLines" aria-live="polite"></ol>
+    <div class="row"><button class="secondary grow" id="mediaSave" disabled>Save as text</button><button class="secondary grow" id="mediaCopy" disabled>Copy</button></div>
   </div>
 </dialog>
 
@@ -404,6 +424,20 @@
     <label class="toggle"><input type="checkbox" id="optCaptions"><span>Show captions</span></label>
     <label class="toggle"><input type="checkbox" id="optTags"><span>Write sounds into the captions, like <span class="tag">[laughter]</span></span></label>
     <label class="toggle"><input type="checkbox" id="optUnsure"><span>Mark words that might be wrong</span></label>
+    <button class="secondary" id="mediaBtn">Caption a video, a call or a recording</button>
+    </div>
+
+    <h3>Sign language</h3>
+    <div class="group">
+    <label class="toggle"><input type="checkbox" id="optPlain"><span>Explain English idioms and hard words in the captions, like “piece of cake” (means: easy)</span></label>
+    <p class="hint">For people whose first language is ASL or another sign language. EchoLens doesn't turn speech into signing: computer signing isn't good enough yet, and an interpreter is better. These help you get one, and get by until they come.</p>
+    <ul class="sign-links">
+      <li>The <b>Interpreter</b> card (Type → Show a card) asks for a qualified ASL interpreter.</li>
+      <li>In the US, doctors, hospitals, schools and stores must communicate effectively with Deaf people, which often means providing an interpreter for free. <a href="https://www.ada.gov/resources/effective-communication/" target="_blank" rel="noopener">Your rights (ADA)</a></li>
+      <li>Phone calls in ASL, through an interpreter on video, free in the US: <a href="https://www.fcc.gov/consumers/guides/video-relay-services" target="_blank" rel="noopener">Video Relay Service (FCC)</a></li>
+      <li>Find a certified interpreter: <a href="https://rid.org/" target="_blank" rel="noopener">Registry of Interpreters for the Deaf</a></li>
+      <li>For your family and friends, free ASL lessons: <a href="https://www.lifeprint.com/" target="_blank" rel="noopener">ASL University (Lifeprint)</a></li>
+    </ul>
     </div>
 
 
@@ -453,11 +487,14 @@
     <h3>Night guard</h3>
     <div class="group">
     <p class="hint">For sleeping: the phone on the nightstand listens only for alarms, sirens, glass, a baby or the door, and keeps getting stronger until you wake up. Put it on a charger.</p>
+    <p class="hint warn-box" id="smokeWarn"><strong>EchoLens is an extra, not your smoke alarm.</strong> A web app stops listening when the phone locks, another app is opened or the battery runs out. For sleeping, use a smoke alarm made for Deaf people, with a strobe light and a bed shaker. In the US, the <a href="https://www.redcross.org/sound-the-alarm.html" target="_blank" rel="noopener">Red Cross</a> and many fire departments install them free. <a href="https://www.usfa.fema.gov/prevention/home-fires/prepare-for-fire/smoke-alarms/" target="_blank" rel="noopener">Smoke alarm advice (USFA)</a>.</p>
     <button class="secondary" id="nightFromSettings">Start night guard</button>
     </div>
 
     <h3>Help with urgent alerts</h3>
     <div class="group">
+    <label class="toggle"><input type="checkbox" id="opt911"><span>Offer "Text 911" on urgent alerts</span></label>
+    <p class="hint">Writes a text to 911 saying you're Deaf, what the phone heard, and space for your address. You still tap send. Texting 911 works in most of the US, not everywhere yet: if it fails, you get a message back, so ask someone to call.</p>
     <p class="hint">Urgent alerts (alarm, siren, glass breaking) keep buzzing and flashing until you tap "I've seen it". If you add someone here, the alert also has a button that writes them a text: "my phone heard a smoke alarm, please check on me". You still tap send. Kept on this phone only.</p>
     <label class="field"><span>Their name</span>
       <input id="helpName" type="text" autocomplete="off" placeholder="Mom">
