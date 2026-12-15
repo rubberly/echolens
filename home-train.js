@@ -3,7 +3,7 @@
 // those scores are kept, never the sound. A small classifier is trained on top, on the phone, and used
 // next to the team's training: your doorbell, dog or phone raise their alerts, and the noises you teach it
 // to leave alone hold back non-urgent alerts. Smoke alarms, sirens and breaking glass always come through.
-import { sparseScores, denseScores, keepSoundFrames, trainSoundTypes, YAMNET_CLASSES } from './core.js';
+import { sparseScores, denseScores, keepSoundFrames, trainSoundTypes, YAMNET_CLASSES, autoLabel, autoRecordings } from './core.js';
 
 export const HOME_KEY = 'echolens.homeModel';
 const RECS_KEY = 'echolens.homeRecs';
@@ -46,40 +46,68 @@ export function trainHome(recs) {
   return { ...trainSoundTypes(X, labels), home: true };
 }
 
-// Records `seconds` of sound and turns it into half-second score frames with the sound model.
-// classify(samples, rate) is the app's YAMNet classifier.
-export async function recordFrames(seconds, classify, onTick = () => {}) {
+// Listens for `seconds` and describes every half second with the sound model (classify(samples, rate) is the
+// app's YAMNet). onFrame({ frame, named, level }) gets each one: frame = the scores kept, named = [{name, score}]
+// for labeling. stop() ending early is fine. Nothing of the sound itself is kept.
+export async function listen(seconds, classify, { onFrame = () => {}, onTick = () => {}, stopped = () => false } = {}) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const src = ctx.createMediaStreamSource(stream);
   const proc = ctx.createScriptProcessor(4096, 1, 1);
-  const rate = ctx.sampleRate, total = Math.round(seconds * rate), buf = new Float32Array(total);
-  let filled = 0;
+  const rate = ctx.sampleRate, total = Math.round(seconds * rate);
+  const win = new Float32Array(Math.round(rate * 0.975)), hop = Math.round(rate / 2);
+  let heard = 0, since = 0, filled = 0;
   await new Promise(resolve => {
     proc.onaudioprocess = e => {
       const x = e.inputBuffer.getChannelData(0);
-      const k = Math.min(x.length, total - filled);
-      buf.set(x.subarray(0, k), filled); filled += k;
-      onTick(filled / total);
-      if (filled >= total) resolve();
+      // rolling window of the last ~1 s
+      if (x.length >= win.length) win.set(x.subarray(x.length - win.length));
+      else { win.copyWithin(0, x.length); win.set(x, win.length - x.length); }
+      filled = Math.min(win.length, filled + x.length);
+      heard += x.length; since += x.length;
+      if (filled === win.length && since >= hop) {
+        since = 0;
+        const part = win.slice();
+        let res = null;
+        try { res = classify(part, rate); } catch { /* skip this half second */ }
+        if (res) {
+          const vec = new Float32Array(YAMNET_CLASSES), cats = [], named = [];
+          for (const r of res) for (const c of (r.classifications && r.classifications[0] && r.classifications[0].categories) || []) {
+            if (c.index >= 0 && c.index < YAMNET_CLASSES && c.score > vec[c.index]) vec[c.index] = c.score;
+            if (c.score >= 0.05) named.push({ name: c.categoryName, score: c.score });
+          }
+          vec.forEach((score, index) => { if (score) cats.push({ index, score }); });
+          onFrame({ frame: sparseScores(cats), named, level: Math.sqrt(part.reduce((a, v) => a + v * v, 0) / part.length) });
+        }
+      }
+      onTick(Math.min(1, heard / total));
+      if (heard >= total || stopped()) resolve();
     };
     src.connect(proc); proc.connect(ctx.destination);
   });
   proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close();
-  const win = Math.round(rate * 0.975), hop = Math.round(rate / 2), frames = [], levels = [];
-  for (let s = 0; s + win <= buf.length; s += hop) {
-    const part = buf.subarray(s, s + win);
-    let res;
-    try { res = classify(part, rate); } catch { continue; }
-    const vec = new Float32Array(YAMNET_CLASSES), cats = [];
-    for (const r of res || []) for (const c of (r.classifications && r.classifications[0] && r.classifications[0].categories) || []) {
-      if (c.index >= 0 && c.index < YAMNET_CLASSES && c.score > vec[c.index]) vec[c.index] = c.score;
-    }
-    vec.forEach((score, index) => { if (score) cats.push({ index, score }); });
-    frames.push(sparseScores(cats));
-    levels.push(Math.sqrt(part.reduce((a, v) => a + v * v, 0) / part.length));
-  }
+}
+// One 8-second recording, made by hand
+export async function recordFrames(seconds, classify, onTick = () => {}) {
+  const frames = [], levels = [];
+  await listen(seconds, classify, { onTick, onFrame: f => { frames.push(f.frame); levels.push(f.level); } });
   return { frames, levels };
+}
+// Automatic: listens for `seconds`, the sound model names each half second, and those become the recordings.
+// Up to 4 minutes of each type is kept. Returns recordings like hand-made ones (marked auto).
+export async function autoTrain(seconds, classify, { onTick, onHeard = () => {}, stopped } = {}) {
+  const buckets = {};
+  await listen(seconds, classify, {
+    onTick, stopped,
+    onFrame: ({ frame, named }) => {
+      const t = autoLabel(named);
+      if (!t || !frame.length) return;
+      (buckets[t] = buckets[t] || []);
+      if (buckets[t].length < 480) buckets[t].push(frame);
+      onHeard(Object.fromEntries(Object.entries(buckets).map(([k, v]) => [k, v.length])));
+    },
+  });
+  return autoRecordings(buckets).map(r => ({ ...r, at: Date.now() }));
 }
 // Short sounds (a doorbell is 2 seconds of the 8): keep only the moments where the sound was there
 export function framesFor(name, { frames, levels }) {

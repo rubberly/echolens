@@ -520,9 +520,22 @@ export const ES = {
   "Teach this phone your own doorbell, your dog, and the noises to leave alone. Stays on this phone.": "Enséñale a este teléfono tu timbre, tu perro y los ruidos que debe ignorar. Se queda en este teléfono.",
   "Erased. EchoLens uses its built-in sounds again.": "Borrado. EchoLens vuelve a usar sus sonidos incluidos.",
   "Loading the sound AI…": "Cargando la IA de sonido…",
+  "Train it for me": "Entrénalo por mí",
+  "Listen for": "Escuchar durante",
+  "1 minute": "1 minuto",
+  "3 minutes": "3 minutos",
+  "5 minutes": "5 minutos",
+  "EchoLens can learn your home by itself: it listens for a few minutes, the sound AI names what it hears, and it trains on that. It only starts if you say yes.": "EchoLens puede aprender tu casa por sí solo: escucha unos minutos, la IA de sonido nombra lo que oye y entrena con eso. Solo empieza si dices que sí.",
+  "Go about your day while it listens: talk, turn on the TV, run the tap, open doors. If you can, ring your doorbell once. It learns whatever happens in those minutes. Only the sound AI's description of the sound is kept, never the sound, and nothing leaves this phone. Keep this screen open. You can stop at any time.": "Sigue con tu día mientras escucha: habla, enciende la tele, abre el grifo, abre puertas. Si puedes, toca el timbre una vez. Aprende lo que pase en esos minutos. Solo se guarda la descripción del sonido que hace la IA, nunca el sonido, y nada sale de este teléfono. Mantén esta pantalla abierta. Puedes parar cuando quieras.",
+  "Yes, listen and train my home": "Sí, escucha y entrena mi casa",
+  "Stop listening": "Dejar de escuchar",
+  "Or record each sound yourself": "O graba cada sonido tú mismo",
+  "Done. Your home training is on.": "Listo. El entrenamiento de tu casa está activado.",
+  "Done listening. Training…": "Terminó de escuchar. Entrenando…",
 };
 // Strings built from parts: {0}, {1}... stand for numbers or names that change.
 export const ES_PATTERNS = [
+  ['Listening and learning… {0} left.', 'Escuchando y aprendiendo… quedan {0}.'],
   ['Record the quiet room ({0} of {1})', 'Grabar la casa en silencio ({0} de {1})'],
   ['Using your home training: {0}.', 'Usando el entrenamiento de tu casa: {0}.'],
   ['Whisper, a speech AI, turns speech into words on this phone. Nothing is sent anywhere, and after a one-time download (about {0} MB) it works offline. Words come a second or two after they are said.', 'Whisper, una IA de voz, convierte la voz en texto en este teléfono. No se envía nada y, tras una descarga única (unos {0} MB), funciona sin internet. Las palabras aparecen uno o dos segundos después de decirlas.'],

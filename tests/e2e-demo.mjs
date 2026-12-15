@@ -509,7 +509,8 @@ if (!process.env.BASE_URL) {
     window.__echoFakeYamnet = (x) => {
       const loud = Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
       const [i, j] = IDX[window.__fakeSound];
-      return [{ classifications: [{ categories: [{ index: i, categoryName: 's' + i, score: 0.9 }, { index: j, categoryName: 's' + j, score: Math.min(0.9, loud * 20) }] }] }];
+      const NAMES = { 500: 'Silence', 377: 'Doorbell', 80: 'Mechanical fan' };
+      return [{ classifications: [{ categories: [{ index: i, categoryName: window.__autoNames ? NAMES[i] : 's' + i, score: 0.9 }, { index: j, categoryName: 's' + j, score: Math.min(0.9, loud * 20) }] }] }];
     };
   });
   await page.goto(BASE + '?nosw=1', { waitUntil: 'domcontentloaded' });
@@ -519,6 +520,7 @@ if (!process.env.BASE_URL) {
   await page.click('#homeTrainBtn'); await sleep(300);
   check('Train my home: opens from Settings, with no password', await page.$eval('#homeTrain', d => d.open) && await page.$eval('#htTrain', b => b.disabled));
   const rec = async (btn, sound) => { await page.evaluate(s => { window.__fakeSound = s; }, sound); await page.click(btn); await waitFor(page, b => !document.getElementById(b).disabled, 15000, btn.slice(1)); await sleep(100); };
+  await page.evaluate(() => { document.querySelector('.ht-manual').open = true; });
   await rec('#htQuiet', 'quiet'); await rec('#htQuiet', 'quiet');
   await page.select('#htSound', 'Doorbell or knock');
   await rec('#htSoundRec', 'door'); await rec('#htSoundRec', 'door');
@@ -529,6 +531,15 @@ if (!process.env.BASE_URL) {
   await page.click('#htTrain'); await sleep(500);
   check('…trains on the phone and switches it on', /now knows: .*Doorbell or knock/.test(await text(page, '#htResult')) && await page.$eval('#htUse', c => c.checked));
   check('…keeps only the sound AI\'s scores, never sound', await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('echolens.homeRecs')); return r.length === 6 && r.every(x => Array.isArray(x.frames) && !('samples' in x)); }));
+  // automatic: it listens, the sound AI names what it hears, and it trains by itself
+  await page.click('#htUndo'); await sleep(200);
+  await page.evaluate(() => { window.__homeAutoSeconds = 10; window.__autoNames = true; });
+  check('…"Train it for me" is offered and only starts when pressed', await page.$eval('#htAuto', b => /Yes, listen/.test(b.textContent)) && !(await page.evaluate(() => localStorage.getItem('echolens.homeModel'))));
+  await page.click('#htAuto');
+  for (let i = 0; i < 24; i++) { await page.evaluate(k => { window.__fakeSound = k < 12 ? "door" : "fan"; }, i); await sleep(450); }
+  await waitFor(page, () => /Yes, listen/.test(document.getElementById('htAuto').textContent), 20000);
+  const auto = await page.evaluate(() => ({ note: document.getElementById('htNote').textContent, result: document.getElementById('htResult').textContent, m: JSON.parse(localStorage.getItem('echolens.homeModel') || 'null') }));
+  check('…automatic: listens, labels and trains by itself', auto.m && auto.m.classes.includes('Doorbell or knock') && auto.m.classes.includes('Fan or air conditioning') && /Done/.test(auto.note), auto.note + ' / ' + auto.result);
   await page.click('#htUndo'); await sleep(200);
   check('…and Undo erases it all', await page.evaluate(() => !localStorage.getItem('echolens.homeModel') && JSON.parse(localStorage.getItem('echolens.homeRecs')).length === 0));
   await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });

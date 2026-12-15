@@ -8,8 +8,7 @@ import {
   sparseScores, denseScores, recordingClass, trainSoundTypes, soundTypeProbs, scoreSoundTypes,
   splitRecordings, SpeechGate, TALKING, voicing, voiceBuzz, VoiceFeel,
   LAB_TYPES, roleOf, roleWords, keepSoundFrames, TrainedEvents, isIgnoredNoise,
-  mergeSettings, findName, SOUND_TYPES, parseModelFile,
-} from './core.js';
+  mergeSettings, findName, SOUND_TYPES, parseModelFile, autoLabel, autoRecordings } from './core.js';
 import { loadLock, checkLock, isTrusted, trust, forget } from './lablock.js';
 
 const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@1.3.0';
@@ -136,6 +135,7 @@ $('micBtn').addEventListener('click', () => (audio.ctx ? micOff() : micOn()));
 
 // ---------- every half second: what type of sound is this? ----------
 function onFrame(vec, categories, level = 0) {
+  if (autoRun) autoFrame(categories);
   if (recording) {
     recording.frames.push(sparseScores(categories));
     recording.levels.push(level);
@@ -278,6 +278,48 @@ function finishRecording() {
   $('recNote').textContent = `Saved: ${r.cls} (${frames.length === all ? frames.length + ' half-seconds' : `kept ${frames.length} of ${all} half-seconds, where the sound was`}).`;
   renderRecs();
 }
+// ---------- automatic: listen for a few minutes, the AI sound model labels, then train ----------
+let autoRun = null;
+function autoFrame(categories) {
+  const t = autoLabel(categories);
+  if (t) { const b = autoRun.buckets[t] = autoRun.buckets[t] || []; if (b.length < 480) b.push(sparseScores(categories)); }
+  const secs = autoRun.seconds, left = Math.max(0, Math.ceil(secs - (Date.now() - autoRun.started) / 1000));
+  $('autoBar').style.width = Math.min(100, (1 - left / secs) * 100) + '%';
+  $('autoNote').textContent = `Listening and learning… ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left.`;
+  const ul = $('autoHeard'); ul.textContent = '';
+  for (const [k, v] of Object.entries(autoRun.buckets).sort((a, b) => b[1].length - a[1].length)) { const li = document.createElement('li'); li.textContent = `${k}: ${Math.round(v.length / 2)} s`; ul.appendChild(li); }
+  if (left <= 0) finishAuto();
+}
+async function startAuto() {
+  if (autoRun) { finishAuto(); return; }
+  if (!audio.ctx && !(await micOn())) return;
+  if (classifierState !== 'ready') {
+    $('autoNote').textContent = 'Waiting for the AI sound model to load…';
+    await loadClassifier();
+    for (let i = 0; i < 100 && classifierState === 'loading'; i++) await new Promise(r => setTimeout(r, 200));
+    if (classifierState !== 'ready') { $('autoNote').textContent = 'The AI sound model isn\'t available, so it can\'t listen.'; return; }
+  }
+  autoRun = { buckets: {}, started: Date.now(), seconds: window.__labAutoSeconds || Number($('autoMinutes').value) * 60 };
+  $('autoBtn').textContent = 'Stop listening';
+  $('autoMinutes').disabled = $('recTalk').disabled = $('recOther').disabled = true;
+}
+function finishAuto() {
+  const run = autoRun; autoRun = null;
+  $('autoBtn').textContent = 'Yes, listen and train';
+  $('autoMinutes').disabled = $('recTalk').disabled = $('recOther').disabled = false;
+  $('autoBar').style.width = '0';
+  const made = autoRecordings(run.buckets);
+  if (!made.length) { $('autoNote').textContent = 'It didn\'t hear enough of any sound. Try again with more going on.'; return; }
+  let id = Date.now();
+  for (const r of made) recs.unshift({ id: id++, talk: r.cls === TALKING, kind: 'Learned by listening', cls: r.cls, at: Date.now(), frames: r.frames, auto: true });
+  store(REC_KEY, recs);
+  renderRecs();
+  const types = [...new Set(made.map(r => r.cls))];
+  if (!$('trainBtn').disabled) { $('autoNote').textContent = `Learned ${types.join(', ')}. Training…`; $('trainBtn').click(); }
+  else $('autoNote').textContent = `Learned ${types.join(', ')}. It needs at least 2 types to train: listen again with more going on, or record one yourself.`;
+}
+$('autoBtn').addEventListener('click', startAuto);
+
 $('recTalk').addEventListener('click', () => startRecording(true));
 $('recOther').addEventListener('click', () => startRecording(false));
 

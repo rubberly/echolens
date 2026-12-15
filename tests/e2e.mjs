@@ -679,6 +679,11 @@ function voicedBlock() {
   await page.ctx.close();
 }
 
+async function waitFor(page, fn, ms = 10000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (await page.evaluate(fn).catch(() => false)) return true; await sleep(250); }
+  return false;
+}
 // ---------- 3b2. The lab trains every part: alerts, caption tags, everyday noise, your name ----------
 {
   const page = await labPage();
@@ -755,6 +760,28 @@ function voicedBlock() {
   check('app: noise you taught it holds back non-urgent built-in alerts', app.fanAlert === '', app.fanAlert);
   check('app: the name spelling from the lab raises the name alert', /Lou cuss/.test(app.nameAlert), app.nameAlert);
   check('no JavaScript errors (every part)', page.errors.filter(e => !noise(e) && !/status of 404/.test(e)).length === 0, page.errors.join(' | '));
+  await page.ctx.close();
+}
+
+// ---------- 3b2. Automatic training in the lab: it listens, the sound model labels, then it trains ----------
+{
+  const page = await labPage();
+  await page.evaluateOnNewDocument(() => { window.__labAutoSeconds = 4; });
+  await openLab(page);
+  await page.click('#autoBtn');
+  await waitFor(page, () => document.getElementById('autoBtn').textContent.includes('Stop'), 60000);
+  check('lab: "Train it for me" starts only when pressed, and can be stopped', await page.$eval('#autoBtn', b => b.textContent.includes('Stop')));
+  // what the AI sound model would say for talking and for a fan (alongside the fake microphone)
+  await page.evaluate(async () => {
+    const hear = (name, index) => window.__lab.onFrame(new Float32Array(521), [{ index, score: 0.85, name }, { index: index + 1, score: 0.3, name: 'x' }]);
+    for (let i = 0; i < 12; i++) { hear('Speech', 0); hear('Mechanical fan', 300); await new Promise(r => setTimeout(r, 120)); }
+  });
+  await waitFor(page, () => !document.getElementById('autoBtn').textContent.includes('Stop'), 30000);
+  await sleep(1500);
+  const r = await page.evaluate(() => ({ note: document.getElementById('autoNote').textContent, auto: window.__lab.recs.filter(x => x.auto).map(x => x.cls), model: !!window.__lab.model && window.__lab.model.classes }));
+  check('lab: it labels what it hears by itself (talking, fan)', r.auto.includes('Talking') && r.auto.includes('Fan or air conditioning'), JSON.stringify(r.auto));
+  check('lab: …and trains when the time is up', Array.isArray(r.model) && r.model.includes('Talking') && r.model.includes('Fan or air conditioning') && /Learned/.test(r.note), r.note + ' ' + JSON.stringify(r.model));
+  check('no JavaScript errors (automatic lab)', page.errors.filter(e => !noise(e) && !/status of 404/.test(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }
 

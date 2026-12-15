@@ -1057,3 +1057,6 @@ body.in-app .lab-link[href="./"] { display: none; }
 .ht-result { font-weight: 700; margin: 10px 0; }
 #homeTrain .lab-progress { height: 4px; background: var(--line); margin: 14px 0 4px; }
 #homeTrain .lab-progress div { height: 100%; width: 0; background: #f5c518; transition: width .2s; }
+.ht-manual { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 12px; }
+.ht-manual summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+#autoBar { height: 100%; width: 0; background: #f5c518; }

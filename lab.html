@@ -61,9 +61,21 @@
 </header>
 
 <main class="lab-main">
+  <section class="lab-card" aria-labelledby="h0s">
+    <p class="step-num">Automatic</p>
+    <h2 id="h0s">Train it for me</h2>
+    <p class="hint">The lab listens for a few minutes, the AI sound model names every half second (talking, TV, fan, doorbell…), and those moments become the recordings. Then it trains by itself. It only starts when you press the button.</p>
+    <label class="field"><span>Listen for</span><select id="autoMinutes"><option value="1">1 minute</option><option value="3" selected>3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></label>
+    <p class="hint">Go about your day while it listens: talk, turn on the TV, run the tap, open doors. If you can, ring your doorbell once. It learns whatever happens in those minutes. Only the sound AI's description of the sound is kept, never the sound, and nothing leaves this device. Keep this screen open. You can stop at any time.</p>
+    <button class="primary" id="autoBtn">Yes, listen and train</button>
+    <div class="lab-progress" aria-hidden="true"><div id="autoBar"></div></div>
+    <p id="autoNote" class="hint" role="status" aria-live="polite"></p>
+    <ul id="autoHeard" class="type-counts"></ul>
+  </section>
+
   <section class="lab-card" aria-labelledby="h1s">
     <p class="step-num">Step 1</p>
-    <h2 id="h1s">Record each type of sound</h2>
+    <h2 id="h1s">Or record each type of sound yourself</h2>
     <p class="hint">8 seconds each. Get at least 4 recordings of every type you add, as different as you can (people, distances, rooms, your actual doorbell and alarm). For alerts and tags it's fine if the sound is only part of the 8 seconds: only the moments where it's there are kept. Only the sound model's scores are kept, never the sound.</p>
 
     <div class="lab-rec">

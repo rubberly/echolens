@@ -1459,3 +1459,64 @@ export function baseLang(tag) {
   return t.split('-')[0].toLowerCase();
 }
 export function needsTranslation(from, to) { return !!to && baseLang(from) !== baseLang(to); }
+
+// ---------- Automatic training ----------
+// While it listens (only after the person agrees), the built-in sound AI names every half second, and that
+// name becomes the label: the person doesn't have to record each sound by hand. It learns what actually
+// happens in those minutes: your talking, your TV, your fan, and your doorbell if it rings meanwhile.
+const AUTO_GROUPS = [
+  // [lab type, YAMNet names, minimum score]
+  ['Smoke or fire alarm', SOUND_TYPES.alarm.labels, 0.5],
+  ['Siren or car horn', SOUND_TYPES.siren.labels, 0.5],
+  ['Glass breaking', SOUND_TYPES.glass.labels, 0.5],
+  ['Doorbell or knock', SOUND_TYPES.doorbell.labels, 0.5],
+  ['Baby crying', SOUND_TYPES.baby.labels, 0.5],
+  ['Phone ringing', SOUND_TYPES.phone.labels, 0.5],
+  ['Dog barking', SOUND_TYPES.dog.labels, 0.5],
+  ['Water running', SOUND_TYPES.water.labels, 0.5],
+  [TALKING, ['Speech', 'Conversation', 'Narration, monologue', 'Male speech, man speaking', 'Female speech, woman speaking', 'Child speech, kid speaking'], 0.6],
+  ['Laughter', AMBIENT.laughter.labels, 0.5],
+  ['Applause', AMBIENT.applause.labels, 0.5],
+  ['Singing', AMBIENT.singing.labels, 0.5],
+  ['Crying', AMBIENT.crying.labels, 0.5],
+  ['Coughing', AMBIENT.coughing.labels, 0.5],
+  ['TV or music', ['Television', 'Radio', 'Music', 'Pop music', 'Background music'], 0.4],
+  ['Fan or air conditioning', ['Mechanical fan', 'Air conditioning'], 0.35],
+  ['Kitchen and dishes', ['Dishes, pots, and pans', 'Cutlery, silverware', 'Chopping (food)', 'Frying (food)', 'Microwave oven', 'Boiling'], 0.35],
+  ['Traffic or outside', ['Vehicle', 'Car', 'Traffic noise, roadway noise', 'Motor vehicle (road)', 'Bus', 'Truck', 'Outside, urban or manmade', 'Wind', 'Rain', 'Bird'], 0.35],
+  ['Typing or touching the phone', ['Typing', 'Computer keyboard', 'Tap'], 0.35],
+  ['Footsteps and doors', ['Walk, footsteps', 'Door', 'Slam', 'Sliding door', 'Cupboard open or close', 'Drawer open or close'], 0.35],
+  ['Running appliance', ['Washing machine', 'Dishwasher', 'Hair dryer', 'Vacuum cleaner', 'Blender', 'Hum', 'Mains hum', 'Mechanisms', 'Engine'], 0.35],
+];
+// categories: [{ name, score }] for one half second. Returns a lab type name, or null when it isn't sure.
+export function autoLabel(categories) {
+  let best = null, bestScore = 0, loudest = 0, silence = 0;
+  const score = new Map();
+  for (const c of categories || []) {
+    const n = c.name || c.categoryName;
+    if (!n) continue;
+    if (c.score > (score.get(n) || 0)) score.set(n, c.score);
+    if (n === 'Silence') silence = c.score; else loudest = Math.max(loudest, c.score);
+  }
+  for (const [type, names, min] of AUTO_GROUPS) {
+    for (const n of names) {
+      const s = score.get(n) || 0;
+      if (s >= min && s > bestScore) { best = type; bestScore = s; }
+    }
+  }
+  if (best) return best;
+  if (silence >= 0.5 || loudest < 0.2) return 'Quiet room';
+  return null; // something it can't name: left out rather than guessed
+}
+// Turns what it heard (type -> frames) into recordings of about 8 seconds, so they train like recorded ones.
+// A type needs at least `min` half-seconds (3 seconds) to be used; each kept type gives 2 or more recordings.
+export function autoRecordings(buckets, { min = 6, size = 16 } = {}) {
+  const out = [];
+  for (const [cls, frames] of Object.entries(buckets)) {
+    if (frames.length < min) continue;
+    const parts = Math.max(2, Math.ceil(frames.length / size));
+    const per = Math.ceil(frames.length / parts);
+    for (let i = 0; i < frames.length; i += per) out.push({ cls, frames: frames.slice(i, i + per), auto: true });
+  }
+  return out;
+}

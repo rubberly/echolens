@@ -140,3 +140,15 @@ test('Train my home: a steady sound like running water is kept, silence is not',
   assert.equal(framesFor('Water running', { frames: f(14), levels: Array(14).fill(0.05) }).length, 14);
   assert.equal(framesFor('Water running', { frames: f(4), levels: Array(4).fill(0.0001) }).length, 0);
 });
+
+import { autoLabel, autoRecordings } from '../core.js';
+test('Automatic training: the sound AI labels each half second, unsure moments are left out', () => {
+  assert.equal(autoLabel([{ name: 'Doorbell', score: 0.7 }, { name: 'Speech', score: 0.65 }]), 'Doorbell or knock');
+  assert.equal(autoLabel([{ name: 'Speech', score: 0.8 }]), 'Talking');
+  assert.equal(autoLabel([{ name: 'Television', score: 0.5 }]), 'TV or music');
+  assert.equal(autoLabel([{ name: 'Silence', score: 0.9 }]), 'Quiet room');
+  assert.equal(autoLabel([{ name: 'Whoosh, swoosh, swish', score: 0.45 }]), null);
+  assert.equal(autoLabel([{ name: 'Speech', score: 0.4 }]), null, 'not sure enough it is talking');
+  const r = autoRecordings({ Talking: Array(40).fill([[0, 1]]), Dog: Array(5).fill([[1, 1]]) });
+  assert.ok(r.length >= 2 && r.every(x => x.cls === 'Talking' && x.auto), 'under 3 seconds of a sound is not used');
+});

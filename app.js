@@ -10,7 +10,7 @@ import {
 } from './core.js';
 import { classNotesHTML, classNotesText, notesFileName } from './notes.js';
 import { SPEECH_LANGS, TRANSLATE_LANGS } from './languages.js';
-import { HOME_KEY, HOME_SOUNDS, HOME_IGNORE, QUIET, NEED, loadRecs, saveRecs, readyToTrain, trainHome, recordFrames, framesFor } from './home-train.js';
+import { HOME_KEY, HOME_SOUNDS, HOME_IGNORE, QUIET, NEED, loadRecs, saveRecs, readyToTrain, trainHome, recordFrames, framesFor, autoTrain } from './home-train.js';
 import { PrivateASR } from './private-asr.js';
 import { RoomLink } from './room.js';
 
@@ -1876,7 +1876,8 @@ function renderHomeTrain() {
   const n = name => homeRecs.filter(r => r.cls === name).length;
   $('htQuiet').textContent = `Record the quiet room (${Math.min(n(QUIET), NEED)} of ${NEED})`;
   $('htList').replaceChildren(...[...new Set(homeRecs.map(r => r.cls))].map(c => {
-    const li = el('li', n(c) >= NEED ? 'ok' : '', `${c}: ${n(c)} recording${n(c) === 1 ? '' : 's'}${n(c) < NEED ? ` (needs ${NEED})` : ''}`);
+    const auto = homeRecs.some(r => r.cls === c && r.auto);
+    const li = el('li', n(c) >= NEED ? 'ok' : '', `${c}: ${n(c)} recording${n(c) === 1 ? '' : 's'}${auto ? ' (learned by listening)' : ''}${n(c) < NEED ? ` (needs ${NEED})` : ''}`);
     const x = el('button', 'link-btn', 'Remove');
     x.setAttribute('aria-label', `Remove the ${c} recordings`);
     x.addEventListener('click', () => { homeRecs = homeRecs.filter(r => r.cls !== c); saveRecs(homeRecs); renderHomeTrain(); });
@@ -1889,14 +1890,65 @@ function renderHomeTrain() {
   $('htResult').textContent = saved ? `Trained on ${new Date(saved.trainedAt).toLocaleDateString()}: ${saved.classes.filter(c => c !== QUIET).join(', ')}.` : '';
   $('homeTrainState').textContent = homeModel ? `Using your home training: ${homeModel.classes.filter(c => c !== QUIET).join(', ')}.` : 'Teach this phone your own doorbell, your dog, and the noises to leave alone. Stays on this phone.';
 }
+async function homeClassify() {
+  if (!state.classifier && !window.__echoFakeYamnet) { $('htNote').textContent = 'Loading the sound AI…'; await loadClassifier(); }
+  const classify = window.__echoFakeYamnet || (state.classifier && ((x, r) => state.classifier.classify(x, r)));
+  if (!classify) throw new Error('The sound AI couldn\'t load. It needs the internet the first time.');
+  return classify;
+}
+function homeTrainNow() {
+  const m = trainHome(homeRecs);
+  if (!m) { $('htResult').textContent = 'It didn\'t hear enough different sounds yet. Try again with more going on (talking, the TV), or record them yourself.'; return null; }
+  saveJSON(HOME_KEY, m);
+  loadHomeModel();
+  if (state.audio) loadClassifier();
+  renderHomeTrain();
+  $('htResult').textContent = `Trained. This phone now knows: ${m.classes.filter(c => c !== QUIET).join(', ')}. It's on: test it by making the sound while EchoLens listens.`;
+  return m;
+}
+// Automatic: only after the person presses "Yes, listen and train my home"; Stop ends it early
+let homeAuto = null;
+async function homeAutoRun() {
+  if (homeAuto) { homeAuto.stop = true; return; }
+  const minutes = Number($('htMinutes').value) || 3;
+  homeAuto = { stop: false };
+  const btns = ['htQuiet', 'htSoundRec', 'htIgnoreRec', 'htTrain', 'htMinutes'];
+  btns.forEach(id => { $(id).disabled = true; });
+  $('htAuto').textContent = 'Stop listening';
+  $('htHeard').textContent = '';
+  try {
+    state.homeTraining = true;
+    const classify = await homeClassify();
+    const secs = (window.__homeAutoSeconds || minutes * 60);
+    const started = Date.now();
+    const auto = await autoTrain(secs, classify, {
+      stopped: () => homeAuto.stop,
+      onTick: p => {
+        $('htBar').style.width = Math.round(p * 100) + '%';
+        const left = Math.max(0, Math.ceil(secs - (Date.now() - started) / 1000));
+        $('htNote').textContent = `Listening and learning… ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left.`;
+      },
+      onHeard: counts => $('htHeard').replaceChildren(...Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, n]) => el('li', n >= 6 ? 'ok' : '', `${k}: ${Math.round(n / 2)} s`))),
+    });
+    homeRecs = homeRecs.filter(r => !r.auto).concat(auto);
+    if (!saveRecs(homeRecs)) { homeRecs = homeRecs.filter(r => !r.auto); saveRecs(homeRecs); throw new Error('This phone\'s storage is full.'); }
+    $('htNote').textContent = homeAuto.stop ? 'Stopped. Training on what it heard…' : 'Done listening. Training…';
+    if (homeTrainNow()) $('htNote').textContent = 'Done. Your home training is on.';
+  } catch (err) {
+    $('htNote').textContent = /Permission|NotAllowed/i.test(err && err.name + err.message) ? 'The microphone is blocked. Allow it in the browser and try again.' : (err.message || 'Couldn\'t listen.');
+  }
+  state.homeTraining = false; homeAuto = null;
+  $('htBar').style.width = '0';
+  $('htAuto').textContent = 'Yes, listen and train my home';
+  btns.forEach(id => { $(id).disabled = false; });
+  renderHomeTrain();
+}
 async function homeRecord(name) {
   const btns = ['htQuiet', 'htSoundRec', 'htIgnoreRec', 'htTrain'];
   btns.forEach(id => { $(id).disabled = true; });
   try {
     state.homeTraining = true;
-    if (!state.classifier) { $('htNote').textContent = 'Loading the sound AI…'; await loadClassifier(); }
-    const classify = window.__echoFakeYamnet || (state.classifier && ((x, r) => state.classifier.classify(x, r)));
-    if (!classify) throw new Error('The sound AI couldn\'t load. It needs the internet the first time.');
+    const classify = await homeClassify();
     $('htNote').textContent = `Recording “${name}”… make the sound now.`;
     const secs = window.__homeRecSeconds || 8;
     const rec = await recordFrames(secs, classify, p => { $('htBar').style.width = Math.round(p * 100) + '%'; });
@@ -1921,15 +1973,9 @@ $('htIgnore').addEventListener('change', renderHomeTrain);
 $('htQuiet').addEventListener('click', () => homeRecord(QUIET));
 $('htSoundRec').addEventListener('click', () => homeRecord($('htSound').value));
 $('htIgnoreRec').addEventListener('click', () => homeRecord($('htIgnore').value));
-$('htTrain').addEventListener('click', () => {
-  const m = trainHome(homeRecs);
-  if (!m) { $('htResult').textContent = 'Record two different kinds of sound first.'; return; }
-  saveJSON(HOME_KEY, m);
-  loadHomeModel();
-  if (state.audio) loadClassifier();
-  renderHomeTrain();
-  $('htResult').textContent = `Trained. This phone now knows: ${m.classes.filter(c => c !== QUIET).join(', ')}. It's on: test it by making the sound while EchoLens listens.`;
-});
+$('htTrain').addEventListener('click', () => homeTrainNow());
+$('htAuto').addEventListener('click', homeAutoRun);
+$('homeTrain').addEventListener('close', () => { if (homeAuto) homeAuto.stop = true; });
 $('htUse').addEventListener('change', () => {
   const m = validModel(loadJSON(HOME_KEY));
   if (m) { m.enabled = $('htUse').checked; saveJSON(HOME_KEY, m); }

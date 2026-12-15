@@ -294,6 +294,13 @@
   <div class="sheet-head"><h2 id="htTitle">Train my home</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="sheet-body">
     <p class="hint">Teach this phone the sounds of your home: your own doorbell, your dog, and the noises it should leave alone. Each recording is 8 seconds. Only the sound AI's description of the sound is kept, never the sound, and it all stays on this phone. Smoke alarms, sirens and breaking glass always come through, whatever you train.</p>
+    <h3 class="ht-step">Train it for me</h3>
+    <p class="hint">EchoLens can learn your home by itself: it listens for a few minutes, the sound AI names what it hears, and it trains on that. It only starts if you say yes.</p>
+    <label class="field"><span>Listen for</span><select id="htMinutes"><option value="1">1 minute</option><option value="3" selected>3 minutes</option><option value="5">5 minutes</option></select></label>
+    <p class="hint">Go about your day while it listens: talk, turn on the TV, run the tap, open doors. If you can, ring your doorbell once. It learns whatever happens in those minutes. Only the sound AI's description of the sound is kept, never the sound, and nothing leaves this phone. Keep this screen open. You can stop at any time.</p>
+    <button class="primary" id="htAuto">Yes, listen and train my home</button>
+    <ul class="ht-list" id="htHeard" aria-live="polite"></ul>
+    <details class="ht-manual"><summary>Or record each sound yourself</summary>
     <h3 class="ht-step">1. Your home, quiet</h3>
     <p class="hint">How your home usually sounds, with nothing special going on. Record it twice.</p>
     <button class="secondary" id="htQuiet">Record the quiet room</button>
@@ -307,6 +314,7 @@
     <button class="secondary" id="htIgnoreRec">Record this noise</button>
     <div class="lab-progress" aria-hidden="true"><div id="htBar"></div></div>
     <p class="hint" id="htNote" role="status" aria-live="polite"></p>
+    </details>
     <ul class="ht-list" id="htList"></ul>
     <h3 class="ht-step">4. Train</h3>
     <p class="hint">Needs the quiet room twice, and at least one other sound or noise twice.</p>
