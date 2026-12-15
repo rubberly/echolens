@@ -2,6 +2,7 @@
 import {
   wordErrors, mixAtSnr, EVAL_CONDITIONS, summarizeAccuracy, summarizeAlerts, accuracyCSV,
   SoundAlerter, SOUND_TYPES, FIELD_SENTENCES, cleanAsrText,
+  TrainedEvents, soundTypeProbs, isIgnoredNoise, sparseScores, denseScores,
 } from './core.js';
 
 const $ = id => document.getElementById(id);
@@ -328,21 +329,37 @@ async function yamnet() {
   classifier = await mp.AudioClassifier.createFromOptions(files, { baseOptions: { modelAssetPath: YAMNET_URL }, maxResults: -1, scoreThreshold: 0 });
   return classifier;
 }
-// like the app: a 0.975 s window every 0.5 s, through the same alert rules
-async function alertsFor(x) {
+// like the app: a 0.975 s window every 0.5 s, through the same alert rules, plus the site's sound training
+// (voice-model.json) the way the app uses it: its own alerts, and noise it knows holds back non-urgent alerts
+let siteModel;
+async function trainedModel() {
+  if (siteModel !== undefined) return siteModel;
+  try { const m = await (await fetch('voice-model.json', { cache: 'no-cache' })).json(); siteModel = m && Array.isArray(m.classes) && Array.isArray(m.W) ? m : null; } catch { siteModel = null; }
+  return siteModel;
+}
+async function alertsFor(x, model) {
   const c = await yamnet();
   let t = 0;
-  const alerter = new SoundAlerter({ now: () => t });
+  const alerter = new SoundAlerter({ now: () => t }), ev = new TrainedEvents({ now: () => t });
   const enabled = Object.fromEntries(Object.keys(SOUND_TYPES).map(k => [k, k !== 'name' && k !== 'speech' && k !== 'loud']));
   const fired = [], win = Math.round(RATE * 0.975), hop = RATE / 2;
   for (let s = 0; s + win <= x.length; s += hop) {
     t = s / RATE * 1000;
     let res;
     try { res = c.classify(x.subarray(s, s + win), RATE); } catch { continue; }
-    const best = new Map();
-    for (const r of res || []) for (const k of (r.classifications && r.classifications[0] && r.classifications[0].categories) || []) if (!best.has(k.categoryName) || best.get(k.categoryName) < k.score) best.set(k.categoryName, k.score);
+    const best = new Map(), idx = new Map();
+    for (const r of res || []) for (const k of (r.classifications && r.classifications[0] && r.classifications[0].categories) || []) {
+      if (!best.has(k.categoryName) || best.get(k.categoryName) < k.score) best.set(k.categoryName, k.score);
+      if (k.index >= 0 && (!idx.has(k.index) || idx.get(k.index) < k.score)) idx.set(k.index, k.score);
+    }
     const cats = [...best].map(([categoryName, score]) => ({ categoryName, score }));
-    for (const f of alerter.push(cats, enabled)) if (!fired.includes(f.type)) fired.push(f.type);
+    const probs = model ? soundTypeProbs(model, denseScores(sparseScores([...idx].map(([index, score]) => ({ index, score }))))) : null;
+    const trained = probs ? ev.push(model, probs) : { alerts: [] };
+    const en = { ...enabled };
+    if (probs && isIgnoredNoise(model, probs)) for (const k of Object.keys(en)) if (SOUND_TYPES[k] && SOUND_TYPES[k].level !== 'urgent') en[k] = false;
+    const now = alerter.push(cats, en).map(f => f.type);
+    for (const a of trained.alerts) if (en[a] !== false && !now.includes(a) && alerter.fire(a)) now.push(a);
+    for (const f of now) if (!fired.includes(f)) fired.push(f);
   }
   return fired;
 }
@@ -358,8 +375,9 @@ async function runSounds() {
     }
     for (const c of speech) items.push({ name: `Talking (${c.voice})`, target: 'none', room: 'quiet', x: await clip(c.file) });
     for (const a of added) items.push({ ...a, room: 'real recording' });
+    const model = window.__accNoModel ? null : await trainedModel();
     for (const it of items) {
-      const fired = await alertsFor(it.x);
+      const fired = await alertsFor(it.x, model);
       sndRows.push({ kind: 'sound', target: it.target, name: it.name, cond: it.room, fired, seconds: it.x.length / RATE });
       progress('sndProg', sndRows.length, items.length);
       status(`Sound test: ${sndRows.length} of ${items.length}`);

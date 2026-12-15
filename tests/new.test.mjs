@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { wordErrors, evalWords, mixAtSnr, summarizeAccuracy, summarizeAlerts, accuracyCSV, needsTranslation, baseLang, recap, DEFAULT_SETTINGS } from '../core.js';
@@ -151,4 +152,18 @@ test('Automatic training: the sound AI labels each half second, unsure moments a
   assert.equal(autoLabel([{ name: 'Speech', score: 0.4 }]), null, 'not sure enough it is talking');
   const r = autoRecordings({ Talking: Array(40).fill([[0, 1]]), Dog: Array(5).fill([[1, 1]]) });
   assert.ok(r.length >= 2 && r.every(x => x.cls === 'Talking' && x.auto), 'under 3 seconds of a sound is not used');
+});
+
+import * as gen from '../tools/gen-sounds.mjs';
+test('Generated training sounds: every kind is made, varies by seed, and is the same for the same seed', () => {
+  for (const k of gen.KINDS) {
+    const a = gen.make(k, 1, 2), b = gen.make(k, 2, 2), a2 = gen.make(k, 1, 2);
+    assert.equal(a.length, 32000);
+    assert.ok(a.every(Number.isFinite) && Math.max(...a.map(Math.abs)) <= 1, k + ' stays in range');
+    assert.deepEqual(Array.from(a.slice(0, 50)), Array.from(a2.slice(0, 50)), k + ' repeats for the same seed');
+    assert.notDeepEqual(Array.from(a.slice(0, 2000)), Array.from(b.slice(0, 2000)), k + ' differs by seed');
+  }
+  const m = JSON.parse(fs.readFileSync(new URL('../voice-model.json', import.meta.url)));
+  assert.equal(m.source, 'generated');
+  for (const k of [...gen.KINDS, 'Talking']) assert.ok(m.classes.includes(k), 'the site training knows ' + k);
 });

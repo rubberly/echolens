@@ -103,6 +103,30 @@
   "delayMs": 3630
  },
  "sounds": {
+  "caught": 8,
+  "positives": 12,
+  "catchRate": 67,
+  "byType": {
+   "alarm": {
+    "n": 4,
+    "caught": 1
+   },
+   "doorbell": {
+    "n": 4,
+    "caught": 3
+   },
+   "siren": {
+    "n": 4,
+    "caught": 4
+   }
+  },
+  "wrongType": 0,
+  "falseAlerts": 1,
+  "negatives": 6,
+  "negMinutes": 0.3
+ },
+ "soundsNote": "Sound test run 2026-12-14 the way the app hears: built-in alert rules plus the site sound training, which was trained only on made-up sounds and generated voices (tools/train-generated.mjs), never on these test sounds. Built-in rules alone: 3 of 12.",
+ "soundsBuiltIn": {
   "caught": 3,
   "positives": 12,
   "catchRate": 25,
@@ -124,6 +148,5 @@
   "falseAlerts": 1,
   "negatives": 6,
   "negMinutes": 0.3
- },
- "soundsNote": "Test sounds are made by the page, not real recordings."
+ }
 }
