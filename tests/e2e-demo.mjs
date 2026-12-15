@@ -95,7 +95,7 @@ const sample = [
 {
   const page = await newPage(1280, 900, false);
   await page.goto(BASE + 'pitch.html', { waitUntil: 'networkidle0' });
-  check('pitch page: headline, app screens, diagram and model card', /See every voice/.test(await text(page, 'h1')) && (await page.$$eval('.screens img', is => is.filter(i => i.complete && i.naturalWidth > 0).length)) === 3 && (await page.$$('.model-card tbody tr')).length === 8 && await page.$eval('.diagram', i => i.complete && i.naturalWidth > 0));
+  check('pitch page: headline, app screens, diagram and model card', /See every voice/.test(await text(page, 'h1')) && (await page.$$eval('.screens img', is => is.filter(i => i.complete && i.naturalWidth > 0).length)) === 3 && (await page.$$('.model-card tbody tr')).length === 10 && await page.$eval('.diagram', i => i.complete && i.naturalWidth > 0));
   check('pitch page: before field tests, a clear "under way" note (no made-up numbers)', /under way/.test(await text(page, '#results')));
   await page.evaluate(t => localStorage.setItem('echolens.fieldtest', JSON.stringify(t)), sample);
   await page.reload({ waitUntil: 'networkidle0' });
@@ -148,7 +148,7 @@ const sample = [
   const page = await newPage(1280, 720, false);
   await page.goto(BASE + 'slides.html', { waitUntil: 'networkidle0' });
   const n = await page.evaluate(() => window.__deck.count);
-  check('slides: a 10-slide deck', n === 10, String(n));
+  check('slides: an 11-slide deck', n === 11, String(n));
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
   check('slides: arrow keys move, and the slide number is in the address', await page.evaluate(() => window.__deck.index) === 2 && /#3$/.test(page.url()));
   await page.keyboard.press('n');
@@ -175,11 +175,11 @@ const sample = [
 {
   const page = await newPage(390, 844, true);
   await page.goto(BASE + 'qa.html', { waitUntil: 'networkidle0' });
-  check('judge practice: 28 questions', await page.evaluate(() => window.__qa.count) === 28 && (await page.$$('#qaList li')).length === 28);
+  check('judge practice: 32 questions', await page.evaluate(() => window.__qa.count) === 32 && (await page.$$('#qaList li')).length === 32);
   await page.click('#qaShow');
   check('…the answer shows when asked, with where to look', await visible(page, '#qaA') && /Where to look/.test(await text(page, '#qaA')));
   await page.click('#qaKnew');
-  check('…and "I knew it" counts and moves on', /Question 2 of 28/.test(await text(page, '#qaNum')) && /1 of 28/.test(await text(page, '#qaScore')));
+  check('…and "I knew it" counts and moves on', /Question 2 of 32/.test(await text(page, '#qaNum')) && /1 of 32/.test(await text(page, '#qaScore')));
   await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
   const ax = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => `${v.id}: ${v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
   check('no WCAG AA problems in judge practice', ax.length === 0, ax.join(' | '));

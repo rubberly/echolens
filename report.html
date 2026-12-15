@@ -89,6 +89,13 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
   <p class="crit">Scored: technical implementation (20 points, second tie-break)</p>
   <img class="diagram" src="media/diagram.svg" alt="How EchoLens works: hear, understand on the phone, tell you">
   <div class="write"><b>Write this yourselves:</b> in a few sentences, how each part works and why you chose it. Add a photo of the 3D-printed glasses.</div>
+  <h3>Features built for classrooms, groups and Deaf life</h3>
+  <ul>
+    <li><b>Private captions:</b> speech becomes words on the phone, never sent anywhere, and works offline.</li>
+    <li><b>Link phones:</b> a phone near each speaker; lines arrive with names, typed replies go back.</li>
+    <li><b>Catch me up:</b> questions to you, plans and times, and main points, from the captions.</li>
+    <li><b>For Deaf life:</b> English idioms explained for sign-language users, captions for videos and calls, Text 911 on urgent alerts.</li>
+  </ul>
 </section>
 
 <section class="page">
@@ -98,30 +105,26 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
   <table>
     <thead><tr><th>Part</th><th>What it is</th><th>Runs</th></tr></thead>
     <tbody>
-      <tr><td>Private captions</td><td>Whisper tiny speech model (8-bit), ONNX Runtime in the browser</td><td>Phone</td></tr>
+      <tr><td>Private captions</td><td>Whisper speech model (base on a graphics chip, tiny otherwise), ONNX Runtime in the browser</td><td>Phone</td></tr>
       <tr><td>Speech to text (default)</td><td>The browser's speech service</td><td>Online</td></tr>
       <tr><td>Catch me up</td><td>Ranks lines by recurring words; finds questions to you, dates and things to bring</td><td>Phone</td></tr>
       <tr><td>Link phones</td><td>Direct encrypted connection between phones (WebRTC); not AI</td><td>Phones</td></tr>
       <tr><td>Sound AI</td><td>YAMNet neural network (AudioSet, 521 sound types), through MediaPipe</td><td>Phone</td></tr>
-      <tr><td>Your home's layer</td><td>Softmax classifier on YAMNet's 521 scores (transfer learning), trained in the lab</td><td>Phone</td></tr>
+      <tr><td>Sound types</td><td>Softmax classifier on YAMNet's 521 scores (transfer learning), trained on generated sounds and voices, no recordings of people</td><td>Phone</td></tr>
+      <tr><td>Train my home</td><td>The same classifier trained on each home's sounds, recorded or learned automatically in a few minutes</td><td>Phone</td></tr>
+      <tr><td>Captions for files and calls</td><td>Whisper on a recording, a video file, or a computer's shared sound</td><td>Phone / computer</td></tr>
       <tr><td>Direction</td><td>GCC-PHAT time differences between four glasses microphones</td><td>Phone</td></tr>
       <tr><td>Voice prints</td><td>Pitch and brightness tell voices apart</td><td>Phone</td></tr>
       <tr><td>Face landmarks</td><td>MediaPipe Face Landmarker (52 face movements) for speech practice</td><td>Phone</td></tr>
     </tbody>
   </table>
-  <h3>Three features built for classrooms and groups</h3>
-  <ul>
-    <li><b>Private captions:</b> speech becomes words on the phone, never sent anywhere, and works offline.</li>
-    <li><b>Link phones:</b> a phone near each speaker; lines arrive with names, typed replies go back.</li>
-    <li><b>Catch me up:</b> questions to you, plans and times, and main points, from the captions.</li>
-  </ul>
 </section>
 
 <section class="page">
   <h2>4. Testing and accuracy</h2>
   <p class="crit">Scored: use of AI and validation (15 points)</p>
   <div id="reportResults"></div>
-  <p>Automated tests: 59 unit tests of the logic and 233 browser checks of every screen in real Chrome, including WCAG AA accessibility checks. The training lab reports accuracy on recordings it did not learn from.</p>
+  <p>Automated tests: 74 unit tests of the logic and 299 browser checks of every screen in real Chrome, including WCAG AA accessibility checks. Accuracy lab (50 recordings, 5 voices, 3 rooms): private captions got 93% of words right (quiet 99%, fan noise 97%, other people talking 83%). Sound alerts: the sound training, made only from generated sounds, caught 8 of 12 separate test alarms, doorbells and sirens (built-in rules alone: 3), with no extra false alerts. All of these use computer voices and made-up sounds; the field test with real people is the real measure.</p>
   <div class="write"><b>Write this yourselves:</b> who tested (how many, deaf or hard-of-hearing or hearing), where, what worked, what didn't, and what you changed because of it.</div>
 </section>
 
@@ -136,6 +139,8 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
       <tr><td>Dec 11</td><td>Password-locked lab that sends training to every phone</td></tr>
       <tr><td>Dec 12</td><td>Who is talking, urgent alerts, direction, night guard, watch, speech practice, field test</td></tr>
       <tr><td>Dec 12</td><td>Private captions on the phone (Whisper), linked phones, catch me up</td></tr>
+      <tr><td>Dec 13</td><td>Accuracy lab and fairness check, translation, class notes, Spanish screens, 90 speech languages, Whisper base</td></tr>
+      <tr><td>Dec 14</td><td>Train my home (automatic in minutes), sound training from generated sounds, sign language help, Text 911, captions for videos and calls</td></tr>
     </tbody>
   </table>
   <div class="write"><b>Write this yourselves:</b> three or four setbacks and what you changed. Ideas that really happened: a pasted training file broke the app, so we built automatic sending; keeping a key safe on a public site; first direction tests used identical sound at every microphone, which the code rightly rejected; a new button pushed the top bar off small phones.</div>
@@ -160,6 +165,9 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
     <li>Web Speech API (speech to text in the browser)</li>
     <li>Whisper (OpenAI) through transformers.js and ONNX Runtime Web (Hugging Face), for private captions</li>
     <li>Trystero (direct phone-to-phone links), Onshape (glasses CAD), Bambu Studio (3D printing)</li>
+    <li>Chrome built-in AI: Translator and Language Detector APIs (on-device translation)</li>
+    <li>Windows text-to-speech voices (test recordings and the generated voices used for training)</li>
+    <li>ADA effective communication guidance (ada.gov), FCC Video Relay Service guide, Registry of Interpreters for the Deaf, ASL University (Lifeprint), American Red Cross Sound the Alarm, U.S. Fire Administration smoke alarm guidance</li>
   </ul>
   <div class="write"><b>Add yourselves:</b> AI assistants used (for example Claude, an AI coding assistant, for writing code) and what you used them for; anything else you used.</div>
 </section>
