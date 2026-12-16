@@ -161,14 +161,19 @@ const sample = [
 {
   const page = await newPage(1100, 900, false);
   await page.goto(BASE + 'report.html', { waitUntil: 'networkidle0' });
-  check('report: 8 letter pages with a space to write for each scored part', (await page.$$('.page')).length === 8 && (await page.$$('.write')).length >= 8);
+  const visiblePages = () => page.$$eval('.page', ps => ps.filter(p => !p.hidden).length);
+  check('report: a title page plus 10 pages, in the 2027 sections, with a space to write in each', await visiblePages() === 11 && (await page.$$('.write')).length >= 10
+    && await page.evaluate(() => ['Summary', 'The Objective', 'The Solution', 'Safety', 'Learning Achievements', 'Next Steps', 'References and Acknowledgements'].every(t => [...document.querySelectorAll('.page:not([hidden]) h2')].some(h => h.textContent.includes(t)))));
+  await page.select('#trackSel', 'trailblazer'); await sleep(100);
+  check('report: the Trailblazer switch adds "Research Supporting the Novel Approach" and still prints 11 pages', await visiblePages() === 11 && await page.$eval('.novel-page', e => !e.hidden) && /Trailblazer/.test(await text(page, '.track-name')));
+  await page.select('#trackSel', 'standard'); await sleep(100);
   await page.emulateMediaType('print');
   const small = await page.evaluate(() => [...document.querySelectorAll('.page p, .page li, .page td, .page th')].filter(e => e.offsetParent && parseFloat(getComputedStyle(e).fontSize) < 16).length);
   check('report: no text under 12 point when printed', small === 0, `${small} small`);
   // each section is one printed page: it must fit inside a letter page's printable area (8.5 x 11 in, 0.7 in margins)
   await page.setViewport({ width: Math.round(7.1 * 96), height: 900 });
-  const tall = await page.evaluate(() => [...document.querySelectorAll('.page')].map(el => Math.round(el.getBoundingClientRect().height)));
-  check('report: every section fits on one printed page, so the PDF is 8 pages (10 at most)', tall.length <= 10 && tall.every(h => h <= 9.6 * 96), tall.join(', '));
+  const tall = await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].map(el => Math.round(el.getBoundingClientRect().height)));
+  check('report: every section fits on one printed page, so the PDF is 11 pages (title + 10)', tall.length === 11 && tall.every(h => h <= 9.6 * 96), tall.join(', '));
   check('no JavaScript errors (report)', page.errors.filter(e => !noise(e) && !/404/.test(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }

@@ -1,5 +1,50 @@
 # EchoLens and the 2027 Presidential SI Challenge
 
+## December 15 update: the 2027 rules are out, and projects are due December 23
+
+The 2027 Guidebook (dated October 2026) and the rules are posted on the ORISE Challenge site. **They change the plan below**, which was written from last year's rules.
+
+| | 2027 rule | Source |
+|---|---|---|
+| Registration | Closes **Friday December 18, 2026, 5:00 pm ET**. The Team Leader registers and **uploads a signed parental consent and media release form for each student** | Guidebook p. 7; rules page |
+| Submission | Due **Wednesday December 23, 2026, 5:00 pm ET**, uploaded by the Team Leader in the registration portal | Guidebook pp. 7, 15 |
+| Team | 1 to 4 students in grades 9-12, plus a Team Leader | Guidebook p. 7 |
+| Team Leader | 21 or older; a full-time teacher (public, private or homeschool, school email), a leader of an approved community group, or an NSF grant lead. A parent is not enough on their own | Guidebook p. 9 |
+| Tracks | **Standard** (a school or community challenge) or **Trailblazer** (must have nationwide impact and be novel, with an eligibility check) | Requirements page; Guidebook p. 25 |
+| PDF | One PDF: a title page plus at most 10 pages, at most **30 MB**, 12-point type or larger | Requirements page |
+| PDF sections | Title page (title, team members with school and grade, Team Leader's school or group, video link), Summary (1 page max), The Objective, The Solution, Safety, Learning Achievements, Next Steps, References and Acknowledgements. Trailblazer adds Research Supporting the Novel Approach | Requirements page |
+| Video | One video, at most 4 minutes (judges stop at 4:00), at most 300 MB, filmed horizontally, link opens with no password. It can be filmed and edited by someone else, but its subjects and content must be made by the team | Guidebook p. 23 |
+| Originality | All content made for the Challenge after August 1, 2026 | Requirements page |
+| Rounds | State champions announced February 11-15, 2027; regional online presentations March 4 to April 8; national event in Washington, DC, June 6-9 | Guidebook p. 15 |
+| Help | Online office hours for registered teams on December 16 and 21 at 7 pm ET (students come with their Team Leader); questions to SI.Challenge@doe.gov | Guidebook pp. 7, 15 |
+
+**Standard track scoring (100 points):** objective definition and relevance 10; SI solution 20 (second tie-break); research and accuracy 15; safety 10; process and learning 15; use and validation of SI concepts 10; originality and creativity 10 (first tie-break); video quality 10.
+
+**Trailblazer scoring:** research supporting novelty 15 (first tie-break); challenge definition and national relevance 10; SI solution 20 (second tie-break); process and learning 15; use and validation 20; safety 10; video 10. It also has a pass/fail check that the project is original and national.
+
+**Which track:** the team decides. Standard is the safer choice: EchoLens fits "a challenge impacting students, their families, or their communities", and there is no pass/fail gate. Trailblazer gives more points for validation, but the team would have to prove the approach is new compared with apps like Live Transcribe and Ava, and fail the gate if judges disagree. The report template switches between the two.
+
+**Gone since last year:** the "relevance to the Administration" criterion and the separate 500-word narrative. The whole PDF is now the team's proposal, so the team still writes it in their own words and cites every tool, including AI assistants.
+
+Sources: orise.orau.gov/si-challenge (Guidebook PDF, Rules, Requirements and Deliverables), si.gov/initiatives/presidential-challenge.
+
+### Day-by-day plan to December 23
+
+| Day | What | Who |
+|---|---|---|
+| Tue Dec 15 | Confirm the Team Leader qualifies. Print parental consent and media release forms from the registration portal | Team Leader |
+| Wed Dec 16 | Get the consent forms signed and **register at si.gov with them uploaded** (closes Friday 5 pm ET; registering early also opens the 7 pm ET office hours). Pick the track | Team Leader, parents |
+| Thu Dec 17 | Run the field test with at least 5 testers (permission form in the kit) | Team |
+| Fri Dec 18 | Registration closes at 5 pm ET: last chance. Film the video (shot list in the kit; screen clips are ready to drop in) | Team |
+| Sat-Sun Dec 19-20 | Write every dashed box in report.html. Edit the video and upload it; check the link opens signed out | Team |
+| Mon Dec 21 | Print the report to PDF. Run `python tools/check-pdf.py EchoLens.pdf` and fix everything it lists. Optional: 7 pm ET office hours | Team |
+| Tue Dec 22 | Team Leader reads the final PDF and opens the video link on another computer | Team Leader |
+| Wed Dec 23 | **Upload by 5 pm ET**, ideally in the morning | Team Leader |
+
+---
+
+*Everything below was written on December 12-14 from last year's rules. Where it disagrees with the table above, the table above wins.*
+
 This plan was written on December 12, 2026. Check it against the official rules when they come out.
 
 ## Dates and rules: what is known
@@ -62,17 +107,19 @@ Links for the PDF:
 - **The website served empty files.** After one update GitHub Pages sent 8 files back empty, so the app broke for everyone. Now every file is checked on the live site after each update.
 - **No GitHub key for the lab.** Sending training through GitHub needed a secret key. The team chose a password lock stored only as a salted hash, with training shared phone to phone instead.
 
-## Before you submit: checklist
+## Before you submit: checklist (2027 rules)
 
-- [ ] Supervising Adult registers the team at si.gov by **December 18**
-- [ ] Field test with real testers (test.html), with the CSV downloaded
-- [ ] Ask testers if you may quote them (adults, or a parent for under-18s)
-- [ ] Local facts and a local contact for the problem section
-- [ ] Narrative of at least 500 words, written by the team, citing every tool and source, including any AI assistants used
-- [ ] Architecture diagram
-- [ ] Video of at most 4 minutes, filmed horizontally, linked in the PDF
-- [ ] PDF of at most 10 pages and 50 MB, 12-point type or larger, with all links working
-- [ ] Recheck everything here against the official 2027 rules when they are published
+- [ ] The Team Leader qualifies (21+, full-time teacher, approved community group leader, or NSF grant lead)
+- [ ] Signed parental consent and media release for every student, uploaded at registration
+- [ ] Team Leader registers the team at si.gov by **December 18, 5:00 pm ET**
+- [ ] Track chosen: Standard or Trailblazer
+- [ ] Field test with real testers (test.html), each with a signed permission form; CSV downloaded
+- [ ] Local facts checked (data.census.gov table S1810 for your county) and a local contact named
+- [ ] Every dashed box in report.html written by the team, in your own words
+- [ ] Every tool and source cited, including AI assistants and what they were used for
+- [ ] Video: 4 minutes at most, 300 MB at most, horizontal, link opens with no password, its link on the title page
+- [ ] PDF: title page + 10 pages at most, 30 MB at most, 12-point type or larger; `python tools/check-pdf.py` says READY
+- [ ] Uploaded by the Team Leader by **December 23, 5:00 pm ET**
 
 ## Presentation kit (built December 12, 2026)
 
@@ -109,3 +156,10 @@ Talking points for the "Use of AI" section: the team used AI to make its own tra
 ## The submission kit (December 14)
 
 Everything the team needs is in the `EchoLens-Challenge-Kit` folder (see its README): the report template, slides, project page and judge questions as PDFs, screenshots of the app's screens, the diagram, QR codes, the accuracy results, the video shot list, a sources-and-tools list to cite, and the checklist. The parts the rules say the team must write (the narrative, the problem in your community, the connection to the executive order, setbacks in your own words) are left as dashed boxes for you.
+
+## December 15: the 2027 rules, and the rest of the kit
+
+- The report template (report.html) now follows the 2027 sections: title page, Summary, Objective, Solution, Safety, Learning Achievements, Next Steps, References. It has a Standard / Trailblazer switch. It prints as 11 pages (title + 10).
+- `tools/check-pdf.py` checks the final PDF: pages, size, 12-point text, required sections, unfilled boxes, video link, and every link.
+- `tools/record-broll.mjs` records 1920x1080 screen clips of the live site for the video.
+- `docs/tester-consent.html` is a permission form for field testers (and parents of testers under 18).

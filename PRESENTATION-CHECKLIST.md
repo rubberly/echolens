@@ -54,8 +54,8 @@ The team asked to take the 3D mall out and put the effort into the app itself. I
 ## F. Slides and PDF
 
 - [x] **[Claude]** A 6-minute slide deck for live rounds: hook, problem, demo, how it works, proof, impact, next steps. Include speaker notes the team rewrites in its own voice.
-- [x] **[Claude]** A PDF layout template (at most 10 pages, 12-point type or larger) with a space for each criterion, the diagram, the charts and the links. The team writes the narrative itself.
-- [ ] **[Team]** The narrative of at least 500 words, the local facts, and the connection to the executive order, in your own words.
+- [x] **[Claude]** A PDF layout template in the 2027 sections (title page + 10 pages, 30 MB, 12-point type or larger) with the diagram, tables and links, and a dashed box for everything the team must write; plus tools/check-pdf.py to check the final PDF.
+- [ ] **[Team]** Every dashed box in the report (summary, motivation, roles, what you learned, testing, next steps, AI tools used), in your own words.
 
 ## G. Stage safety
 
@@ -65,6 +65,6 @@ The team asked to take the 3D mall out and put the effort into the app itself. I
 
 ## H. Deadlines
 
-- [ ] **[Team]** **The Supervising Adult registers the team at si.gov by December 18, 2026.**
-- [ ] **[Team]** Have the field-test data by early January.
-- [ ] **[Claude + Team]** Have the video, PDF and pitch page done about a week before the submission deadline. Check that date in the official 2027 rules.
+- [ ] **[Team]** **The Team Leader registers the team at si.gov, with signed parental consent forms uploaded, by December 18, 2026, 5:00 pm ET.**
+- [ ] **[Team]** Field-test data by December 18.
+- [ ] **[Team]** **PDF and video link uploaded by December 23, 2026, 5:00 pm ET** (2027 Guidebook). See the day-by-day plan in CHALLENGE.md.

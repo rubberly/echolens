@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EchoLens: project report (print to PDF)</title>
+<title>EchoLens: 2027 submission template (print to PDF)</title>
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="pitch.css">
 <style>
-/* A letter-size report to print as the submission PDF: at most 10 pages, nothing under 12 point. */
+/* A letter-size report to print as the submission PDF: a title page plus at most 10 pages, nothing under 12 point. */
 @page { size: letter; margin: 0.7in; }
 body.report { display: block; overflow: auto; height: auto; background: #e9e5dc; color: #1b1916; font-size: 12.5pt; }
 .page { width: 8.5in; min-height: 11in; margin: 18px auto; background: #fff; padding: 0.7in; box-shadow: 0 4px 18px rgb(0 0 0 / .15); }
@@ -24,7 +24,7 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
 .report .write b { color: #6b4e00; }
 .report table { width: 100%; border-collapse: collapse; }
 .report th, .report td { border-bottom: 1px solid #d4ccbb; padding: 5pt 6pt; text-align: left; vertical-align: top; }
-.report .diagram { width: 100%; max-height: 3.4in; object-fit: contain; border-radius: 8px; }
+.report .diagram { width: 100%; max-height: 3in; object-fit: contain; border-radius: 8px; }
 .report .qrs img { width: 1.3in; height: 1.3in; border: 1px solid #d4ccbb; }
 .report .qrs span { font-size: 12pt; color: #1b1916; }
 .report a { color: #6b4e00; }
@@ -40,144 +40,284 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
 .report .data-table summary { color: #6b4e00; }
 .report .placeholder { border-color: #b0a890; color: #5f5a50; }
 .toolbar { position: sticky; top: 0; z-index: 3; background: #141311; color: #f2eee5; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 15px; }
-.toolbar button { min-height: 40px; }
+.toolbar button, .toolbar select { min-height: 40px; }
+.toolbar select { background: #262420; color: #f2eee5; border: 1px solid #5f5a50; border-radius: 6px; padding: 0 8px; font-size: 15px; }
+.page[hidden] { display: none; }
+.report td.write-cell { border: 2px dashed #b0a890; background: #faf8f2; height: 0.75in; }
+.report .refs li { margin-bottom: 3pt; }
+.report table.field td { padding: 2pt 6pt; }
+.flowchart { display: grid; grid-template-columns: 1fr auto 1.25fr auto 1fr; gap: 4pt; align-items: stretch; margin: 6pt 0 8pt; }
+.fc-col { border: 1.5px solid #1b1916; border-radius: 6px; padding: 6pt 7pt; }
+.fc-ai { border-color: #8a6500; background: #fbf5df; }
+.report .fc-h { font-weight: 700; margin: 0 0 4pt; color: #6b4e00; }
+.report .fc-b { margin: 0 0 4pt; line-height: 1.3; }
+.report .fc-arrow { align-self: center; margin: 0; font-size: 18pt; color: #8a6500; }
+.report .qrs { display: flex; gap: 14pt; margin: 8pt 0; }
+.report .qrs a { display: flex; flex-direction: column; align-items: center; gap: 3pt; text-decoration: none; }
+.title-page .cover-shots img { height: 2.3in; }
 @media print { body.report { background: #fff; } .page { margin: 0; box-shadow: none; padding: 0; min-height: 0; page-break-after: always; width: auto; } .toolbar { display: none; } .report details { display: none; } }
 </style>
 </head>
 <body class="report" data-theme="light">
 <div class="toolbar">
-  <span>Template for the submission PDF. Write the dashed boxes yourselves, then print and choose "Save as PDF". Rules from last year: 10 pages at most, 50 MB, 12-point type or larger.</span>
+  <span>Template for the 2027 submission PDF (rules posted October 2026). Write the dashed boxes yourselves, then print and choose "Save as PDF". Limits: a title page plus 10 pages, 30 MB, 12-point type or larger. Due <b>December 23, 2026, 5:00 pm ET</b>.</span>
+  <label>Track <select id="trackSel"><option value="standard">Standard</option><option value="trailblazer">Trailblazer</option></select></label>
   <button class="primary" onclick="print()">Print / save as PDF</button>
 </div>
 
-<section class="page">
-  <p class="crit">Presidential SI Challenge · Track II (Technical / implementation)</p>
+<section class="page title-page">
+  <p class="crit">2027 Presidential SI Challenge · High school · <span class="track-name">Standard</span> track</p>
   <h1>EchoLens</h1>
-  <p style="font-size:18pt">See every voice in the room: caption glasses and an app for deaf and hard-of-hearing people.</p>
-  <div class="write"><b>Team:</b> [names, grades, school, town] · <b>Supervising Adult:</b> [name, role]</div>
+  <p style="font-size:18pt">Caption glasses and a phone app that turn the voices and sounds around deaf and hard-of-hearing people into words and alerts they can see and feel.</p>
+  <h3>Team members</h3>
+  <div class="write"><b>For each student:</b> name, school (or homeschool), grade. <b>Team Leader:</b> name, and their school or community group.</div>
+  <h3>Video (4 minutes, opens with no password)</h3>
+  <div class="write"><b>Link:</b> [paste the video link here, then open it on another computer while signed out to check it plays]</div>
   <div class="cover-shots">
     <img src="media/screen-link.jpg" alt="Linked phones: every line has the speaker's name">
     <img src="media/screen-recap.jpg" alt="Catch me up: what you were asked, plans, main points">
-    <img src="media/screen-private.jpg" alt="Private captions on the phone">
+    <img src="media/screen-911.jpg" alt="An urgent alert with a Text 911 button">
   </div>
-  <h3>Try it (no account, any browser)</h3>
   <div class="qrs">
-    <a href="https://rubberly.github.io/echolens/pitch.html"><img src="media/qr-pitch.svg" alt="QR code: project page"><span>Project page</span></a>
     <a href="https://rubberly.github.io/echolens/?demo=1"><img src="media/qr-demo.svg" alt="QR code: 20-second demo"><span>20-second demo</span></a>
     <a href="https://rubberly.github.io/echolens/"><img src="media/qr-app.svg" alt="QR code: the app"><span>The app</span></a>
+    <a href="https://rubberly.github.io/echolens/pitch.html"><img src="media/qr-pitch.svg" alt="QR code: project page"><span>Project page</span></a>
   </div>
-  <ul>
-    <li>Video (4 minutes): <span class="write" style="display:inline-block;padding:2pt 8pt">[link]</span></li>
-    <li>Project page: <a href="https://rubberly.github.io/echolens/pitch.html">rubberly.github.io/echolens/pitch.html</a></li>
-    <li>App: <a href="https://rubberly.github.io/echolens/">rubberly.github.io/echolens</a> · Field test: <a href="https://rubberly.github.io/echolens/test.html">/test.html</a> · Speech practice: <a href="https://rubberly.github.io/echolens/speak.html">/speak.html</a></li>
-    <li>Code: <a href="https://github.com/rubberly/echolens">github.com/rubberly/echolens</a></li>
-  </ul>
+  <p>App: <a href="https://rubberly.github.io/echolens/">rubberly.github.io/echolens</a> · Code: <a href="https://github.com/rubberly/echolens">github.com/rubberly/echolens</a></p>
 </section>
 
 <section class="page">
-  <h2>1. The problem and who it affects</h2>
-  <p class="crit">Scored: problem identification and impact (10 points)</p>
-  <p>The World Health Organization estimates that over 430 million people need rehabilitation for disabling hearing loss, and that this could rise to over 700 million by 2050. In a busy place a deaf person can't tell what was said, who said it, or where a sound came from, and at night nothing makes sure they wake for a fire alarm.</p>
-  <div class="write"><b>Write this yourselves:</b> the problem in your community. Local numbers (your town, county or state), the school program or Deaf organization you talked to, and what a deaf or hard-of-hearing person told you. Why your team cares.</div>
-  <h2 style="margin-top:18pt">2. Why it matters now</h2>
-  <p class="crit">Scored: relevance to the President and his Administration (10 points, first tie-break)</p>
-  <div class="write"><b>Write this yourselves:</b> read the September 29, 2026 executive order "Inaugurating the Era of Super Intelligence" and the Challenge announcement, then explain the connection in your own words.</div>
+  <h2>1. Summary</h2>
+  <p class="crit">One page at most. The rules ask: the project's goal and why it matters; who is affected and how; how SI can help; which SI methods and tools; how they would be used; and how the project deepened your understanding of SI and its responsible use.</p>
+  <div class="write" style="min-height:7.6in"><b>Write this yourselves.</b> Write it last, once the other sections are done. Numbers you can use are in sections 2 and 6; keep each one with its limits (for example, the 93% came from computer voices, not real people).</div>
 </section>
 
 <section class="page">
-  <h2>3. What we built and how it works</h2>
-  <p class="crit">Scored: technical implementation (20 points, second tie-break)</p>
-  <img class="diagram" src="media/diagram.svg" alt="How EchoLens works: hear, understand on the phone, tell you">
-  <div class="write"><b>Write this yourselves:</b> in a few sentences, how each part works and why you chose it. Add a photo of the 3D-printed glasses.</div>
-  <h3>Features built for classrooms, groups and Deaf life</h3>
-  <ul>
-    <li><b>Private captions:</b> speech becomes words on the phone, never sent anywhere, and works offline.</li>
-    <li><b>Link phones:</b> a phone near each speaker; lines arrive with names, typed replies go back.</li>
-    <li><b>Catch me up:</b> questions to you, plans and times, and main points, from the captions.</li>
-    <li><b>For Deaf life:</b> English idioms explained for sign-language users, captions for videos and calls, Text 911 on urgent alerts.</li>
-  </ul>
-</section>
-
-<section class="page">
-  <h2>3. What we built (continued): the parts</h2>
-  <p class="crit">Scored: technical implementation</p>
-  <h3>The AI parts</h3>
+  <h2>2. The Objective</h2>
+  <p class="crit">Scored: objective definition and relevance (10 points). The rules ask who is impacted, your motivation, and the evidence of need.</p>
+  <h3>Evidence of need</h3>
   <table>
-    <thead><tr><th>Part</th><th>What it is</th><th>Runs</th></tr></thead>
     <tbody>
-      <tr><td>Private captions</td><td>Whisper speech model (base on a graphics chip, tiny otherwise), ONNX Runtime in the browser</td><td>Phone</td></tr>
-      <tr><td>Speech to text (default)</td><td>The browser's speech service</td><td>Online</td></tr>
-      <tr><td>Catch me up</td><td>Ranks lines by recurring words; finds questions to you, dates and things to bring</td><td>Phone</td></tr>
-      <tr><td>Link phones</td><td>Direct encrypted connection between phones (WebRTC); not AI</td><td>Phones</td></tr>
-      <tr><td>Sound AI</td><td>YAMNet neural network (AudioSet, 521 sound types), through MediaPipe</td><td>Phone</td></tr>
-      <tr><td>Sound types</td><td>Softmax classifier on YAMNet's 521 scores (transfer learning), trained on generated sounds and voices, no recordings of people</td><td>Phone</td></tr>
-      <tr><td>Train my home</td><td>The same classifier trained on each home's sounds, recorded or learned automatically in a few minutes</td><td>Phone</td></tr>
-      <tr><td>Captions for files and calls</td><td>Whisper on a recording, a video file, or a computer's shared sound</td><td>Phone / computer</td></tr>
-      <tr><td>Direction</td><td>GCC-PHAT time differences between four glasses microphones</td><td>Phone</td></tr>
-      <tr><td>Voice prints</td><td>Pitch and brightness tell voices apart</td><td>Phone</td></tr>
-      <tr><td>Face landmarks</td><td>MediaPipe Face Landmarker (52 face movements) for speech practice</td><td>Phone</td></tr>
+      <tr><td><b>Over 430 million</b></td><td>people worldwide need rehabilitation for disabling hearing loss; over 700 million by 2050 (World Health Organization)</td></tr>
+      <tr><td><b>About 15%</b></td><td>of American adults (37.5 million) report some trouble hearing (NIDCD)</td></tr>
+      <tr><td><b>2 to 3 in 1,000</b></td><td>children in the US are born with a detectable hearing loss, and more than 90% of deaf children are born to hearing parents (NIDCD)</td></tr>
+      <tr><td><b>381,099</b></td><td>people in Illinois (3.0%) have hearing difficulty, including <b>22,073</b> in DuPage County (2.4%) (American Community Survey 2023, table S1810)</td></tr>
+      <tr><td><b>60 to 70%</b></td><td>is how accurate automatic captions often are, so the National Deaf Center does not recommend them alone for classrooms</td></tr>
+    </tbody>
+  </table>
+  <p class="crit" style="margin-top:6pt">Check the local numbers on data.census.gov (table S1810 for your county) and change them if your team lives somewhere else.</p>
+  <div class="write"><b>Write this yourselves:</b> who is impacted in your community (a school program for deaf and hard-of-hearing students, a Deaf organization, a family you know), what a deaf or hard-of-hearing person told you, and why your team took this on.</div>
+</section>
+
+<section class="page">
+  <h2>3. The Solution</h2>
+  <p class="crit">Scored: SI solution (20 points, second tie-break) and originality (10 points, first tie-break)</p>
+  <div class="flowchart" role="img" aria-label="How EchoLens works: hear, understand with AI on the phone, tell you">
+    <div class="fc-col"><p class="fc-h">1. Hear</p>
+      <p class="fc-b"><b>Glasses:</b> 4 microphones, front and back of each side</p>
+      <p class="fc-b"><b>Or the phone's</b> own microphone</p>
+      <p class="fc-b"><b>Front camera,</b> for speech practice only</p></div>
+    <p class="fc-arrow" aria-hidden="true">&rarr;</p>
+    <div class="fc-col fc-ai"><p class="fc-h">2. Understand: AI on the phone</p>
+      <p class="fc-b"><b>Whisper:</b> speech to text</p>
+      <p class="fc-b"><b>YAMNet:</b> 521 sounds, plus a layer trained for alerts and your home</p>
+      <p class="fc-b"><b>GCC-PHAT:</b> direction &middot; <b>voice prints:</b> who</p></div>
+    <p class="fc-arrow" aria-hidden="true">&rarr;</p>
+    <div class="fc-col"><p class="fc-h">3. Tell you</p>
+      <p class="fc-b"><b>Captions</b> with who and where</p>
+      <p class="fc-b"><b>Alerts:</b> buzz, flash, arrow, watch, Text 911</p>
+      <p class="fc-b"><b>Night guard</b> and speech feedback</p></div>
+  </div>
+  <p><b>What it does:</b> live captions with who said it and, with the glasses, from which direction; sound alerts that buzz, flash and reach a watch, with "Text 911" on urgent ones; linked phones, one near each speaker; private captions that never leave the phone; catch me up, Train my home, night guard, sign language help, captions for videos and calls, and speech practice.</p>
+  <h3>Other solutions, and where they fall short</h3>
+  <table>
+    <thead><tr><th>Option</th><th>Strength</th><th>Gap EchoLens works on</th></tr></thead>
+    <tbody>
+      <tr><td>Interpreters and live captioners (CART)</td><td>The most accurate</td><td>Booked ahead and paid for; not there for a hallway, a store or the middle of the night</td></tr>
+      <tr><td>Caption apps on one phone</td><td>Free and quick</td><td>Struggle at a distance and in crowds; usually can't say who is talking or show sounds</td></tr>
+      <tr><td>Flashing doorbells, strobe alarms, bed shakers</td><td>Reliable, made for safety</td><td>One sound each, at home only (EchoLens adds to these and never replaces a smoke alarm)</td></tr>
+      <tr><td>Lip-reading</td><td>Needs no device</td><td>Much of speech can't be seen on the lips, and it fails once a speaker turns away</td></tr>
     </tbody>
   </table>
 </section>
 
 <section class="page">
-  <h2>4. Testing and accuracy</h2>
-  <p class="crit">Scored: use of AI and validation (15 points)</p>
-  <div id="reportResults"></div>
-  <p>Automated tests: 74 unit tests of the logic and 299 browser checks of every screen in real Chrome, including WCAG AA accessibility checks. Accuracy lab (50 recordings, 5 voices, 3 rooms): private captions got 93% of words right (quiet 99%, fan noise 97%, other people talking 83%). Sound alerts: the sound training, made only from generated sounds, caught 8 of 12 separate test alarms, doorbells and sirens (built-in rules alone: 3), with no extra false alerts. All of these use computer voices and made-up sounds; the field test with real people is the real measure.</p>
-  <div class="write"><b>Write this yourselves:</b> who tested (how many, deaf or hard-of-hearing or hearing), where, what worked, what didn't, and what you changed because of it.</div>
+  <h2>3. The Solution (continued): the SI tools</h2>
+  <table>
+    <thead><tr><th>Part</th><th>SI method or tool</th><th>Runs on</th></tr></thead>
+    <tbody>
+      <tr><td>Private captions</td><td>Whisper speech recognition (base, or tiny on slower phones) through transformers.js and ONNX Runtime</td><td>Phone</td></tr>
+      <tr><td>Default captions</td><td>The browser's speech service (Google in Chrome, Apple in Safari)</td><td>Online</td></tr>
+      <tr><td>Sound alerts</td><td>YAMNet neural network (AudioSet, 521 sound types) through MediaPipe</td><td>Phone</td></tr>
+      <tr><td>Sound types</td><td>A classifier trained on YAMNet's outputs (transfer learning), using only generated sounds and voices</td><td>Phone</td></tr>
+      <tr><td>Train my home</td><td>The same classifier retrained on one home's own sounds in a few minutes</td><td>Phone</td></tr>
+      <tr><td>Catch me up</td><td>Finds questions to you, dates, times and things to bring; ranks the main points</td><td>Phone</td></tr>
+      <tr><td>Direction</td><td>GCC-PHAT time differences between four microphones on the glasses</td><td>Phone</td></tr>
+      <tr><td>Speech practice</td><td>MediaPipe Face Landmarker (52 face movements), loudness and pitch</td><td>Phone</td></tr>
+      <tr><td>Translation</td><td>Chrome's on-device Translator and Language Detector</td><td>Phone</td></tr>
+    </tbody>
+  </table>
+  <div class="write"><b>Write this yourselves:</b> why this is the best solution, how using SI makes it better than the options in the table on the next page, and what is creative about it. Add a photo of the 3D-printed glasses.</div>
 </section>
 
 <section class="page">
-  <h2>5. How we built it</h2>
-  <p class="crit">Scored: process and development (15 points)</p>
+  <h2>4. Safety</h2>
+  <p class="crit">Scored: safety (10 points). The rules ask how the team made sure users' physical and emotional safety and the security of all data.</p>
+  <h3>Data security</h3>
+  <ul>
+    <li>No conversation is recorded or kept unless the user turns saving on, and then it stays on the device.</li>
+    <li>Sound alerts and private captions run on the phone; with private captions on, no audio leaves it.</li>
+    <li>Linked phones connect directly and encrypted, with no accounts and nothing kept on a server.</li>
+    <li>The training lab is locked with a password stored only as a salted hash (PBKDF2), never in the public code.</li>
+  </ul>
+  <h3>Physical safety</h3>
+  <ul>
+    <li>The app says it is not a smoke alarm: a web app can't listen while the phone is locked. It points users to strobe and bed-shaker smoke alarms, often installed free.</li>
+    <li>Urgent alerts keep buzzing until the user says they have seen them, and offer a text to 911 that says the user is Deaf and what was heard.</li>
+  </ul>
+  <h3>Emotional safety</h3>
+  <ul>
+    <li>Speaking is a choice: speech practice says it is not a speech therapist.</li>
+    <li>No signing avatar: Deaf organizations have warned against them, so EchoLens helps users reach a real interpreter instead.</li>
+    <li>Unsure words are marked, so users know when not to trust a caption. The fairness check reports the gap between voices.</li>
+  </ul>
+  <div class="write"><b>Write this yourselves:</b> how your team worked together on safety: who checked what, what you changed after a safety concern, and how testers gave consent.</div>
+</section>
+
+<section class="page">
+  <h2>5. Learning Achievements</h2>
+  <p class="crit">Scored: process and learning (15 points). The rules ask each member's role and what they learned, challenges and how you solved them, how the Team Leader helped, and the research you did.</p>
+  <table class="roles">
+    <thead><tr><th>Team member</th><th>Role and responsibilities</th><th>What they learned</th></tr></thead>
+    <tbody>
+      <tr><td class="write-cell">&nbsp;</td><td class="write-cell"></td><td class="write-cell"></td></tr>
+      <tr><td class="write-cell">&nbsp;</td><td class="write-cell"></td><td class="write-cell"></td></tr>
+      <tr><td class="write-cell">&nbsp;</td><td class="write-cell"></td><td class="write-cell"></td></tr>
+      <tr><td class="write-cell">&nbsp;</td><td class="write-cell"></td><td class="write-cell"></td></tr>
+    </tbody>
+  </table>
+  <div class="write"><b>Challenges and how you solved them</b> (pick three or four that really happened): a pasted training file broke the app; a computer voice scored 0% because Whisper repeated a phrase in a loop; smoke alarms got no training because steady sounds were thrown away; the website served empty files after one update; keeping the lab password safe on a public site.</div>
+  <div class="write"><b>How the Team Leader supported the team</b>, and <b>the research you did</b> (people you asked, papers and guides you read).</div>
+</section>
+
+<section class="page">
+  <h2>5. Learning Achievements (continued): checking the SI's accuracy</h2>
+  <p class="crit">Scored: use and validation of SI concepts (10 points). The rules ask how you tested the SI's outputs and how accurate they were.</p>
+  <h3>Accuracy lab: captions (50 sentences, 5 computer voices, 3 rooms)</h3>
+  <table>
+    <thead><tr><th>Words right</th><th>All</th><th>Quiet</th><th>Noise</th><th>Others talking</th><th>Voice gap</th><th>Delay</th></tr></thead>
+    <tbody>
+      <tr><td>Whisper base</td><td><b>93%</b></td><td>99%</td><td>97%</td><td>83%</td><td>12 pts</td><td>1.8 s</td></tr>
+      <tr><td>Whisper tiny</td><td>90%</td><td>97%</td><td>97%</td><td>75%</td><td>15 pts</td><td>3.6 s</td></tr>
+    </tbody>
+  </table>
+  <h3>Accuracy lab: sound alerts (12 test sounds never trained on, 6 other sounds)</h3>
+  <table>
+    <thead><tr><th></th><th>Caught</th><th>False alerts</th></tr></thead>
+    <tbody>
+      <tr><td>With the sound training</td><td><b>8 of 12</b> (sirens 4/4, doorbells 3/4, alarms 1/4)</td><td>1 of 6</td></tr>
+      <tr><td>Built-in rules only</td><td>3 of 12</td><td>1 of 6</td></tr>
+    </tbody>
+  </table>
+  <p>Also 74 unit tests and 299 browser checks, including accessibility (WCAG AA). <b>Limits:</b> computer voices and made-up sounds; smoke alarms are still weak. The field test with real people is the real measure.</p>
+  <h3>Field test with real people</h3>
+  <div id="reportResults"></div>
+  <div class="write"><b>Write this yourselves:</b> who tested (how many; deaf, hard-of-hearing or hearing), where, what worked, what didn't, and what you changed.</div>
+</section>
+
+<section class="page dev-page">
+  <h2>5. Learning Achievements (continued): how we built it</h2>
   <table>
     <thead><tr><th>Date</th><th>Milestone</th></tr></thead>
     <tbody>
-      <tr><td>Dec 8, 2026</td><td>First app: live captions, sound alerts, name alerts, replies</td></tr>
+      <tr><td>Dec 8, 2026</td><td>First app: live captions, sound alerts, name alerts, typed replies</td></tr>
       <tr><td>Dec 9</td><td>Lip-reading mode; training lab with transfer learning on YAMNet</td></tr>
-      <tr><td>Dec 11</td><td>Password-locked lab that sends training to every phone</td></tr>
-      <tr><td>Dec 12</td><td>Who is talking, urgent alerts, direction, night guard, watch, speech practice, field test</td></tr>
-      <tr><td>Dec 12</td><td>Private captions on the phone (Whisper), linked phones, catch me up</td></tr>
-      <tr><td>Dec 13</td><td>Accuracy lab and fairness check, translation, class notes, Spanish screens, 90 speech languages, Whisper base</td></tr>
-      <tr><td>Dec 14</td><td>Train my home (automatic in minutes), sound training from generated sounds, sign language help, Text 911, captions for videos and calls</td></tr>
+      <tr><td>Dec 11</td><td>Password-locked lab that shares training with every phone</td></tr>
+      <tr><td>Dec 12</td><td>Who is talking, urgent alerts, direction, night guard, watch, speech practice, field test page; private captions (Whisper), linked phones, catch me up</td></tr>
+      <tr><td>Dec 13</td><td>Accuracy lab and fairness check, translation, class notes, Spanish screens, 90 speech languages</td></tr>
+      <tr><td>Dec 14</td><td>Train my home, sound training from generated sounds, sign language help, Text 911, captions for videos and calls</td></tr>
+      <tr><td>Dec 15</td><td>Website and submission kit finished</td></tr>
     </tbody>
   </table>
-  <div class="write"><b>Write this yourselves:</b> three or four setbacks and what you changed. Ideas that really happened: a pasted training file broke the app, so we built automatic sending; keeping a key safe on a public site; first direction tests used identical sound at every microphone, which the code rightly rejected; a new button pushed the top bar off small phones.</div>
-  <h2 style="margin-top:16pt">6. What is new about it</h2>
-  <p class="crit">Scored: originality and creativity (10 points)</p>
-  <div class="write"><b>Write this yourselves:</b> in one or two sentences, what EchoLens does that other caption apps don't.</div>
+  <div class="write" style="min-height:3in"><b>Write this yourselves:</b> your planning steps, how you split the work, and screenshots of an early and a late version side by side.</div>
+</section>
+
+<section class="page novel-page" hidden>
+  <h2>Research Supporting the Novel Approach</h2>
+  <p class="crit">Trailblazer track only. The rules ask you to look at existing tools for similar problems and show evidence that your approach is original.</p>
+  <table>
+    <thead><tr><th>Existing tool</th><th>What it does</th><th>What EchoLens does differently</th></tr></thead>
+    <tbody>
+      <tr><td class="write-cell">&nbsp;</td><td class="write-cell"></td><td class="write-cell"></td></tr>
+      <tr><td class="write-cell">&nbsp;</td><td class="write-cell"></td><td class="write-cell"></td></tr>
+      <tr><td class="write-cell">&nbsp;</td><td class="write-cell"></td><td class="write-cell"></td></tr>
+      <tr><td class="write-cell">&nbsp;</td><td class="write-cell"></td><td class="write-cell"></td></tr>
+    </tbody>
+  </table>
+  <div class="write" style="min-height:3in"><b>Write this yourselves</b> after trying the tools: for example Google Live Transcribe, iPhone Live Captions, Ava, and home alert systems. Check each claim yourself, and cite where you found it.</div>
 </section>
 
 <section class="page">
-  <h2>7. Our story (at least 500 words)</h2>
-  <p class="crit">Scored: supporting narrative (10 points). Purpose, development journey, AI used, community impact, future plans.</p>
-  <div class="write" style="min-height:6in"><b>Write this yourselves</b>, in your own words. The rules ask for a team-authored narrative.</div>
-</section>
-
-<section class="page">
-  <h2>8. Sources and tools</h2>
-  <p class="crit">The rules ask you to cite every tool and source used for the project and this write-up.</p>
+  <h2>6. Next Steps</h2>
+  <p class="crit">The rules ask what you would add with three more weeks, what would change for the regional round, what it takes to make a fully deployable app, and what would prove it works.</p>
+  <h3>Ideas to choose from</h3>
   <ul>
-    <li>World Health Organization, deafness and hearing loss fact sheet</li>
-    <li>YAMNet sound classifier and the AudioSet dataset (Google)</li>
-    <li>MediaPipe Tasks: audio classifier and Face Landmarker (Google)</li>
-    <li>Web Speech API (speech to text in the browser)</li>
-    <li>Whisper (OpenAI) through transformers.js and ONNX Runtime Web (Hugging Face), for private captions</li>
-    <li>Trystero (direct phone-to-phone links), Onshape (glasses CAD), Bambu Studio (3D printing)</li>
-    <li>Chrome built-in AI: Translator and Language Detector APIs (on-device translation)</li>
-    <li>Windows text-to-speech voices (test recordings and the generated voices used for training)</li>
-    <li>ADA effective communication guidance (ada.gov), FCC Video Relay Service guide, Registry of Interpreters for the Deaf, ASL University (Lifeprint), American Red Cross Sound the Alarm, U.S. Fire Administration smoke alarm guidance</li>
+    <li>A field test in a real classroom with deaf and hard-of-hearing students, with consent, and changes based on what they say.</li>
+    <li>Better smoke-alarm catching (1 of 4 in the lab), trained on real alarm recordings.</li>
+    <li>Signed videos recorded by a Deaf signer for the help screens.</li>
+    <li>A native app so alerts work while the phone is locked.</li>
+    <li>The glasses: a working prototype with four microphones and a small display.</li>
   </ul>
-  <div class="write"><b>Add yourselves:</b> AI assistants used (for example Claude, an AI coding assistant, for writing code) and what you used them for; anything else you used.</div>
+  <div class="write" style="min-height:4in"><b>Write this yourselves:</b> your plan, in order, with what each step needs (people, parts, money, time).</div>
+</section>
+
+<section class="page">
+  <h2>7. References and Acknowledgements</h2>
+  <p class="crit">Cite every tool and source used for the project and for this document, including AI assistants.</p>
+  <ul class="refs">
+    <li>World Health Organization. Deafness and hearing loss (fact sheet). who.int</li>
+    <li>NIDCD. Quick statistics about hearing. nidcd.nih.gov/health/statistics/quick-statistics-hearing</li>
+    <li>U.S. Census Bureau. American Community Survey 2023 5-year, table S1810 (via disabilityexchange.org)</li>
+    <li>National Deaf Center. Auto captions and deaf students. nationaldeafcenter.org</li>
+    <li>Illinois Deaf and Hard of Hearing Commission. idhhc.illinois.gov</li>
+    <li>World Federation of the Deaf and WASLI. Statement on the use of signing avatars (2018). wfdeaf.org</li>
+    <li>Whisper (OpenAI); transformers.js and ONNX Runtime Web (Hugging Face, Microsoft)</li>
+    <li>YAMNet and AudioSet (Google); MediaPipe audio classifier and Face Landmarker (Google)</li>
+    <li>Web Speech API; Chrome Translator and Language Detector APIs; WebRTC via Trystero</li>
+    <li>Onshape (glasses CAD); Bambu Studio (3D printing); Windows text-to-speech voices (test recordings)</li>
+    <li>ADA effective communication guidance; FCC Video Relay Service guide; Registry of Interpreters for the Deaf; Lifeprint ASL University; American Red Cross Sound the Alarm; U.S. Fire Administration</li>
+  </ul>
+  <div class="write"><b>Add yourselves:</b> every AI assistant you used and what for (for example Claude, an AI coding assistant, for writing and testing code and drafting the tables in this document), anything else you used, and thanks to the people who helped.</div>
 </section>
 <script type="module">
-import { loadTrials, renderResults } from './results.js';
+import { loadTrials } from './results.js';
+import { summarizeField, SOUND_TYPES } from './core.js';
 const { trials } = await loadTrials();
 const box = document.getElementById('reportResults');
-if (trials.length) renderResults(box, trials);
-else box.innerHTML = '<p class="placeholder">Field test charts appear here once results are sent from the field test page (test.html).</p>';
+if (trials.length) {
+  // a compact table, so the page still prints on one sheet
+  const f = summarizeField(trials), testers = new Set(trials.map(t => t.tester)).size;
+  const cells = [['Testers', testers]];
+  if (f.caption.n) cells.push(['Words right', `${f.caption.accuracy}% (${f.caption.n} sentences)`]);
+  for (const c of Object.values(f.caption.byCond)) cells.push([`Words right: ${c.label}`, `${c.accuracy}%`]);
+  for (const [id, b] of Object.entries(f.sound.byTarget)) cells.push([`Caught: ${SOUND_TYPES[id].title}`, `${b.hits} of ${b.n}`]);
+  if (f.sound.quietTrials) cells.push(['False alerts', `${f.sound.falseAlerts} in ${f.sound.quietTrials} quiet trials`]);
+  if (f.feedback.n) cells.push(['Usefulness', `${f.feedback.rating}/5 (${f.feedback.n} testers)`]);
+  const c = cells.slice(0, 10), rows = [];
+  for (let i = 0; i < c.length; i += 2) rows.push(c.slice(i, i + 2).map(([k, v]) => `<td>${k}</td><td><b>${v}</b></td>`).join(''));
+  box.innerHTML = '<table class="field"><tbody>' + rows.map(r => `<tr>${r}</tr>`).join('') + '</tbody></table>';
+} else box.innerHTML = '<p class="placeholder">The field test numbers appear here once results are sent from the field test page (test.html).</p>';
 window.__report = { trials: trials.length };
+const sel = document.getElementById('trackSel');
+const setTrack = (t) => {
+  document.querySelector('.novel-page').hidden = t !== 'trailblazer';
+  document.querySelector('.dev-page').hidden = t === 'trailblazer';
+  document.querySelector('.track-name').textContent = t === 'trailblazer' ? 'Trailblazer' : 'Standard';
+  try { localStorage.setItem('echolens.report.track', t); } catch {}
+};
+sel.value = (() => { try { return localStorage.getItem('echolens.report.track') || 'standard'; } catch { return 'standard'; } })();
+setTrack(sel.value);
+sel.addEventListener('change', () => setTrack(sel.value));
 </script>
 </body>
 </html>

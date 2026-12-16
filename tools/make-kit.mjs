@@ -29,6 +29,7 @@ await pdf('report.html', '01-Report-template.pdf');
 await pdf('slides.html', '02-Slides.pdf', { width: 1600, height: 900 });
 await pdf('pitch.html', '03-Project-page.pdf', { pdf: { format: 'Letter', margin: { top: '0.5in', bottom: '0.5in', left: '0.4in', right: '0.4in' } } },
   async p => { await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); } window.scrollTo(0, 0); }); await sleep(1500); });
+await pdf('docs/tester-consent.html', '08-Tester-permission-form.pdf', { pdf: { format: 'Letter' } });
 await pdf('qa.html', '04-Judge-questions.pdf', { pdf: { format: 'Letter', margin: { top: '0.5in', bottom: '0.5in', left: '0.5in', right: '0.5in' } } },
   async p => { await p.evaluate(() => { const d = document.querySelector('details'); if (d) d.open = true; }); });
 
