@@ -8,7 +8,7 @@ const clock = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minut
 export function notesFileName(at = Date.now()) {
   const d = new Date(at);
   const p = n => String(n).padStart(2, '0');
-  return `EchoLens notes ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}.html`;
+  return `Sightline notes ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}.html`;
 }
 
 // lines: transcript lines; r: recap(lines); who(line) → a name or null
@@ -46,7 +46,7 @@ ${block('Dates, times and things to bring', r.plans, 'q')}
 ${block('Main points', r.points, '')}` : '<p>Nothing was said.</p>'}
 <h2>Everything that was said</h2>
 <div class="all">${talk.map(lineRow).join('\n')}</div>
-<footer>Written by EchoLens from live captions, on the phone. Captions can get words wrong: check anything important.</footer>
+<footer>Written by Sightline from live captions, on the phone. Captions can get words wrong: check anything important.</footer>
 </body></html>`;
 }
 

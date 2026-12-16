@@ -1,6 +1,6 @@
 {
-  "name": "EchoLens: live captions and sound alerts",
-  "short_name": "EchoLens",
+  "name": "Sightline: live captions and sound alerts",
+  "short_name": "Sightline",
   "description": "Live captions of the people around you, sounds written in like TV captions, and alerts for the door, alarms and your name.",
   "start_url": "./",
   "scope": "./",

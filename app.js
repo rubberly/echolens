@@ -310,7 +310,7 @@ function heardWords() {
   $('unclear').hidden = true;
 }
 
-// The demo uses "Alex" if you haven't told EchoLens your name.
+// The demo uses "Alex" if you haven't told Sightline your name.
 function activeNames() { return state.demo && !S.names.length ? ['Alex'] : S.names; }
 
 function checkName(text) {
@@ -485,7 +485,7 @@ async function getMic() {
   return navigator.mediaDevices.getUserMedia({
     // automatic gain would even out loud and quiet voices, so it's off when the app needs to tell them apart
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: !(S.voiceFeel || S.voiceTone || S.voices || state.lipMode),
-      // the EchoLens glasses give 2 or 4 microphones (left and right arm), which tell where a sound came from
+      // the Sightline glasses give 2 or 4 microphones (left and right arm), which tell where a sound came from
       channelCount: S.direction ? { ideal: 4 } : 1 },
   });
 }
@@ -561,7 +561,7 @@ function renderDirectionNote() {
   if (!S.direction) { n.textContent = ''; return; }
   n.textContent = state.micChannels >= 2
     ? `Using ${state.micChannels} microphones. Alerts and voices show which side they came from${state.micChannels >= 4 ? ', and front or behind' : ''}.`
-    : 'Needs EchoLens glasses or another microphone with a left and right side (plugged in by USB-C or Bluetooth). This phone gives one microphone, so no direction yet.';
+    : 'Needs Sightline glasses or another microphone with a left and right side (plugged in by USB-C or Bluetooth). This phone gives one microphone, so no direction yet.';
 }
 
 function stopAudio() {
@@ -765,9 +765,9 @@ async function loadClassifier() {
     });
     state.classifierState = 'ready';
   } catch (err) {
-    console.warn('EchoLens: sound model unavailable', err);
+    console.warn('Sightline: sound model unavailable', err);
     state.classifierState = 'failed';
-    notice('Sound alerts couldn\'t download. For now you\'ll only get alerts for loud noises. EchoLens tries again next time you\'re online.');
+    notice('Sound alerts couldn\'t download. For now you\'ll only get alerts for loud noises. Sightline tries again next time you\'re online.');
   }
   renderWatch();
 }
@@ -777,7 +777,7 @@ async function startListening() {
   if (state.listening) return;
   if (state.demo) stopDemo(false);
   if (!window.isSecureContext) {
-    notice('The microphone only works on a secure (https) page. Open EchoLens from its https:// address.', { sticky: true });
+    notice('The microphone only works on a secure (https) page. Open Sightline from its https:// address.', { sticky: true });
     return;
   }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -861,7 +861,7 @@ async function notifyWatch(title, body, level, vibrate, type) {
   } catch { /* some browsers only allow notifications from an installed app */ }
 }
 async function askNotify() {
-  if (!('Notification' in window)) { $('notifyNote').textContent = 'This browser can\'t show notifications. On iPhone, add EchoLens to the Home Screen first (Share → Add to Home Screen).'; return false; }
+  if (!('Notification' in window)) { $('notifyNote').textContent = 'This browser can\'t show notifications. On iPhone, add Sightline to the Home Screen first (Share → Add to Home Screen).'; return false; }
   if (Notification.permission === 'granted') return true;
   if (Notification.permission === 'denied') { $('notifyNote').textContent = 'Notifications are blocked for this site. Allow them in the browser\'s site settings.'; return false; }
   return (await Notification.requestPermission()) === 'granted';
@@ -927,7 +927,7 @@ function nightAlarm(type, def, dw) {
     if (st >= 2 && S.torch) blinkTorch(6);
     if (st === 3) {
       $('nightHelp').hidden = !help;
-      $('nightStage').textContent = help ? `Nobody has answered for a minute. Tap to text ${S.helpName || 'your help contact'}.` : 'Nobody has answered for a minute. Add a help contact in Settings so EchoLens can offer to text them.';
+      $('nightStage').textContent = help ? `Nobody has answered for a minute. Tap to text ${S.helpName || 'your help contact'}.` : 'Nobody has answered for a minute. Add a help contact in Settings so Sightline can offer to text them.';
       if (!state.nightAsked) { state.nightAsked = true; notifyWatch('Still not answered', `${def.title}: wake up and check`, 'urgent', [1500, 300, 1500], 'night-help'); }
     }
     nightTimers.push(setTimeout(stage, st >= 2 ? 2500 : 5000));
@@ -1056,7 +1056,7 @@ $('welcomeTestBuzz').addEventListener('click', () => {
   buzz(SOUND_TYPES.name.vibrate);
   $('welcomeBuzzNote').textContent = canVibrate
     ? 'Three quick taps means your name. If you felt nothing, check that vibration is on in your phone\'s settings.'
-    : 'This browser can\'t vibrate (iPhones don\'t allow it), so EchoLens flashes the screen instead.';
+    : 'This browser can\'t vibrate (iPhones don\'t allow it), so Sightline flashes the screen instead.';
   flashScreen('attention');
 });
 
@@ -1083,7 +1083,7 @@ function openSettings() {
   renderTypeList();
   syncFeelPick();
   syncEnginePick();
-  $('eraseAll').textContent = 'Erase everything EchoLens saved';
+  $('eraseAll').textContent = 'Erase everything Sightline saved';
   eraseArmed = false;
   open($('settings'));
 }
@@ -1253,7 +1253,7 @@ bindToggle('optVoiceTone', 'voiceTone', () => { voiceSettingChanged(); rerenderL
 bindToggle('optVoices', 'voices', () => { voiceSettingChanged(); rerenderLines(); });
 bindToggle('optNotify', 'notify', async () => {
   if (S.notify && !(await askNotify())) { S.notify = false; $('optNotify').checked = false; save(); }
-  else if (S.notify) notifyWatch('Alerts on your watch are on', 'This is how EchoLens alerts will look.', 'info', [200], 'test');
+  else if (S.notify) notifyWatch('Alerts on your watch are on', 'This is how Sightline alerts will look.', 'info', [200], 'test');
 });
 bindToggle('optDirection', 'direction', () => { renderDirectionNote(); voiceSettingChanged(); rerenderLines(); });
 bindToggle('optSwapSides', 'swapSides', rerenderLines);
@@ -1287,7 +1287,7 @@ $('namesInput').addEventListener('change', (e) => { S.names = parseNames(e.targe
 $('replayWelcome').addEventListener('click', () => { close($('settings')); showStep(0); open($('welcome')); });
 $('homeBtn').addEventListener('click', () => { showStep(0); open($('welcome')); document.querySelector('#welcome .steps').scrollTop = 0; });
 
-// ---------- Training, inside the app: tap the EchoLens logo 10 times ----------
+// ---------- Training, inside the app: tap the Sightline logo 10 times ----------
 // A small box asks for the lab password (the same lock as lab.html: it opens the site key with AES-GCM).
 // The lab then opens here, and what it trains is switched on in this app at once (no export, no copy).
 const logoTaps = [];
@@ -1307,7 +1307,7 @@ async function openTrainingDoor() {
   const lock = await loadLock();
   if ((lock && isTrusted(lock)) || (!lock && sessionStorage.getItem('echolens.lab.unlock'))) { openTraining(); return; }
   $('trainPass').value = '';
-  $('trainGateNote').textContent = 'For the EchoLens team. What you train is used by this app straight away.';
+  $('trainGateNote').textContent = 'For the Sightline team. What you train is used by this app straight away.';
   open($('trainGate'));
   $('trainPass').focus();
 }
@@ -1357,7 +1357,7 @@ $('eraseAll').addEventListener('click', () => {
   S.onboarded = true; save();
   clearScreen();
   applyLook(); close($('settings')); renderWatch();
-  notice('Everything EchoLens saved is erased.', { tone: 'ok' });
+  notice('Everything Sightline saved is erased.', { tone: 'ok' });
 });
 
 // Clear the caption screen (two taps, so it can't happen by accident)
@@ -1535,7 +1535,7 @@ function openLip() {
   $('lipRing').className = '';
   $('lipState').textContent = canVibrate ? 'Waiting for someone to talk' : 'Waiting for someone to talk. This phone can\'t vibrate, so watch the circle at the edge of your view.';
   $('lipModelNote').hidden = !voiceModel;
-  if (voiceModel) $('lipModelNote').textContent = `Using ${voiceModelSource === 'yours' ? 'your training on this phone' : 'EchoLens\'s trained sound types'}: ${voiceModel.classes.length} types of sound, buzzing only for Talking.${trainedSummary()}`;
+  if (voiceModel) $('lipModelNote').textContent = `Using ${voiceModelSource === 'yours' ? 'your training on this phone' : 'Sightline\'s trained sound types'}: ${voiceModel.classes.length} types of sound, buzzing only for Talking.${trainedSummary()}`;
   lipTally();
   open($('lip'));
   renderLip();
@@ -1588,7 +1588,7 @@ function renderHistory() {
   if (!all.length) {
     list.appendChild(el('p', 'hint', S.saveHistory
       ? 'Nothing saved yet. Conversations appear here after you pause.'
-      : 'EchoLens isn\'t saving conversations. To keep them on this phone, turn on "Save conversations" in Settings.'));
+      : 'Sightline isn\'t saving conversations. To keep them on this phone, turn on "Save conversations" in Settings.'));
   }
   for (const h of all) {
     const card = el('div', 'hist-item');
@@ -1603,7 +1603,7 @@ function renderHistory() {
     mk('Download', () => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([h.text], { type: 'text/plain' }));
-      a.download = `EchoLens ${new Date(h.start).toISOString().slice(0, 16).replace('T', ' ').replace(':', '-')}.txt`;
+      a.download = `Sightline ${new Date(h.start).toISOString().slice(0, 16).replace('T', ' ').replace(':', '-')}.txt`;
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
     let armed = false;
@@ -1838,7 +1838,7 @@ function renderLink() {
   $('linkTraining').hidden = !(on && localModel && room.peers.size);
   if (on) {
     $('linkShowCode').textContent = room.code.replace(/(...)(...)/, '$1 $2');
-    $('linkHow').textContent = 'On the other phones: open EchoLens, tap Link, type this code. Or share the link.';
+    $('linkHow').textContent = 'On the other phones: open Sightline, tap Link, type this code. Or share the link.';
     $('linkPeers').textContent = room.peers.size ? `Linked with ${room.names.join(', ')}.` : 'Waiting for other phones…';
   }
   $('linkNote').textContent = room.state === 'joining' ? 'Linking…' : room.state === 'failed' ? room.error : '';
@@ -1862,7 +1862,7 @@ $('linkShare').addEventListener('click', async () => {
   const url = new URL(location.href); url.search = ''; url.hash = ''; url.searchParams.set('room', room.code);
   const t = new URLSearchParams(location.search).get('linkTransport'); if (t) url.searchParams.set('linkTransport', t);
   try {
-    if (navigator.share) await navigator.share({ title: 'EchoLens room', text: `Join my EchoLens room: ${room.code}`, url: url.href });
+    if (navigator.share) await navigator.share({ title: 'Sightline room', text: `Join my Sightline room: ${room.code}`, url: url.href });
     else { await navigator.clipboard.writeText(url.href); $('linkNote').textContent = 'Link copied.'; }
   } catch { /* closed the share sheet */ }
 });
@@ -1919,7 +1919,7 @@ function homeTrainNow() {
   loadHomeModel();
   if (state.audio) loadClassifier();
   renderHomeTrain();
-  $('htResult').textContent = `Trained. This phone now knows: ${m.classes.filter(c => c !== QUIET).join(', ')}. It's on: test it by making the sound while EchoLens listens.`;
+  $('htResult').textContent = `Trained. This phone now knows: ${m.classes.filter(c => c !== QUIET).join(', ')}. It's on: test it by making the sound while Sightline listens.`;
   return m;
 }
 // Automatic: only after the person presses "Yes, listen and train my home"; Stop ends it early
@@ -2001,7 +2001,7 @@ $('htUndo').addEventListener('click', () => {
   homeRecs = []; saveRecs(homeRecs);
   try { localStorage.removeItem(HOME_KEY); } catch { /* nothing to remove */ }
   loadHomeModel(); renderHomeTrain();
-  $('htNote').textContent = 'Erased. EchoLens uses its built-in sounds again.';
+  $('htNote').textContent = 'Erased. Sightline uses its built-in sounds again.';
 });
 renderHomeTrain();
 
@@ -2014,11 +2014,11 @@ document.addEventListener('visibilitychange', () => {
   if (!state.night) return;
   if (document.hidden) {
     nightHiddenAt = Date.now();
-    notifyWatch('Night guard paused', 'EchoLens can\'t listen while it\'s in the background or the phone is locked. Open it again to keep listening.', 'attention', [200, 100, 200], 'night-paused');
+    notifyWatch('Night guard paused', 'Sightline can\'t listen while it\'s in the background or the phone is locked. Open it again to keep listening.', 'attention', [200, 100, 200], 'night-paused');
   } else if (nightHiddenAt) {
     const min = Math.round((Date.now() - nightHiddenAt) / 60000);
     nightHiddenAt = 0;
-    $('nightMicNote').textContent = min >= 1 ? `Night guard couldn't listen for ${min} minute${min === 1 ? '' : 's'} while EchoLens was in the background. It's listening again.` : 'Night guard is listening again.';
+    $('nightMicNote').textContent = min >= 1 ? `Night guard couldn't listen for ${min} minute${min === 1 ? '' : 's'} while Sightline was in the background. It's listening again.` : 'Night guard is listening again.';
   }
 });
 

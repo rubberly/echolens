@@ -1,5 +1,5 @@
 // Small interactive animations for the home page and the pitch page. Each one shows a part of
-// EchoLens rather than decorating: the headline captions itself, clicks become [sounds] on the
+// Sightline rather than decorating: the headline captions itself, clicks become [sounds] on the
 // phone, each feature has a moving picture, the steps fill as you scroll, and a switch shows where
 // speech goes. Nothing moves for people who ask for reduced motion.
 

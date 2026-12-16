@@ -1,6 +1,6 @@
 """Checks a submission PDF against the 2027 Presidential SI Challenge limits.
 
-    python tools/check-pdf.py EchoLens.pdf [--no-links]
+    python tools/check-pdf.py Sightline.pdf [--no-links]
 
 Checks: at most 11 pages (a title page plus 10), at most 30 MB, no text under 12 point,
 the required section names, a video link on the title page, unfilled template boxes,

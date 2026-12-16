@@ -1,4 +1,4 @@
-# EchoLens presentation checklist
+# Sightline presentation checklist
 
 Goal: make the Presidential SI Challenge entry (PDF, 4-minute video, live judge questions) feel unforgettable.
 **[Claude]** = Claude can build or do it. **[Team]** = only the team can do it: judges score the team's own work, voice and testing.

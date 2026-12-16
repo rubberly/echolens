@@ -1,4 +1,6 @@
-# EchoLens and the 2027 Presidential SI Challenge
+# Sightline and the 2027 Presidential SI Challenge
+
+**New name (December 15): the project is now called Sightline** ("see every voice in the room"). The web address, rubberly.github.io/echolens, and the GitHub repository keep the old name.
 
 ## December 15 update: the 2027 rules are out, and projects are due December 23
 
@@ -22,7 +24,7 @@ The 2027 Guidebook (dated October 2026) and the rules are posted on the ORISE Ch
 
 **Trailblazer scoring:** research supporting novelty 15 (first tie-break); challenge definition and national relevance 10; SI solution 20 (second tie-break); process and learning 15; use and validation 20; safety 10; video 10. It also has a pass/fail check that the project is original and national.
 
-**Which track:** the team decides. Standard is the safer choice: EchoLens fits "a challenge impacting students, their families, or their communities", and there is no pass/fail gate. Trailblazer gives more points for validation, but the team would have to prove the approach is new compared with apps like Live Transcribe and Ava, and fail the gate if judges disagree. The report template switches between the two.
+**Which track:** the team decides. Standard is the safer choice: Sightline fits "a challenge impacting students, their families, or their communities", and there is no pass/fail gate. Trailblazer gives more points for validation, but the team would have to prove the approach is new compared with apps like Live Transcribe and Ava, and fail the gate if judges disagree. The report template switches between the two.
 
 **Gone since last year:** the "relevance to the Administration" criterion and the separate 500-word narrative. The whole PDF is now the team's proposal, so the team still writes it in their own words and cites every tool, including AI assistants.
 
@@ -37,7 +39,7 @@ Sources: orise.orau.gov/si-challenge (Guidebook PDF, Rules, Requirements and Del
 | Thu Dec 17 | Run the field test with at least 5 testers (permission form in the kit) | Team |
 | Fri Dec 18 | Registration closes at 5 pm ET: last chance. Film the video (shot list in the kit; screen clips are ready to drop in) | Team |
 | Sat-Sun Dec 19-20 | Write every dashed box in report.html. Edit the video and upload it; check the link opens signed out | Team |
-| Mon Dec 21 | Print the report to PDF. Run `python tools/check-pdf.py EchoLens.pdf` and fix everything it lists. Optional: 7 pm ET office hours | Team |
+| Mon Dec 21 | Print the report to PDF. Run `python tools/check-pdf.py Sightline.pdf` and fix everything it lists. Optional: 7 pm ET office hours | Team |
 | Tue Dec 22 | Team Leader reads the final PDF and opens the video link on another computer | Team Leader |
 | Wed Dec 23 | **Upload by 5 pm ET**, ideally in the morning | Team Leader |
 
@@ -52,13 +54,13 @@ This plan was written on December 12, 2026. Check it against the official rules 
 - **Registration closes December 18, 2026** (si.gov: "Registration for the 2027 Presidential SI Challenge is open through December 18, 2026"). Sign up at si.gov.
 - The 2027 rules, deadlines and scoring guide are not posted in a readable form yet. Last year's (2025-26 Presidential AI Challenge) guidebook is the best guide, and the plan below follows it:
   - **High school team:** 1 to 4 students in grades 9-12, plus a Supervising Adult (teacher, parent or community member). The adult collects the consent forms and registers the team.
-  - **Track II (Technical/implementation):** build an AI solution to a community problem. EchoLens is a Track II project.
+  - **Track II (Technical/implementation):** build an AI solution to a community problem. Sightline is a Track II project.
   - **Submission:** one PDF, at most 10 pages and 50 MB, in 12-point type or larger. It must include a **team-authored narrative of at least 500 words** that "cites any tools and primary sources used" for the project and for writing the narrative. It must also link to **one video of at most 4 minutes** (filmed horizontally).
   - Last year's projects were due January 20, 2026. Expect a similar date and plan to be done by early January.
 
-## How Track II was scored (100 points) and where EchoLens stands
+## How Track II was scored (100 points) and where Sightline stands
 
-| Criterion | Points | What EchoLens already has | What the team still has to do |
+| Criterion | Points | What Sightline already has | What the team still has to do |
 |---|---|---|---|
 | Problem identification and impact | 10 | PROBLEM-STATEMENT.md: WHO figures, who it's for, needs mapped to features | Add **local** facts: deaf and hard-of-hearing people in your town or county, a local school's program for deaf and hard-of-hearing students, and a person or organization who told you about the problem |
 | Relevance to the President and his Administration (first tie-break) | 10 | A K-12 team building and testing its own SI tools for a real community problem | Read the September 29, 2026 executive order ("Inaugurating the Era of Super Intelligence") and the Challenge announcement, then explain the connection **in your own words** |
@@ -89,7 +91,7 @@ Links for the PDF:
 |---|---|
 | 0:00-0:20 | A classroom with the sound off: the teacher talking across the room, a classmate asking a question. Text on screen: "This is class, if you're deaf." |
 | 0:20-0:45 | The problem: the WHO numbers, your local angle, why your team cares |
-| 0:45-1:15 | The same class with EchoLens: link the teacher's phone, lines arrive with her name, the deaf student types a reply that shows on the teacher's phone, then "Catch me up" after looking away |
+| 0:45-1:15 | The same class with Sightline: link the teacher's phone, lines arrive with her name, the deaf student types a reply that shows on the teacher's phone, then "Catch me up" after looking away |
 | 1:15-2:10 | The real app on a phone in a real room: captions, a real doorbell alert, someone saying the user's name, night guard, a watch buzzing |
 | 2:10-2:40 | How the AI works: the sound model, training a home's own doorbell in the lab, the face model in speech practice. Use your diagram. |
 | 2:40-3:15 | Validation: your field-test numbers and one or two quotes from testers |
@@ -139,7 +141,7 @@ Links for the PDF:
 - **Spanish screens** (Settings → App language, or "Español" on the home page). Captions are never changed.
 - **Every language** (Dec 13): 90 speech languages and 77 translation languages; each caption line's language is detected (Chrome's on-device language detector), so a linked phone in another language is translated too.
 - **Better speech recognition** (Dec 13): private captions use Whisper base when the device has a graphics card (WebGPU): 93% of words right (was 90%), 83% with other people talking (was 75%), 1.8 s per sentence (was 3.6 s), voice gap 12 points (was 15). Whisper's repeat loops ("we know that we know that...") are cut back to one. The speech service gets your names as hints in newer Chrome.
-- **Training inside the app** (Dec 13): tap the EchoLens logo 10 times, enter the lab password, and the training lab opens in the app, already unlocked. What you train is switched on in that app at once and still sent to every phone.
+- **Training inside the app** (Dec 13): tap the Sightline logo 10 times, enter the lab password, and the training lab opens in the app, already unlocked. What you train is switched on in that app at once and still sent to every phone.
 
 ## Added December 14, 2026: for Deaf life
 
@@ -155,7 +157,7 @@ Talking points for the "Use of AI" section: the team used AI to make its own tra
 
 ## The submission kit (December 14)
 
-Everything the team needs is in the `EchoLens-Challenge-Kit` folder (see its README): the report template, slides, project page and judge questions as PDFs, screenshots of the app's screens, the diagram, QR codes, the accuracy results, the video shot list, a sources-and-tools list to cite, and the checklist. The parts the rules say the team must write (the narrative, the problem in your community, the connection to the executive order, setbacks in your own words) are left as dashed boxes for you.
+Everything the team needs is in the `Sightline-Challenge-Kit` folder (see its README): the report template, slides, project page and judge questions as PDFs, screenshots of the app's screens, the diagram, QR codes, the accuracy results, the video shot list, a sources-and-tools list to cite, and the checklist. The parts the rules say the team must write (the narrative, the problem in your community, the connection to the executive order, setbacks in your own words) are left as dashed boxes for you.
 
 ## December 15: the 2027 rules, and the rest of the kit
 

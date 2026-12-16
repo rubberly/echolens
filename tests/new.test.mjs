@@ -81,7 +81,7 @@ test('class notes: recap first, then every line, safely escaped', () => {
   assert.match(html, /<b>Me<\/b>Yes, I will\./);
   assert.ok(!html.includes('<script>alert'), 'caption text is escaped');
   assert.match(classNotesText({ lines, r }), /Everything that was said:[\s\S]*Ms\. Park: Sam, can you bring the poster\?/);
-  assert.match(notesFileName(new Date(2026, 11, 14, 9, 5).getTime()), /^EchoLens notes 2026-12-14 0905\.html$/);
+  assert.match(notesFileName(new Date(2026, 11, 14, 9, 5).getTime()), /^Sightline notes 2026-12-14 0905\.html$/);
 });
 
 import { asrModelFor } from '../core.js';

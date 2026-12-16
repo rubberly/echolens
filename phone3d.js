@@ -1,4 +1,4 @@
-// The home page phone: a 3D phone built from CSS layers, running a small loop of what EchoLens shows.
+// The home page phone: a 3D phone built from CSS layers, running a small loop of what Sightline shows.
 // Move the mouse to tilt it, drag to spin it, and use the buttons to ring the doorbell or say a name.
 // Also: reveal(), which brings sections in as they scroll into view.
 
@@ -33,7 +33,7 @@ export function mountPhone(root, { scroller = null } = {}) {
   const wrap = h('div', 'p3-wrap');
   const phone = h('div', 'p3');
   phone.setAttribute('role', 'img');
-  phone.setAttribute('aria-label', 'A phone running EchoLens: captions arrive with each speaker\'s name, and alerts pop up when the doorbell rings. Drag to turn it.');
+  phone.setAttribute('aria-label', 'A phone running Sightline: captions arrive with each speaker\'s name, and alerts pop up when the doorbell rings. Drag to turn it.');
   phone.tabIndex = 0;
   for (let i = 1; i < SLICES; i++) {
     const s = h('div', 'p3-slice' + (i === 1 || i === SLICES - 1 ? ' edge' : ''));

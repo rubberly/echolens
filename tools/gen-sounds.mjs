@@ -1,4 +1,4 @@
-// Made-up sounds for training EchoLens without recording anyone: every kind of sound is built from a recipe
+// Made-up sounds for training Sightline without recording anyone: every kind of sound is built from a recipe
 // with random settings (pitch, rhythm, loudness, room echo, background noise), so no two are the same.
 // Runs in the browser (tools/train-generated.mjs drives it). 16 kHz mono, like the accuracy lab.
 export const RATE = 16000;

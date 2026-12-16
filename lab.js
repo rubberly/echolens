@@ -1,4 +1,4 @@
-// EchoLens training lab: machine learning for every part of EchoLens that listens.
+// Sightline training lab: machine learning for every part of Sightline that listens.
 // YAMNet (a neural network trained on millions of sound clips) turns each half second of sound into
 // 521 scores. Here you record labeled examples of the types of sound in your own places, and train a
 // classifier on top of those scores (transfer learning). Each type has a job in the app: Talking drives
@@ -477,7 +477,7 @@ $('useIt').addEventListener('change', () => {
 });
 
 $('exportBtn').addEventListener('click', () => {
-  const data = { app: 'EchoLens', kind: 'voice-training', version: 3, features: 'yamnet-521-sparse', exportedAt: new Date().toISOString(), model, recordings: recs };
+  const data = { app: 'EchoLens' /* file format id, kept from the old name */, kind: 'voice-training', version: 3, features: 'yamnet-521-sparse', exportedAt: new Date().toISOString(), model, recordings: recs };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   a.download = `echolens-voice-training-${new Date().toISOString().slice(0, 10)}.json`;
@@ -500,7 +500,7 @@ $('importFile').addEventListener('change', async () => {
     $('recNote').textContent = `Added ${added.length} recordings. Train again to use them.`;
     renderRecs();
   } catch {
-    $('recNote').textContent = 'That file isn\'t an EchoLens training export from this version of the lab.';
+    $('recNote').textContent = 'That file isn\'t an Sightline training export from this version of the lab.';
   }
   $('importFile').value = '';
 });
@@ -673,9 +673,9 @@ async function sendNow() {
   const sent = { ...model, source: 'training-lab', transferredAt: Date.now() };
   try {
     await putFile(GH.model, JSON.stringify(sent) + '\n',
-      `EchoLens sound training (${sent.classes.length} types: ${sent.classes.join(', ')}), replacing the previous one`);
+      `Sightline sound training (${sent.classes.length} types: ${sent.classes.join(', ')}), replacing the previous one`);
     showProduct(sent, true);
-    $('transferNote').textContent = 'Sent. It replaced the old training. Phones use it within about 10 minutes, the next time EchoLens opens.';
+    $('transferNote').textContent = 'Sent. It replaced the old training. Phones use it within about 10 minutes, the next time Sightline opens.';
   } catch (err) {
     $('transferNote').textContent = err.message && !/fetch/i.test(err.message) ? err.message : 'Couldn\'t reach GitHub. It will try again with the next training.';
   }
@@ -761,7 +761,7 @@ async function checkProduct() {
 
 // ---------- your name (this phone only) ----------
 // Captions misspell names. Listening to people say your name shows how the captions on this phone spell it,
-// and the words you tap become extra name-alert matches in this phone's EchoLens settings.
+// and the words you tap become extra name-alert matches in this phone's Sightline settings.
 const SETTINGS_KEY = 'echolens.settings';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function appSettings() { return mergeSettings(load(SETTINGS_KEY, null)); }

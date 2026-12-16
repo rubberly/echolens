@@ -1,4 +1,4 @@
-// Writes a file on the EchoLens site (GitHub, rubberly/echolens, branch `pages`) with the lab's key.
+// Writes a file on the Sightline site (GitHub, rubberly/echolens, branch `pages`) with the lab's key.
 // The key lives on the site as lab-key.json, locked with the lab password (AES-GCM, PBKDF2-SHA256);
 // it is only opened here, in the browser, with that password. Same scheme as lab.js.
 const GH = { api: 'https://api.github.com', repo: 'rubberly/echolens', branch: 'pages', key: 'lab-key.json' };

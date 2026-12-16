@@ -1,4 +1,4 @@
-// EchoLens core logic: no DOM, no browser APIs, so it can be unit-tested in Node.
+// Sightline core logic: no DOM, no browser APIs, so it can be unit-tested in Node.
 
 export const DEFAULT_SETTINGS = {
   names: [],               // words that trigger a "someone said your name" alert
@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS = {
   voiceTone: true,         // mark lines said loudly or quietly
   voices: true,            // tell voices apart (Voice A, Voice B...) in group conversations
   notify: false,           // also show alerts as notifications (a connected watch buzzes)
-  direction: true,         // with 2 or 4 microphones (EchoLens glasses): show where sounds come from
+  direction: true,         // with 2 or 4 microphones (Sightline glasses): show where sounds come from
   swapSides: false,        // if the microphones are plugged in the other way round
   helpName: '',            // someone to text when an urgent alert goes off (kept on this phone only)
   helpNumber: '',
@@ -898,7 +898,7 @@ export function awayItems(s) {
 export function helpMessageLink(number, title, at) {
   const num = String(number || '').replace(/[^\d+]/g, '');
   if (num.replace(/\D/g, '').length < 3) return '';
-  const body = `EchoLens: my phone heard "${title}" at ${timeLabel(at)}. I'm deaf or hard of hearing and may not hear it. Please check on me.`;
+  const body = `Sightline: my phone heard "${title}" at ${timeLabel(at)}. I'm deaf or hard of hearing and may not hear it. Please check on me.`;
   return `sms:${num}?&body=${encodeURIComponent(body)}`;
 }
 
@@ -1133,7 +1133,7 @@ export const SAY_LISTS = [
   { id: 'questions', title: 'Questions (make your voice go up)', items: ['Are you coming?', 'Is it ready?', 'Can I sit here?', 'Do you like it?'] },
 ];
 
-// ---------- Field test (test.html): measure how well EchoLens works with real people ----------
+// ---------- Field test (test.html): measure how well Sightline works with real people ----------
 export const FIELD_SENTENCES = [
   'The bus to the library leaves at noon.',
   'Can you pass me the salt, please?',

@@ -1,4 +1,4 @@
-"""Draws the EchoLens PNG app icons (same design as icons/icon.svg): caption brackets on caption yellow."""
+"""Draws the Sightline PNG app icons (same design as icons/icon.svg): caption brackets on caption yellow."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 

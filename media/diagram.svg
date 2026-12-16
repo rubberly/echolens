@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" role="img" aria-labelledby="t d">
-  <title id="t">How EchoLens works</title>
+  <title id="t">How Sightline works</title>
   <desc id="d">Three columns. Hear: the glasses' four microphones, the phone's microphone and the front camera. Understand, on the phone: speech to text, the YAMNet sound AI with a layer trained on your own home, direction from the time differences between microphones, voice prints, and face landmarks. Tell you: live captions with who and where, alerts with vibration, flash and an arrow, a watch notification, and mouth-shape feedback.</desc>
   <style>
     .bg { fill: #141311; }

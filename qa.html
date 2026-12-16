@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>EchoLens: judge question practice</title>
+<title>Sightline: judge question practice</title>
 <meta name="theme-color" content="#141311">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,7 +21,7 @@
 </head>
 <body data-theme="dark" class="lab-page">
 <header class="lab-head">
-  <p class="lab-kicker">EchoLens · practise for the judges</p>
+  <p class="lab-kicker">Sightline · practise for the judges</p>
   <h1>Judge question practice</h1>
   <p class="lab-lead">At live rounds a panel of judges asks questions. Say your answer out loud first, then check it. Answers here are short and true; put them in your own words.</p>
   <p class="hint" id="qaScore" role="status" aria-live="polite"></p>
@@ -46,11 +46,11 @@
 </main>
 <script type="module">
 const QA = [
-  ['In one sentence, what is EchoLens?', 'Caption glasses and a phone app that show a deaf person what is being said, who said it, where it came from, and alert them to sounds that need action.', 'README.md'],
+  ['In one sentence, what is Sightline?', 'Caption glasses and a phone app that show a deaf person what is being said, who said it, where it came from, and alert them to sounds that need action.', 'README.md'],
   ['Where is the AI?', 'Four learned models: Whisper for private speech-to-text on the phone; YAMNet, a neural network that recognizes 521 kinds of sound; a small classifier we train on top of it for each home (transfer learning); and MediaPipe Face Landmarker for speech practice. Direction and voice prints are signal processing.', 'asr-worker.js, app.js loadClassifier, core.js trainSoundTypes'],
   ['What is transfer learning, and why use it?', 'We reuse a network that already learned general sound features from millions of clips, and only train a small last layer on a few of our own recordings. It needs seconds of data instead of hours, and runs on a phone.', 'lab.html, core.js trainSoundTypes'],
   ['How does it know which direction a sound came from?', 'Sound reaches one microphone a tiny bit before the other: up to about 0.4 milliseconds across the glasses. GCC-PHAT compares the two signals and finds that delay; the delay gives the angle. Front and back microphones on each arm tell front from behind.', 'core.js gccDelay, soundDirection'],
-  ['Why not just use Live Transcribe or another caption app?', 'Captions are one piece. EchoLens also says who is talking, where each voice and sound came from (with the glasses), keeps urgent alerts going until you confirm, has a night guard, and learns your own home\'s sounds.', 'PROBLEM-STATEMENT.md'],
+  ['Why not just use Live Transcribe or another caption app?', 'Captions are one piece. Sightline also says who is talking, where each voice and sound came from (with the glasses), keeps urgent alerts going until you confirm, has a night guard, and learns your own home\'s sounds.', 'PROBLEM-STATEMENT.md'],
   ['How accurate is it?', 'Give your field-test numbers: words right by room, sounds caught, false alerts, and how many testers. Say where it is weak.', 'test.html results'],
   ['What happens when two people talk at once?', 'Speech-to-text follows the louder voice, so some words are lost. Voice labels and direction still show that two people are talking and where. It is a known limit.', 'core.js SpeakerTracker'],
   ['How does it tell Voice A from Voice B?', 'From each voice\'s pitch and brightness while the words were spoken, and with the glasses, the direction. It is a guess; the user can rename or correct voices.', 'core.js VoicePrint, SpeakerTracker'],
@@ -74,7 +74,7 @@ const QA = [
   ['How is this "super intelligence"?', 'Answer in your own words, connecting to the Challenge: using SI tools to solve a real community problem, and building them ourselves.', 'your own notes'],
   ['What would you do with more time or money?', 'Test with many more deaf users, put the microphones into a real frame, a display in the lens, and battery life work.', 'slide 10'],
   ['How did you train the sound AI without recording people?', 'We wrote recipes that make sounds (smoke alarm beeps, sirens, doorbells, phone rings, music, fans, traffic, dishes) with random pitch, rhythm, room echo and background noise, plus computer voices for talking. They go through the same YAMNet model as the app, and a small classifier is trained on top. On separate test sounds it never trained on, the app caught 8 of 12 instead of 3. Made-up sounds aren\'t real ones, so real recordings are the next test.', 'tools/gen-sounds.mjs, tools/train-generated.mjs'],
-  ['Why don\'t you show sign language with an avatar?', 'ASL has its own grammar, with facial expressions and space carrying meaning. Computer signing isn\'t good enough yet, and Deaf organizations have warned against avatars replacing interpreters. EchoLens explains English idioms under the captions, gives an interpreter card, and links to interpreters and video relay calls instead.', 'Settings → Sign language'],
+  ['Why don\'t you show sign language with an avatar?', 'ASL has its own grammar, with facial expressions and space carrying meaning. Computer signing isn\'t good enough yet, and Deaf organizations have warned against avatars replacing interpreters. Sightline explains English idioms under the captions, gives an interpreter card, and links to interpreters and video relay calls instead.', 'Settings → Sign language'],
   ['Can it replace a smoke alarm?', 'No, and it says so. A web app can\'t listen while the phone is locked or another app is open, so night guard warns when it was paused and points to strobe and bed-shaker smoke alarms. Urgent alerts also offer Text 911.', 'app.js night guard, Settings'],
   ['What does "Train my home" do?', 'Anyone can teach their phone their own doorbell and the noises to ignore. Press yes and it listens for a few minutes: the sound AI names what it hears, that becomes the training, and it trains on the phone. Nothing leaves the phone.', 'home-train.js, core.js autoLabel'],
   ['Who benefits beyond deaf people?', 'Anyone in a loud place, older adults losing hearing, people with hearing aids in groups, and hearing people who want to understand.', 'PROBLEM-STATEMENT.md'],

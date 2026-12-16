@@ -454,7 +454,8 @@ if (!process.env.BASE_URL) {
   await page.evaluate(() => localStorage.setItem('echolens.settings', JSON.stringify({ onboarded: true })));
   await page.reload({ waitUntil: 'networkidle0' });
   box = await page.evaluate(async () => (await import('./sitewrite.js')).lockToken('github_pat_TEST', 'labpass123', 1000));
-  for (let i = 0; i < 4; i++) { await page.click('#homeBtn'); await sleep(60); }
+  // the first tap opens the home page; the next taps land on the home page's logo, wherever it sits
+  for (let i = 0; i < 4; i++) { await page.evaluate(() => (document.querySelector('#welcome[open] .home-brand') || document.getElementById('homeBtn')).click()); await sleep(60); }
   check('training: a few logo taps just open the home page', !(await page.$eval('#trainGate', d => d.open)));
   for (let i = 0; i < 6; i++) { await page.evaluate(() => (document.querySelector('#welcome[open] .home-brand') || document.getElementById('homeBtn')).click()); await sleep(60); }
   check('training: 10 taps on the logo open a small password box', await page.$eval('#trainGate', d => d.open));

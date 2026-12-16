@@ -1,4 +1,4 @@
-// End-to-end check of EchoLens in real Chrome, phone-sized, with a fake microphone.
+// End-to-end check of Sightline in real Chrome, phone-sized, with a fake microphone.
 // Usage: node tests/e2e.mjs   (screenshots go to test-output/)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -864,7 +864,7 @@ async function waitFor(page, fn, ms = 10000) {
   await sleep(200);
   await page.evaluate(() => window.__echo.openLip());
   await sleep(300);
-  check('the app uses the newest training from the product site', (await page.evaluate(() => window.__echo.voiceModelSource)) === 'product' && /EchoLens's trained sound types: 3 types/.test(await text(page, '#lipModelNote')),
+  check('the app uses the newest training from the product site', (await page.evaluate(() => window.__echo.voiceModelSource)) === 'product' && /Sightline's trained sound types: 3 types/.test(await text(page, '#lipModelNote')),
     await text(page, '#lipModelNote'));
   await page.click('#lip [data-close]');
 

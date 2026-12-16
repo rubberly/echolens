@@ -1,4 +1,4 @@
-// Trains EchoLens's sound types without recording anyone: made-up sounds (tools/gen-sounds.mjs) and generated
+// Trains Sightline's sound types without recording anyone: made-up sounds (tools/gen-sounds.mjs) and generated
 // voices (media/eval) go through the app's own AI sound model in headless Chrome, and the result is tested on
 // sounds it never trained on. Writes .scratch/gen-model.json and .scratch/gen-report.json.
 // Needs the site served at http://127.0.0.1:8766/ (python -m http.server 8766 --bind 127.0.0.1).

@@ -1,4 +1,4 @@
-# EchoLens: problem statement
+# Sightline: problem statement
 
 ## The problem
 
@@ -23,9 +23,9 @@ So a deaf person in a group conversation can't tell who is talking. If they look
 
 One device and app that turns the sound around a person into information they can see and feel, in real time, privately, and without needing an interpreter.
 
-## What EchoLens does about it
+## What Sightline does about it
 
-| Need | EchoLens |
+| Need | Sightline |
 |---|---|
 | Know what is being said | Live captions, big and readable, with words it may have misheard marked |
 | Know who is talking in a group | Lines labelled by voice (Voice A, Voice B), which the user can rename ("Mom") |
@@ -56,4 +56,4 @@ The field test page (`test.html`) measures the first, second and fourth: words r
 
 - Captions use the phone browser's speech service. In Chrome this sends audio to Google; Safari uses Apple's. Sound alerts run on the phone.
 - Telling voices apart is a guess from voice pitch. It works best for voices that sound clearly different.
-- EchoLens is a helper, not a certified safety device. Smoke alarms and other safety equipment must stay in place.
+- Sightline is a helper, not a certified safety device. Smoke alarms and other safety equipment must stay in place.

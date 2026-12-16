@@ -1,4 +1,4 @@
-// EchoLens speech practice: the camera checks mouth shapes (MediaPipe face landmarks and blendshapes),
+// Sightline speech practice: the camera checks mouth shapes (MediaPipe face landmarks and blendshapes),
 // the microphone shows loudness and pitch, and speech recognition shows which words were understood.
 // Everything except speech recognition runs on the phone; nothing is recorded or saved but the scores.
 import {

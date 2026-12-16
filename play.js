@@ -179,7 +179,7 @@ function soundsTab(panel) {
         const ok = h('button', 'primary', "I've seen it"); ok.type = 'button';
         card.append(ok);
         rep = setInterval(() => { flash(stage, 'urgent'); buzz(s.pattern); }, 2600);
-        ok.addEventListener('click', () => { clearInterval(rep); card.classList.add('done'); ok.remove(); card.querySelector('span').textContent = 'Seen. If nobody confirms, EchoLens can text someone for help.'; });
+        ok.addEventListener('click', () => { clearInterval(rep); card.classList.add('done'); ok.remove(); card.querySelector('span').textContent = 'Seen. If nobody confirms, Sightline can text someone for help.'; });
       }
     });
     row.append(b);
@@ -236,7 +236,7 @@ const TABS = [
 export function mountPlay(root) {
   if (!root || root.dataset.mounted) return;
   root.dataset.mounted = '1';
-  const list = h('div', 'pl-tabs'); list.setAttribute('role', 'tablist'); list.setAttribute('aria-label', 'Try EchoLens');
+  const list = h('div', 'pl-tabs'); list.setAttribute('role', 'tablist'); list.setAttribute('aria-label', 'Try Sightline');
   const panels = h('div', 'pl-panels');
   const stops = [];
   const uid = Math.random().toString(36).slice(2, 7);

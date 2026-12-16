@@ -1,4 +1,4 @@
-// Accuracy lab: runs EchoLens's AI on recordings with known answers and counts what it got right.
+// Accuracy lab: runs Sightline's AI on recordings with known answers and counts what it got right.
 import {
   wordErrors, mixAtSnr, EVAL_CONDITIONS, summarizeAccuracy, summarizeAlerts, accuracyCSV,
   SoundAlerter, SOUND_TYPES, FIELD_SENTENCES, cleanAsrText,

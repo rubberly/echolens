@@ -1,4 +1,4 @@
-// EchoLens field test: measure caption accuracy (words right, per room), sound-alert hit rate and
+// Sightline field test: measure caption accuracy (words right, per room), sound-alert hit rate and
 // delay (per sound), false alerts in normal noise, and what testers think. Same speech service and the
 // same sound model and alert rules (SoundAlerter) as the app, so the numbers describe the app.
 import { openSiteKey, putSiteFile } from './sitewrite.js';
