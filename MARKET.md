@@ -20,6 +20,7 @@ Used by the hourly check: each run tests the live site, then builds and tests th
 - [ ] **Not doable from code here:** shipping glasses hardware, and a native Apple Watch / Wear OS app (needs a Mac with Xcode, an Apple developer account, store review). Alerts already reach a paired watch through phone notifications.
 
 ## Done
+- [x] December 18: **Sounds it heard** (Live Transcribe's Sound Notifications keeps a sound timeline): the history sheet lists the last 24 hours of alerts with times and direction, repeats counted, Clear button. Kinds and times only, never sound.
 - [x] December 18: **Learns from your fixes:** fixing a caption lines up old and new words and remembers the change ("wensday" → "Wednesday"); next time it's written your way. Everyday words need the same fix twice. Listed in Settings with Remove.
 - [x] December 18: **Floating captions** (Ava has them): a small always-on-top captions window over other apps, Chrome and Edge on computers (Document Picture-in-Picture).
 - [x] December 18: **Search saved conversations**, with the matching words marked.

@@ -628,6 +628,10 @@ export const ES = {
   "Learn from this fix: write it this way next time": "Aprender de esta corrección: escribirlo así la próxima vez",
   "Search saved conversations": "Buscar en las conversaciones guardadas",
   "A word or a name": "Una palabra o un nombre",
+  "Sounds it heard, last 24 hours": "Sonidos que oyó, últimas 24 horas",
+  "Clear this list": "Borrar esta lista",
+  "Conversations": "Conversaciones",
+  "No sound alerts in the last 24 hours.": "Ninguna alerta de sonido en las últimas 24 horas.",
 };
 // Strings built from parts: {0}, {1}... stand for numbers or names that change.
 export const ES_PATTERNS = [

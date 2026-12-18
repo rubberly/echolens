@@ -8,7 +8,7 @@ import {
   recap, recapText, makeRoomCode, parseRoomCode, roomLineAction, sameSpeech, capitalize,
   baseLang, needsTranslation, plainEnglish, emergencyTextLink,
   BeepDetector, clinkNotAlarm, fixWords, wordsToKnowList, newWordsIn,
-  learnFixes, rememberFixes, applyFixes, searchHistory } from './core.js';
+  learnFixes, rememberFixes, applyFixes, searchHistory, logSound } from './core.js';
 import { classNotesHTML, classNotesText, notesFileName } from './notes.js';
 import { SPEECH_LANGS, TRANSLATE_LANGS } from './languages.js';
 import { MediaCaptions, timeStamp } from './media-captions.js';
@@ -21,6 +21,7 @@ const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@${MP_VERSIO
 const YAMNET_URL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
 const KEY = 'echolens.settings';
 const HKEY = 'echolens.history';
+const SOUND_LOG_KEY = 'echolens.soundLog'; // kinds of sound and times only, last 24 hours
 const VOICE_MODEL_KEY = 'echolens.voiceModel'; // written by the training lab
 
 const $ = id => document.getElementById(id);
@@ -453,6 +454,7 @@ function raiseAlert(type, name) {
   $('alertDetail').textContent = `${type === 'name' ? 'In the captions below' : def.detail}${dw ? ' · ' + dw.text : ''} · ${timeLabel(Date.now())}`;
   $('alertDir').hidden = !dw;
   if (dw) { $('alertDir').textContent = dw.arrow; $('alertDir').setAttribute('aria-label', `From ${dw.text}`); }
+  if (type !== 'name') { try { saveJSON(SOUND_LOG_KEY, logSound(loadJSON(SOUND_LOG_KEY), { type, at: Date.now(), dir: dw ? dw.text : '' })); } catch { /* storage full */ } }
   notifyWatch(type === 'name' && name ? `Someone said “${name}”` : def.title, dw ? `${def.detail}, ${dw.text}` : def.detail, lvl, def.vibrate, type);
   if (state.night) { nightAlarm(type, def, dw); return; }
   const a = $('alert');
@@ -1466,7 +1468,7 @@ document.querySelectorAll('#welcome .home-link[href^="#"]').forEach(a => a.addEv
 let eraseArmed = false;
 $('eraseAll').addEventListener('click', () => {
   if (!eraseArmed) { eraseArmed = true; $('eraseAll').textContent = 'Tap again to erase. This can\'t be undone.'; return; }
-  try { for (const k of [KEY, HKEY, VOICE_MODEL_KEY, HOME_KEY, 'echolens.homeRecs', 'echolens.lab.trusted', 'echolens.lab.recs', 'echolens.lab.model', 'echolens.lab.ghToken']) localStorage.removeItem(k); } catch { /* ignore */ }
+  try { for (const k of [KEY, HKEY, VOICE_MODEL_KEY, HOME_KEY, 'echolens.homeRecs', 'echolens.lab.trusted', 'echolens.lab.recs', 'echolens.lab.model', 'echolens.lab.ghToken', SOUND_LOG_KEY]) localStorage.removeItem(k); } catch { /* ignore */ }
   localModel = null; pickVoiceModel(); homeRecs = []; loadHomeModel(); renderHomeTrain();
   S = mergeSettings(null);
   S.onboarded = true; save();
@@ -1696,7 +1698,21 @@ function saveSession() {
   if (idx >= 0) all[idx] = item; else all.unshift(item);
   saveJSON(HKEY, all.slice(0, 30));
 }
+function renderSoundLog() {
+  const log = (loadJSON(SOUND_LOG_KEY) || []).filter(e => Date.now() - e.at < 24 * 3600e3);
+  const box = $('soundLog');
+  box.textContent = '';
+  $('soundLogClear').hidden = !log.length;
+  if (!log.length) { box.appendChild(el('li', 'hint', 'No sound alerts in the last 24 hours.')); return; }
+  for (const e of log.slice().reverse()) {
+    const def = SOUND_TYPES[e.type] || { title: e.type, level: 'attention' };
+    const li = el('li', 'snd-' + def.level);
+    li.append(el('span', 'snd-time', timeLabel(e.at) + (e.until ? '–' + timeLabel(e.until) : '')), el('span', 'snd-what', def.title + (e.n > 1 ? ` (${e.n} times)` : '') + (e.dir ? ` · ${e.dir}` : '')));
+    box.appendChild(li);
+  }
+}
 function renderHistory() {
+  renderSoundLog();
   const list = $('historyList');
   list.textContent = '';
   const all = loadJSON(HKEY) || [];
@@ -1760,6 +1776,7 @@ function renderHistory() {
 }
 $('historyBtn').addEventListener('click', () => { if (state.listening) saveSession(); renderHistory(); open($('history')); });
 $('histSearch').addEventListener('input', renderHistory);
+$('soundLogClear').addEventListener('click', () => { try { localStorage.removeItem(SOUND_LOG_KEY); } catch { /* nothing */ } renderSoundLog(); });
 
 // Keyboard: space starts/pauses when nothing else has focus
 document.addEventListener('keydown', (e) => {

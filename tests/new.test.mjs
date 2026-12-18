@@ -250,3 +250,15 @@ test('saved conversations can be searched, with the matching bit shown', () => {
   assert.equal(r[0].snippet.slice(r[0].at, r[0].at + r[0].len), 'volcano');
   assert.equal(searchHistory(items, '').length, 2);
 });
+
+import { logSound } from '../core.js';
+test('sounds it heard: kept for a day, a sound that goes on is one entry with a count', () => {
+  const t = Date.parse('2026-12-18T15:00:00Z');
+  let log = logSound([], { type: 'doorbell', at: t });
+  log = logSound(log, { type: 'doorbell', at: t + 20e3 });
+  log = logSound(log, { type: 'alarm', at: t + 60e3, dir: 'on your left' });
+  assert.equal(log.length, 2);
+  assert.equal(log[0].n, 2);
+  assert.equal(log[1].dir, 'on your left');
+  assert.equal(logSound(log, { type: 'dog', at: t + 25 * 3600e3 }, t + 25 * 3600e3).length, 1, 'older than a day is dropped');
+});

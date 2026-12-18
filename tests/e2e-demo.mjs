@@ -645,6 +645,14 @@ if (!process.env.BASE_URL) {
     await page.evaluate(() => window.documentPictureInPicture.window && window.documentPictureInPicture.window.close());
     await page.evaluate(() => document.getElementById('settings').close());
   } else check('floating captions: hidden where the browser can\'t float a window', await page.$eval('#floatBtn', b => b.hidden));
+  // sounds it heard: a list of the last day's alerts, kinds and times only
+  await page.evaluate(() => { const S = window.__echo; S.raiseAlert('doorbell'); S.raiseAlert('doorbell'); S.raiseAlert('alarm'); document.getElementById('alertClose').click(); });
+  await page.click('#historyBtn'); await sleep(300);
+  const snd = await page.evaluate(() => ({ list: document.getElementById('soundLog').innerText, stored: localStorage.getItem('echolens.soundLog') }));
+  check('sounds it heard: the last day\'s alerts are listed with times, repeats counted', /Alarm/.test(snd.list) && /Someone at the door \(2 times\)/.test(snd.list) && !/samples|audio/.test(snd.stored), snd.list.replace(/\n/g, ' / '));
+  await page.click('#soundLogClear'); await sleep(100);
+  check('…and the list can be cleared', /No sound alerts/.test(await text(page, '#soundLog')));
+  await page.evaluate(() => document.getElementById('history').close());
   check('no JavaScript errors (words to know, fixing)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }

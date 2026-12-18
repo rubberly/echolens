@@ -1867,3 +1867,15 @@ export function searchHistory(items, query) {
   }
   return out;
 }
+
+// ---------- Sounds it heard: a list of the alerts from the last day, like a sound timeline ----------
+// Only the kind of sound, the time and the direction are kept, never any sound itself.
+export function logSound(list, entry, now = Date.now()) {
+  const day = 24 * 3600e3;
+  const out = (list || []).filter(e => now - e.at < day);
+  const last = out[out.length - 1];
+  // the same sound going on and on is one entry, with a count
+  if (last && last.type === entry.type && entry.at - (last.until || last.at) < 90e3) { last.until = entry.at; last.n = (last.n || 1) + 1; }
+  else out.push({ type: entry.type, at: entry.at, ...(entry.dir ? { dir: entry.dir } : {}) });
+  return out.slice(-200);
+}

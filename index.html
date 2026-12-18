@@ -704,6 +704,10 @@
 <dialog id="history" class="sheet" aria-labelledby="hTitle">
   <div class="sheet-head"><h2 id="hTitle">Saved conversations</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="sheet-body">
+    <h3 id="soundLogT">Sounds it heard, last 24 hours</h3>
+    <ul id="soundLog" class="sound-log" aria-labelledby="soundLogT"></ul>
+    <button class="secondary small" id="soundLogClear">Clear this list</button>
+    <h3>Conversations</h3>
     <label class="field"><span>Search saved conversations</span>
       <input id="histSearch" type="search" autocomplete="off" placeholder="A word or a name">
     </label>
