@@ -7,8 +7,8 @@ Used by the hourly check: each run tests the live site, then builds and tests th
 | App | What it does well | Where Sightline is ahead | Where Sightline is behind |
 |---|---|---|---|
 | Google Live Transcribe | Accurate captions on Android, sound notifications, custom words | Works on iPhone and computers too, linked phones, catch me up, direction from glasses, fix a line by tapping it | |
-| iPhone Live Captions | Built into iOS | Sound alerts, who is talking, saving and recaps, Android | Always there, no app to open |
-| Ava | Group captions with each person's phone, human captioners for a fee | Free, private captions on the phone, sound alerts | Human-corrected captions |
+| iPhone Live Captions | Built into iOS, captions over any app | Sound alerts, who is talking, saving, search and recaps, Android | Always there, no app to open (floating captions now cover computers) |
+| Ava | Group captions with each person's phone, floating captions over other apps, type-to-speak, human captioners for a fee | Free, private captions on the phone, sound alerts, learns from your fixes | Human-corrected captions (paid people, not code) |
 | Earshot | Free, on-device captions and ambient sounds, 99 languages | Linked phones, catch me up, night guard, direction | |
 | EverHeard | Captions plus doorbell, alarm and name alerts, Apple Watch | Works on Android and computers, linked phones, private captions in the browser, Train my home | Native watch app |
 | XRAI Glass, Captify Glass, Hearview | Captions on smart glasses | Sound alerts, direction, works with no glasses | Shipping glasses hardware |
@@ -20,6 +20,9 @@ Used by the hourly check: each run tests the live site, then builds and tests th
 - [ ] **Not doable from code here:** shipping glasses hardware, and a native Apple Watch / Wear OS app (needs a Mac with Xcode, an Apple developer account, store review). Alerts already reach a paired watch through phone notifications.
 
 ## Done
+- [x] December 18: **Learns from your fixes:** fixing a caption lines up old and new words and remembers the change ("wensday" → "Wednesday"); next time it's written your way. Everyday words need the same fix twice. Listed in Settings with Remove.
+- [x] December 18: **Floating captions** (Ava has them): a small always-on-top captions window over other apps, Chrome and Edge on computers (Document Picture-in-Picture).
+- [x] December 18: **Search saved conversations**, with the matching words marked.
 - [x] December 18: **Words to know** (Settings > Captions): near-misses like "Jaden" or "photo synthesis" are written the way you spell them; everyday words are left alone.
 - [x] December 18: **Fix a line:** tap a caption to correct it; the fix is kept in the saved conversation and new words become words to know. Saved conversations have a "Fix words" button.
 - [x] December 18: **Beeping-alarm check** (`BeepDetector`): accuracy lab alarms 1 of 4 → 4 of 4, all sounds 8 → 11 of 12, false alerts unchanged (1 of 6). Works even if the sound AI can't load.

@@ -619,6 +619,15 @@ export const ES = {
   "Saved conversation: fix any wrong words, then Save": "Conversación guardada: corrige las palabras incorrectas y luego Guardar",
   "Words to know.": "Palabras que conocer.",
   "Add names and class words; tap any line to fix a word.": "Añade nombres y palabras de clase; toca cualquier frase para corregir una palabra.",
+  "Fixes it learned from you": "Correcciones que aprendió de ti",
+  "Next time it hears the left side, it writes the right side. A fix to an everyday word is used after you've made it twice.": "La próxima vez que oiga lo de la izquierda, escribirá lo de la derecha. Una corrección de una palabra común se usa después de hacerla dos veces.",
+  "Forget all fixes": "Olvidar todas las correcciones",
+  "Float captions over other apps": "Subtítulos flotantes sobre otras apps",
+  "Close the floating captions": "Cerrar los subtítulos flotantes",
+  "A small captions window that stays on top while you use other apps, like a video call or a lecture. Works in Chrome and Edge on a computer.": "Una ventana pequeña de subtítulos que queda encima mientras usas otras apps, como una videollamada o una clase. Funciona en Chrome y Edge en una computadora.",
+  "Learn from this fix: write it this way next time": "Aprender de esta corrección: escribirlo así la próxima vez",
+  "Search saved conversations": "Buscar en las conversaciones guardadas",
+  "A word or a name": "Una palabra o un nombre",
 };
 // Strings built from parts: {0}, {1}... stand for numbers or names that change.
 export const ES_PATTERNS = [

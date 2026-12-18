@@ -445,7 +445,7 @@
     <label class="field"><span>What was really said</span>
       <textarea id="fixIn" rows="3" autocomplete="off"></textarea>
     </label>
-    <label class="toggle"><input type="checkbox" id="fixRemember" checked><span>Remember new words for next time</span></label>
+    <label class="toggle"><input type="checkbox" id="fixRemember" checked><span>Learn from this fix: write it this way next time</span></label>
     <p class="hint" id="fixNote"></p>
     <button class="primary" type="submit">Save</button>
   </form>
@@ -507,7 +507,15 @@
       <textarea id="wordsInput" rows="2" autocomplete="off" placeholder="Ms. Park, Jayden, photosynthesis"></textarea>
     </label>
     <p class="hint">When the captions get one of these nearly right, it's fixed. Tap any line in the captions to fix a word yourself; the new word is added here.</p>
+    <div id="fixesBox" hidden>
+      <p class="field-label">Fixes it learned from you</p>
+      <p class="hint">Next time it hears the left side, it writes the right side. A fix to an everyday word is used after you've made it twice.</p>
+      <ul id="fixesList" class="fixes-list"></ul>
+      <button class="secondary" id="fixesClear">Forget all fixes</button>
+    </div>
     <button class="secondary" id="mediaBtn">Caption a video, a call or a recording</button>
+    <button class="secondary" id="floatBtn">Float captions over other apps</button>
+    <p class="hint" id="floatNote">A small captions window that stays on top while you use other apps, like a video call or a lecture. Works in Chrome and Edge on a computer.</p>
     </div>
 
     <h3>Sign language</h3>
@@ -695,7 +703,12 @@
 <!-- History -->
 <dialog id="history" class="sheet" aria-labelledby="hTitle">
   <div class="sheet-head"><h2 id="hTitle">Saved conversations</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
-  <div class="sheet-body"><div id="historyList"></div></div>
+  <div class="sheet-body">
+    <label class="field"><span>Search saved conversations</span>
+      <input id="histSearch" type="search" autocomplete="off" placeholder="A word or a name">
+    </label>
+    <div id="historyList"></div>
+  </div>
 </dialog>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">

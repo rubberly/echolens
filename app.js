@@ -7,7 +7,8 @@ import {
   soundDirection, directionWords, DirectionTrack, NIGHT_SOUNDS, nightStage,
   recap, recapText, makeRoomCode, parseRoomCode, roomLineAction, sameSpeech, capitalize,
   baseLang, needsTranslation, plainEnglish, emergencyTextLink,
-  BeepDetector, clinkNotAlarm, fixWords, wordsToKnowList, newWordsIn } from './core.js';
+  BeepDetector, clinkNotAlarm, fixWords, wordsToKnowList, newWordsIn,
+  learnFixes, rememberFixes, applyFixes, searchHistory } from './core.js';
 import { classNotesHTML, classNotesText, notesFileName } from './notes.js';
 import { SPEECH_LANGS, TRANSLATE_LANGS } from './languages.js';
 import { MediaCaptions, timeStamp } from './media-captions.js';
@@ -198,6 +199,73 @@ function fillLineEl(p, line) {
 // Tap a line to fix a word. The fix is kept in the transcript (and the saved conversation),
 // and new words go into Words to know so the captions get them right next time.
 let fixing = null;
+// Learn from a fix: new words become words to know, and each change is remembered for next time.
+function learnFrom(before, after) {
+  const add = newWordsIn(before, after);
+  if (add.length) S.myWords = wordsToKnowList([...(S.myWords || []), ...add]);
+  const pairs = learnFixes(before, after);
+  if (pairs.length) S.myFixes = rememberFixes(S.myFixes, pairs);
+  if (add.length || pairs.length) { save(); $('wordsInput').value = (S.myWords || []).join(', '); renderFixes(); }
+}
+function renderFixes() {
+  const list = $('fixesList'), fixes = S.myFixes || [];
+  $('fixesBox').hidden = !fixes.length;
+  list.textContent = '';
+  for (const f of fixes.slice().reverse()) {
+    const li = el('li');
+    li.append(el('span', 'fix-from', f.from), el('span', 'fix-arrow', ' → '), el('span', 'fix-to', f.to), el('span', 'fix-n', f.n > 1 ? ` (${f.n} times)` : ''));
+    const rm = el('button', 'secondary small', 'Remove');
+    rm.setAttribute('aria-label', `Remove the fix ${f.from} to ${f.to}`);
+    rm.addEventListener('click', () => { S.myFixes = (S.myFixes || []).filter(x => x.from !== f.from); save(); renderFixes(); });
+    li.appendChild(rm);
+    list.appendChild(li);
+  }
+}
+$('fixesClear').addEventListener('click', () => { S.myFixes = []; save(); renderFixes(); });
+
+// Floating captions: a small always-on-top window (Document Picture-in-Picture, Chrome and Edge on computers)
+// that shows the last few lines while you use another app.
+let pipWin = null;
+function floatLabel() { $('floatBtn').textContent = pipWin ? 'Close the floating captions' : 'Float captions over other apps'; }
+async function floatCaptions() {
+  if (pipWin) { pipWin.close(); return; }
+  if (!('documentPictureInPicture' in window)) { $('floatNote').textContent = 'This browser can\'t float a window. It works in Chrome and Edge on a computer.'; return; }
+  try { pipWin = await window.documentPictureInPicture.requestWindow({ width: 560, height: 220 }); }
+  catch (err) { $('floatNote').textContent = 'The floating window couldn\'t open: ' + err.message; return; }
+  const d = pipWin.document, cs = getComputedStyle(document.body);
+  d.title = 'Sightline captions';
+  const font = d.createElement('link'); font.rel = 'stylesheet'; font.href = 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap';
+  const st = d.createElement('style');
+  st.textContent = `html,body{margin:0;height:100%;background:${cs.getPropertyValue('--bg')};color:${cs.getPropertyValue('--text')};font-family:'Atkinson Hyperlegible',system-ui,sans-serif}
+#c{height:100%;overflow:auto;padding:10px 14px;box-sizing:border-box;font-size:${Math.max(20, Math.min(34, S.textSize))}px;line-height:1.3}
+p{margin:0 0 6px}.who{color:${cs.getPropertyValue('--accent-text')};font-weight:700;margin-right:.4em}.tag{color:${cs.getPropertyValue('--muted')}}.int{color:${cs.getPropertyValue('--muted')}}
+.empty{color:${cs.getPropertyValue('--muted')};font-size:18px}`;
+  d.head.append(font, st);
+  const box = d.createElement('div'); box.id = 'c'; box.setAttribute('aria-live', 'polite'); d.body.appendChild(box);
+  const upd = () => {
+    box.textContent = '';
+    const lines = [...$('lines').querySelectorAll('.line')].slice(-4);
+    for (const p of lines) {
+      const q = d.createElement('p'), who = p.querySelector('.who, .voice-chip');
+      if (p.classList.contains('tag')) q.className = 'tag';
+      if (who) { const w = d.createElement('span'); w.className = 'who'; w.textContent = who.textContent; q.appendChild(w); }
+      q.appendChild(d.createTextNode((p.querySelector('.txt') || p).textContent));
+      box.appendChild(q);
+    }
+    const it = $('interim').textContent;
+    if (it) { const q = d.createElement('p'); q.className = 'int'; q.textContent = it; box.appendChild(q); }
+    if (!box.childNodes.length) { const q = d.createElement('p'); q.className = 'empty'; q.textContent = state.listening ? 'Listening…' : 'Captions show here when Sightline is listening.'; box.appendChild(q); }
+    box.scrollTop = box.scrollHeight;
+  };
+  const mo = new MutationObserver(upd);
+  mo.observe($('lines'), { childList: true, subtree: true, characterData: true });
+  mo.observe($('interim'), { childList: true, subtree: true, characterData: true });
+  upd();
+  pipWin.addEventListener('pagehide', () => { mo.disconnect(); pipWin = null; floatLabel(); });
+  floatLabel();
+}
+$('floatBtn').addEventListener('click', floatCaptions);
+if (!('documentPictureInPicture' in window)) { $('floatBtn').hidden = true; $('floatNote').hidden = true; }
 $('lines').addEventListener('click', (e) => {
   if (e.target.closest('button, a, .voice-chip')) return;
   const p = e.target.closest('.line');
@@ -217,13 +285,10 @@ $('fixForm').addEventListener('submit', (e) => {
   const { line, p } = fixing;
   const now = $('fixIn').value.replace(/\s+/g, ' ').trim();
   if (now && now !== line.text) {
-    if ($('fixRemember').checked) {
-      const add = newWordsIn(line.text, now);
-      if (add.length) { S.myWords = wordsToKnowList([...(S.myWords || []), ...add]); $('wordsInput').value = S.myWords.join(', '); save(); }
-    }
+    if ($('fixRemember').checked) learnFrom(line.text, now);
     line.text = now; line.fixed = true; line.confidence = 1; delete line.trans; delete line.transOf;
     fillLineEl(p, line);
-    saveSession();
+    if (state.sessionStart) saveSession(); // only a conversation that was really listened to
   }
   fixing = null;
   close($('fixDlg'));
@@ -288,6 +353,7 @@ function onInterim(text) {
 
 function onFinal(text, confidence, demoTone, demoVoice) {
   if (state.speaking) return;
+  if (S.myFixes && S.myFixes.length) text = applyFixes(text, S.myFixes);
   if (S.myWords && S.myWords.length) text = fixWords(text, S.myWords);
   if (state.asrOn) renderPrivateInterim();
   // a linked phone already sent these words: it's the same speech, so show it once
@@ -1125,6 +1191,7 @@ function openSettings() {
   $('helpNumber').value = S.helpNumber;
   $('namesInput').value = S.names.join(', ');
   $('wordsInput').value = (S.myWords || []).join(', ');
+  renderFixes();
   $('optVibrate').disabled = !canVibrate;
   $('vibrateNote').textContent = canVibrate ? '' : 'This browser can\'t vibrate (iPhones don\'t allow it). Keep "Flash the screen" on.';
   renderTypeList();
@@ -1638,7 +1705,10 @@ function renderHistory() {
       ? 'Nothing saved yet. Conversations appear here after you pause.'
       : 'Sightline isn\'t saving conversations. To keep them on this phone, turn on "Save conversations" in Settings.'));
   }
-  for (const h of all) {
+  const q = $('histSearch').value;
+  const found = searchHistory(all, q);
+  if (all.length && q.trim() && !found.length) list.appendChild(el('p', 'hint', `No saved conversation mentions "${q.trim()}".`));
+  for (const { h, snippet, at, len } of found) {
     const card = el('div', 'hist-item');
     const title = el('h4', '', new Date(h.start).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }));
     const meta = el('p', '', `${h.lines} line${h.lines === 1 ? '' : 's'}`);
@@ -1659,8 +1729,7 @@ function renderHistory() {
       save2.addEventListener('click', () => {
         const all2 = loadJSON(HKEY) || [], item = all2.find(x => x.id === h.id);
         if (item && ta.value.trim() !== item.text) {
-          const add = newWordsIn(item.text, ta.value);
-          if (add.length) { S.myWords = wordsToKnowList([...(S.myWords || []), ...add]); save(); }
+          learnFrom(item.text, ta.value);
           item.text = ta.value.trim(); item.fixed = true; saveJSON(HKEY, all2);
         }
         renderHistory();
@@ -1679,11 +1748,18 @@ function renderHistory() {
       saveJSON(HKEY, (loadJSON(HKEY) || []).filter(x => x.id !== h.id));
       renderHistory();
     }, 'danger');
-    card.append(title, meta, row, pre);
+    card.append(title, meta);
+    if (snippet) {
+      const sn = el('p', 'hist-snippet');
+      sn.append(snippet.slice(0, at), el('mark', '', snippet.slice(at, at + len)), snippet.slice(at + len));
+      card.appendChild(sn);
+    }
+    card.append(row, pre);
     list.appendChild(card);
   }
 }
 $('historyBtn').addEventListener('click', () => { if (state.listening) saveSession(); renderHistory(); open($('history')); });
+$('histSearch').addEventListener('input', renderHistory);
 
 // Keyboard: space starts/pauses when nothing else has focus
 document.addEventListener('keydown', (e) => {

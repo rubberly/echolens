@@ -226,3 +226,27 @@ test('the sound AI hearing dishes holds back a beep alarm', () => {
   assert.equal(clinkNotAlarm([{ categoryName: 'Dishes, pots, and pans', score: 0.6 }, { categoryName: 'Alarm', score: 0.1 }]), true);
   assert.equal(clinkNotAlarm([{ categoryName: 'Smoke detector, smoke alarm', score: 0.5 }]), false);
 });
+
+// ---------- Learning from fixes, searching saved conversations ----------
+import { learnFixes, rememberFixes, applyFixes, searchHistory } from '../core.js';
+test('a fix is learned word by word, and new words added after it are left out', () => {
+  assert.deepEqual(learnFixes('bring your fizz ed clothes', 'bring your phys ed clothes'), [{ from: 'fizz', to: 'phys' }]);
+  assert.deepEqual(learnFixes('the volcano is due on wensday', 'The volcano is due on Wednesday, Mr. Okafor said'), [{ from: 'wensday', to: 'Wednesday' }]);
+  assert.deepEqual(learnFixes('same words', 'same words'), []);
+});
+test('learned fixes are used next time; everyday words only after two fixes', () => {
+  let f = rememberFixes([], learnFixes('bring your fizz ed clothes', 'bring your phys ed clothes'));
+  f = rememberFixes(f, learnFixes('i want to go their', 'I want to go there'));
+  assert.equal(applyFixes('Fizz ed is at nine. Go their now', f), 'Phys ed is at nine. Go their now');
+  f = rememberFixes(f, learnFixes('sit their', 'sit there'));
+  assert.equal(applyFixes('Fizz ed is at nine. Go their now', f), 'Phys ed is at nine. Go there now');
+  assert.equal(f.find(x => x.from === 'their').n, 2);
+  assert.equal(applyFixes('nothing', []), 'nothing');
+});
+test('saved conversations can be searched, with the matching bit shown', () => {
+  const items = [{ id: 1, text: 'hello\nMs. Park: the volcano project is due Wednesday' }, { id: 2, text: 'lunch plans' }];
+  const r = searchHistory(items, 'VOLCANO');
+  assert.equal(r.length, 1);
+  assert.equal(r[0].snippet.slice(r[0].at, r[0].at + r[0].len), 'volcano');
+  assert.equal(searchHistory(items, '').length, 2);
+});

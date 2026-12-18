@@ -613,16 +613,38 @@ if (!process.env.BASE_URL) {
   await page.click('#fixForm button[type=submit]'); await sleep(200);
   const after = await page.evaluate(() => ({ text: document.getElementById('lines').textContent, words: JSON.parse(localStorage.getItem('echolens.settings')).myWords }));
   check('…the line is fixed, and the new name becomes a word to know', /Wednesday, Mr\. Okafor said/.test(after.text) && after.words.includes('Okafor') && !(await page.$eval('#fixDlg', d => d.open)), JSON.stringify(after.words));
+  // it learned the fix: the same mistake is written the right way next time
+  await page.evaluate(() => { window.__echo.onFinal('the essay is due wensday', 0.9); });
+  await sleep(200);
+  check('…and it learns from the fix: "wensday" is written "Wednesday" next time', /essay is due Wednesday/.test(await text(page, '#lines')), await text(page, '#lines'));
+  const fx = await page.evaluate(() => { document.getElementById('settingsBtn').click(); return { shown: !document.getElementById('fixesBox').hidden, list: document.getElementById('fixesList').textContent }; });
+  check('…the fixes it learned are listed in Settings, and can be removed', fx.shown && /wensday.*Wednesday/.test(fx.list), fx.list);
+  await page.evaluate(() => { document.querySelector('#fixesList button').click(); document.getElementById('settings').close(); });
+  check('…Remove forgets it', await page.evaluate(() => !(JSON.parse(localStorage.getItem('echolens.settings')).myFixes || []).some(f => f.from === 'wensday')));
   await page.click('#historyBtn'); await sleep(300);
   const fixB = await page.evaluateHandle(() => [...document.querySelectorAll('#historyList button')].find(b => b.textContent === 'Fix words'));
   await fixB.click(); await sleep(150);
   await page.$eval('#historyList textarea', t => { t.value = 'Ms. Park: bring your phys ed clothes'; });
   await page.evaluate(() => [...document.querySelectorAll('#historyList button')].find(b => b.textContent === 'Save').click()); await sleep(200);
+  await page.type('#histSearch', 'clothes'); await sleep(150);
+  check('saved conversations can be searched: the matching words are shown and marked', await page.evaluate(() => document.querySelectorAll('#historyList .hist-item').length === 1 && document.querySelector('#historyList .hist-snippet mark').textContent === 'clothes'), await page.evaluate(() => document.getElementById('histSearch').value + ' | ' + document.getElementById('historyList').innerText.slice(0, 300)));
+  await page.$eval('#histSearch', i => { i.value = ''; i.dispatchEvent(new Event('input')); }); await sleep(100);
   check('a saved conversation can be fixed, word by word', await page.evaluate(() => JSON.parse(localStorage.getItem('echolens.history'))[0].text === 'Ms. Park: bring your phys ed clothes'));
   await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
   await page.evaluate(() => document.querySelector('#history').close()); await page.click('#settingsBtn'); await sleep(300);
   const ax = await page.evaluate(async () => (await window.axe.run(document.getElementById('settings'), { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => `${v.id}: ${v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
   check('no WCAG AA problems in Settings with Words to know', ax.length === 0, ax.join(' | '));
+  // floating captions (Chrome on a computer): a small window on top of other apps
+  const hasPip = await page.evaluate(() => 'documentPictureInPicture' in window);
+  if (hasPip) {
+    await page.evaluate(() => { if (!document.getElementById('settings').open) document.getElementById('settingsBtn').click(); }); await sleep(200);
+    await page.$eval('#floatBtn', b => b.scrollIntoView());
+    await page.click('#floatBtn'); await sleep(600);
+    const pip = await page.evaluate(() => { const w = window.documentPictureInPicture.window; return w ? w.document.getElementById('c').textContent : null; });
+    check('floating captions: a window on top shows the latest lines', pip && /essay is due Wednesday/.test(pip), String(pip));
+    await page.evaluate(() => window.documentPictureInPicture.window && window.documentPictureInPicture.window.close());
+    await page.evaluate(() => document.getElementById('settings').close());
+  } else check('floating captions: hidden where the browser can\'t float a window', await page.$eval('#floatBtn', b => b.hidden));
   check('no JavaScript errors (words to know, fixing)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }

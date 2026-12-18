@@ -1145,3 +1145,13 @@ body.in-app .lab-link[href="./"] { display: none; }
 .hist-fix { display: grid; gap: 8px; margin-top: 10px; }
 .hist-edit { width: 100%; font: inherit; font-size: 17px; line-height: 1.45; padding: 10px; background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: var(--r); }
 #fixIn, #wordsInput { width: 100%; font: inherit; font-size: 18px; padding: 10px; background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: var(--r); resize: vertical; }
+
+.field-label { margin: 14px 0 4px; font-weight: 700; }
+.fixes-list { list-style: none; margin: 0 0 10px; padding: 0; }
+.fixes-list li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); font-size: 17px; }
+.fixes-list .fix-from { color: var(--muted); text-decoration: line-through; }
+.fixes-list .fix-to { font-weight: 700; }
+.fixes-list .fix-n { color: var(--dim); }
+.fixes-list button { margin-left: auto; }
+.hist-snippet { color: var(--text) !important; font-size: 16px; margin: 4px 0 8px; }
+.hist-snippet mark { background: var(--accent); color: var(--accent-ink); padding: 0 2px; }

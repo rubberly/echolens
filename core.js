@@ -33,6 +33,7 @@ export const DEFAULT_SETTINGS = {
   translateTo: '',         // show captions in this language too ('' = off); translated on the device
   uiLang: '',              // the app's own screens: '' = the phone's language, 'en' or 'es'
   myWords: [],             // words to know: names and class words the captions should spell right
+  myFixes: [],             // fixes it learned from you: { from: 'fizz ed', to: 'phys ed', n: 2 }
   alertTypes: {
     alarm: true, siren: true, glass: true, doorbell: true, baby: true,
     name: true, phone: true, dog: true, water: false, speech: false, loud: true,
@@ -1779,4 +1780,90 @@ export function clinkNotAlarm(categories) {
     if (SOUND_TYPES.alarm.labels.some(l => l.toLowerCase() === n)) alarm = Math.max(alarm, c.score);
   }
   return clink >= 0.3 && clink > alarm * 2;
+}
+
+
+// ---------- Learning from your fixes ----------
+// When you fix a caption, Sightline lines up the old and new words and remembers what you changed
+// ("fizz ed" -> "phys ed"). Next time it hears the same thing, it writes it your way. A change to an
+// everyday word ("there" -> "their") is only used after you've made the same fix twice, because the
+// everyday word is usually right.
+const tokensOf = t => [...String(t).matchAll(/[A-Za-z0-9][A-Za-z0-9'’]*/g)].map(m => ({ w: m[0], k: m[0].toLowerCase().replace(/’/g, "'"), s: m.index, e: m.index + m[0].length }));
+export function learnFixes(before, after) {
+  const a = tokensOf(before), b = tokensOf(after);
+  if (!a.length || !b.length || a.length > 120 || b.length > 120) return [];
+  // longest common subsequence of words, then the runs between matches are the changes
+  const L = Array.from({ length: a.length + 1 }, () => new Int16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i].k === b[j].k ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = [];
+  let i = 0, j = 0, ri = 0, rj = 0;
+  const flush = () => {
+    const from = a.slice(ri, i);
+    let to = b.slice(rj, j);
+    // words added after the fix ("Wednesday, Mr. Okafor said") are new, not part of the fix
+    if (to.length > from.length + 1) to = to.slice(0, from.length);
+    if (from.length && to.length && from.length <= 3) {
+      const f = from.map(t => t.k).join(' '), tt = after.slice(to[0].s, to[to.length - 1].e);
+      if (f !== tt) out.push({ from: f, to: tt });
+    }
+  };
+  while (i < a.length && j < b.length) {
+    if (a[i].k === b[j].k) { flush(); i++; j++; ri = i; rj = j; }
+    else if (L[i + 1][j] >= L[i][j + 1]) i++;
+    else j++;
+  }
+  i = a.length; j = b.length; flush();
+  return out;
+}
+export function rememberFixes(list, pairs) {
+  const out = (list || []).map(f => ({ ...f }));
+  for (const p of pairs) {
+    const had = out.find(f => f.from === p.from);
+    if (had) { had.n = had.to === p.to ? had.n + 1 : 1; had.to = p.to; }
+    else out.push({ from: p.from, to: p.to, n: 1 });
+  }
+  return out.slice(-300);
+}
+function fixReady(f) {
+  const everyday = f.from.split(' ').every(w => COMMON_WORDS.has(w));
+  return f.n >= (everyday ? 2 : 1);
+}
+export function applyFixes(text, fixes) {
+  const ready = (fixes || []).filter(fixReady).sort((x, y) => y.from.split(' ').length - x.from.split(' ').length);
+  if (!text || !ready.length) return text;
+  const toks = tokensOf(text);
+  let res = '', at = 0, i = 0;
+  while (i < toks.length) {
+    let hit = null;
+    for (const f of ready) {
+      const ws = f.from.split(' '), n = ws.length;
+      if (i + n > toks.length) continue;
+      let ok = true;
+      for (let k = 0; k < n && ok; k++) {
+        if (toks[i + k].k !== ws[k]) ok = false;
+        else if (k && !/^[\s-]+$/.test(text.slice(toks[i + k - 1].e, toks[i + k].s))) ok = false;
+      }
+      if (ok) { hit = { f, n }; break; }
+    }
+    if (hit) {
+      let to = hit.f.to;
+      // keep a capital letter at the start of a sentence
+      if (/^[A-Z]/.test(toks[i].w) && /^[a-z]/.test(to) && (i === 0 || /[.!?]\s*$/.test(text.slice(0, toks[i].s)))) to = to[0].toUpperCase() + to.slice(1);
+      res += text.slice(at, toks[i].s) + to; at = toks[i + hit.n - 1].e; i += hit.n;
+    } else i++;
+  }
+  return res + text.slice(at);
+}
+// Saved conversations: which ones mention these words, and the bit around the first match.
+export function searchHistory(items, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return (items || []).map(h => ({ h, snippet: '' }));
+  const out = [];
+  for (const h of items || []) {
+    const t = String(h.text || ''), at = t.toLowerCase().indexOf(q);
+    if (at < 0) continue;
+    const s = Math.max(0, t.lastIndexOf('\n', at) + 1, at - 60), e = Math.min(t.length, at + q.length + 80);
+    out.push({ h, snippet: (s > 0 ? '…' : '') + t.slice(s, e).replace(/\n/g, ' ') + (e < t.length ? '…' : ''), at: at - s + (s > 0 ? 1 : 0), len: q.length });
+  }
+  return out;
 }
