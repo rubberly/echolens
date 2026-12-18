@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS = {
   myName: '',              // your name on linked phones
   translateTo: '',         // show captions in this language too ('' = off); translated on the device
   uiLang: '',              // the app's own screens: '' = the phone's language, 'en' or 'es'
+  myWords: [],             // words to know: names and class words the captions should spell right
   alertTypes: {
     alarm: true, siren: true, glass: true, doorbell: true, baby: true,
     name: true, phone: true, dog: true, water: false, speech: false, loud: true,
@@ -160,7 +161,7 @@ export function editDistance(a, b) {
   }
   return prev[n];
 }
-
+export 
 function wordMatches(word, part) {
   const w = word.replace(/'s$/, '');
   if (w === part) return true;
@@ -1587,4 +1588,195 @@ export function plainEnglish(text) {
 export function emergencyTextLink(title, at, number = '911') {
   const body = `I am Deaf / hard of hearing and can't call. My phone heard: ${title} at ${timeLabel(at)}. I need help. My address is: `;
   return `sms:${number}?&body=${encodeURIComponent(body)}`;
+}
+
+
+// ---------- Words to know: names and class words the captions should get right ----------
+// Speech recognition doesn't know "Jayden" or "photosynthesis" the way your class does. After each line,
+// words (or two or three words in a row) that sound and look almost the same as a word to know are
+// swapped for it: "Jaden" -> "Jayden", "photo synthesis" -> "photosynthesis". Everyday words are left
+// alone, so a name never replaces "price" or "mason jar".
+const COMMON_WORDS = new Set(('a about after again all also always am an and any are around as ask at away back be because been '
+  + 'before best better big bit both bring but by call came can car case cause class come could day did do does done down each '
+  + 'end even every eye far feel few find fine first for from gave get give go going good got great had hand has have he head '
+  + 'hear heard help her here him his home hope how i if in into is it its just keep kind know last late left less let life like '
+  + 'line little long look lot made make man many may me mean might mind more most much must my name need never new next nice no '
+  + 'not now of off oh ok okay old on once one only or other our out over own page part people place play please point price '
+  + 'put read real really right room said same saw say see seen she should show side since so some soon start still such sure '
+  + 'take talk tell than thank thanks that the their them then there these they thing think this those though thought three '
+  + 'through time to today told too took two under until up us use very wait want was way we week well went were what when '
+  + 'where which while who why will with word work would yeah year yes yet you your sound found round ground mason ready '
+  + 'bread trade grade great late wait weight eight paper park mark bark dark marker parker ever never clever '
+  + 'monday tuesday wednesday thursday friday saturday sunday january february march april june july august september october november december').split(' '));
+const lettersOf = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+// a rough "sounds like" key: first letter, then consonant sounds
+export function soundKey(word) {
+  let w = lettersOf(word).replace(/[0-9]/g, '');
+  if (!w) return '';
+  w = w.replace(/^kn/, 'n').replace(/^wr/, 'r').replace(/ph/g, 'f').replace(/ck/g, 'k').replace(/q/g, 'k').replace(/x/g, 'ks')
+    .replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/z/g, 's').replace(/dg/g, 'j').replace(/gh/g, '').replace(/y/g, 'i');
+  const first = /[aeiou]/.test(w[0]) ? 'a' : w[0];
+  const rest = w.slice(1).replace(/[aeiouhw]/g, '').replace(/(.)\1+/g, '$1');
+  return (first + rest).replace(/(.)\1+/g, '$1');
+}
+export function wordsToKnowList(input) {
+  const raw = Array.isArray(input) ? input : String(input || '').split(/[,\n;]/);
+  const out = [];
+  for (const w of raw) { const t = String(w).trim().replace(/\s+/g, ' ').slice(0, 40); if (t && lettersOf(t).length >= 2 && !out.some(o => o.toLowerCase() === t.toLowerCase())) out.push(t); }
+  return out.slice(0, 200);
+}
+function nearEnough(heard, known) {
+  const a = lettersOf(heard), b = lettersOf(known);
+  if (a === b) return true;
+  if (b.length < 4 || a.length < 3) return false;
+  const d = editDistance(a, b), allow = b.length >= 12 ? 3 : b.length >= 8 ? 2 : 1;
+  if (d <= allow && (a[0] === b[0] || soundKey(a) === soundKey(b))) return true;
+  return soundKey(a) === soundKey(b) && Math.abs(a.length - b.length) <= 2 && d <= allow + 1;
+}
+// text: one caption line. words: the user's words to know. Returns the fixed line.
+export function fixWords(text, words) {
+  const known = wordsToKnowList(words);
+  if (!text || !known.length) return text;
+  const toks = [...String(text).matchAll(/[A-Za-z0-9][A-Za-z0-9'’]*/g)].map(m => ({ w: m[0], s: m.index, e: m.index + m[0].length }));
+  const out = [];
+  let i = 0;
+  while (i < toks.length) {
+    let hit = null;
+    for (let span = 3; span >= 1 && !hit; span--) {
+      if (i + span > toks.length) continue;
+      const group = toks.slice(i, i + span);
+      // only join words that are next to each other (a space or a hyphen between them)
+      if (group.some((t, k) => k && !/^[\s-]+$/.test(text.slice(group[k - 1].e, t.s)))) continue;
+      const heard = group.map(t => t.w).join(' ');
+      for (const k of known) {
+        const kTokens = k.split(/[\s-]+/).length;
+        if (span > kTokens + 1) continue;
+        const exact = lettersOf(heard) === lettersOf(k);
+        if (exact ? heard === k : (span === 1 && COMMON_WORDS.has(heard.toLowerCase())) || !nearEnough(heard, k)) continue;
+        // an exact match in different case: only fix names (capitalised words to know) and joined-up words
+        if (exact && span === 1 && k === k.toLowerCase()) continue;
+        hit = { span, word: k, s: group[0].s, e: group[span - 1].e };
+        break;
+      }
+    }
+    if (hit) { out.push(hit); i += hit.span; } else i++;
+  }
+  let res = '', at = 0;
+  for (const h of out) { res += text.slice(at, h.s) + h.word; at = h.e; }
+  return res + text.slice(at);
+}
+// The words that changed when a person corrected a caption: these become words to know.
+export function newWordsIn(before, after) {
+  const had = new Set((String(before).toLowerCase().match(/[a-z0-9'’]+/g) || []));
+  const out = [];
+  for (const w of String(after).match(/[A-Za-z0-9][A-Za-z0-9'’]*/g) || []) {
+    if (!had.has(w.toLowerCase()) && w.length >= 3 && !COMMON_WORDS.has(w.toLowerCase()) && !out.includes(w)) out.push(w);
+  }
+  return out;
+}
+
+// ---------- Beeping alarms: smoke alarms, carbon monoxide alarms, alarm clocks ----------
+// Smoke and CO alarms beep one clear high tone (about 2 to 4 kHz) on and off: three beeps and a pause
+// (T3), or four (T4). The sound AI sometimes misses them, so this listens for exactly that: one strong,
+// narrow tone in that range that keeps switching on and off at the same pitch. It needs no download,
+// so it also works when the sound AI can't load.
+function fftPower(x) {
+  const n = x.length, re = Float64Array.from(x), im = new Float64Array(n);
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { const t = re[i]; re[i] = re[j]; re[j] = t; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const a = i + k, b = a + len / 2;
+        const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+      }
+    }
+  }
+  const p = new Float64Array(n / 2);
+  for (let k = 0; k < n / 2; k++) p[k] = re[k] * re[k] + im[k] * im[k];
+  return p;
+}
+// One window (about a second) of sound: is an alarm beeping in it? Returns { beeping, hz }.
+export function beepWindow(samples, rate, { lowHz = 1700, highHz = 4600 } = {}) {
+  let n = 256;
+  while (n < rate * 0.03) n <<= 1;
+  const hop = n >> 1, hann = new Float64Array(n);
+  for (let i = 0; i < n; i++) hann[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
+  const binHz = rate / n, lo = Math.max(2, Math.floor(lowHz / binHz)), hi = Math.min(n / 2 - 3, Math.ceil(highHz / binHz));
+  const frames = [];
+  const buf = new Float64Array(n);
+  for (let s = 0; s + n <= samples.length; s += hop) {
+    let e = 0;
+    for (let i = 0; i < n; i++) { const v = samples[s + i]; buf[i] = v * hann[i]; e += v * v; }
+    const rms = Math.sqrt(e / n);
+    const p = fftPower(buf);
+    let total = 0, band = 0, k0 = lo;
+    for (let k = 2; k < n / 2; k++) total += p[k];
+    for (let k = lo; k <= hi; k++) { band += p[k]; if (p[k] > p[k0]) k0 = k; }
+    let peak = 0;
+    for (let k = k0 - 2; k <= k0 + 2; k++) peak += p[k];
+    frames.push({ on: rms > 0.002 && peak > 0.55 * band && peak > 0.3 * total, k: k0, pow: e });
+  }
+  if (frames.length < 8) return { beeping: false, hz: 0 };
+  const on = frames.filter(f => f.on);
+  const frac = on.length / frames.length;
+  let starts = 0;
+  for (let i = 1; i < frames.length; i++) if (frames[i].on && !frames[i - 1].on) starts++;
+  if (frames[0].on) starts++;
+  const ks = on.map(f => f.k).sort((a, b) => a - b), mid = ks[ks.length >> 1] || 0;
+  const steady = on.filter(f => Math.abs(f.k - mid) <= 2).length >= 0.7 * on.length;
+  // beeping: on for part of the time (not a steady whistle), switched on at least twice or
+  // beeping off once, always at the same pitch
+  // an alarm's beep stays at one loudness until it stops; a clinking glass or a struck pan fades away
+  const segs = [];
+  for (let i = 0; i < frames.length; i++) {
+    if (!frames[i].on) continue;
+    let j = i; while (j + 1 < frames.length && frames[j + 1].on) j++;
+    segs.push(frames.slice(i, j + 1)); i = j;
+  }
+  const long = segs.filter(g => g.length >= 4);
+  const fades = g => {
+    const v = g.slice(1, -1).map(f => f.pow), top = v.indexOf(Math.max(...v));
+    let low = v[top];
+    for (let i = top + 1; i < v.length; i++) { if (v[i] > low * 1.5) return false; low = Math.min(low, v[i]); }
+    return low < v[top] / 4;
+  };
+  const flat = long.filter(g => !fades(g));
+  // every beep about as loud as the others (one alarm), not a few clinks of different strengths
+  const loudness = segs.map(g => g.reduce((a, f) => a + f.pow, 0) / g.length);
+  const even = segs.length < 2 || Math.max(...loudness) <= 4 * Math.min(...loudness);
+  const level = even && (long.length ? flat.length >= 1 && flat.length * 2 >= long.length : segs.length >= 2);
+  const beeping = on.length >= 3 && frac >= 0.12 && frac <= 0.85 && starts >= 1 && frames.some(f => !f.on) && steady && level;
+  return { beeping, hz: Math.round(mid * binHz) };
+}
+// Fires when 2 of the last 3 windows beep, like the other alerts, so one beep of a microwave doesn't.
+export class BeepDetector {
+  constructor() { this.hist = []; }
+  push(samples, rate) {
+    const w = beepWindow(samples, rate);
+    this.hist.push(w.beeping);
+    if (this.hist.length > 3) this.hist.shift();
+    return this.hist.filter(Boolean).length >= 2;
+  }
+  reset() { this.hist = []; }
+}
+
+// When the sound AI is sure it hears dishes or clinking glass, a beep pattern is probably that, not an alarm.
+const CLINK_LABELS = ['dishes, pots, and pans', 'cutlery, silverware', 'chink, clink', 'glass', 'wind chime', 'bell', 'jingle bell', 'tuning fork', 'music', 'musical instrument'];
+export function clinkNotAlarm(categories) {
+  let clink = 0, alarm = 0;
+  for (const c of categories || []) {
+    const n = String(c.categoryName).toLowerCase();
+    if (CLINK_LABELS.includes(n)) clink = Math.max(clink, c.score);
+    if (SOUND_TYPES.alarm.labels.some(l => l.toLowerCase() === n)) alarm = Math.max(alarm, c.score);
+  }
+  return clink >= 0.3 && clink > alarm * 2;
 }

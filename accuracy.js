@@ -2,7 +2,7 @@
 import {
   wordErrors, mixAtSnr, EVAL_CONDITIONS, summarizeAccuracy, summarizeAlerts, accuracyCSV,
   SoundAlerter, SOUND_TYPES, FIELD_SENTENCES, cleanAsrText,
-  TrainedEvents, soundTypeProbs, isIgnoredNoise, sparseScores, denseScores,
+  TrainedEvents, soundTypeProbs, isIgnoredNoise, sparseScores, denseScores, BeepDetector, clinkNotAlarm,
 } from './core.js';
 
 const $ = id => document.getElementById(id);
@@ -340,7 +340,7 @@ async function trainedModel() {
 async function alertsFor(x, model) {
   const c = await yamnet();
   let t = 0;
-  const alerter = new SoundAlerter({ now: () => t }), ev = new TrainedEvents({ now: () => t });
+  const alerter = new SoundAlerter({ now: () => t }), ev = new TrainedEvents({ now: () => t }), beeps = new BeepDetector();
   const enabled = Object.fromEntries(Object.keys(SOUND_TYPES).map(k => [k, k !== 'name' && k !== 'speech' && k !== 'loud']));
   const fired = [], win = Math.round(RATE * 0.975), hop = RATE / 2;
   for (let s = 0; s + win <= x.length; s += hop) {
@@ -359,6 +359,8 @@ async function alertsFor(x, model) {
     if (probs && isIgnoredNoise(model, probs)) for (const k of Object.keys(en)) if (SOUND_TYPES[k] && SOUND_TYPES[k].level !== 'urgent') en[k] = false;
     const now = alerter.push(cats, en).map(f => f.type);
     for (const a of trained.alerts) if (en[a] !== false && !now.includes(a) && alerter.fire(a)) now.push(a);
+    // the beeping-alarm check, as the app does it
+    if (!window.__accNoBeep && beeps.push(x.subarray(s, s + win), RATE) && en.alarm && !now.includes('alarm') && !clinkNotAlarm(cats) && alerter.fire('alarm')) now.push('alarm');
     for (const f of now) if (!fired.includes(f)) fired.push(f);
   }
   return fired;

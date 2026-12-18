@@ -182,3 +182,47 @@ test('Emergency: a Text 911 link says you are Deaf and what was heard; the Inter
   assert.match(decodeURIComponent(l), /Deaf.*Smoke or fire alarm.*address/);
   assert.ok(SHOW_CARDS.some(c => c.label === 'Interpreter') && SHOW_CARDS.some(c => c.label === 'Emergency'));
 });
+
+// ---------- Words to know, fixing captions, beeping alarms (December 18) ----------
+import { fixWords, newWordsIn, wordsToKnowList, BeepDetector, beepWindow, clinkNotAlarm } from '../core.js';
+import { make as makeSound } from '../tools/gen-sounds.mjs';
+
+test('words to know fix near-misses of names and class words', () => {
+  const W = ['Jayden', 'photosynthesis', 'Ms. Park'];
+  assert.equal(fixWords('Jaden can you bring the poster', W), 'Jayden can you bring the poster');
+  assert.equal(fixWords('we studied photo synthesis today', W), 'we studied photosynthesis today');
+  assert.equal(fixWords('ms park said the price is right', W), 'Ms. Park said the price is right');
+});
+test('words to know leave everyday words alone', () => {
+  const W = ['Bryce', 'Mason', 'Ella'];
+  assert.equal(fixWords('the price is right', W), 'the price is right');
+  assert.equal(fixWords('they put it all away', W), 'they put it all away');
+  assert.equal(fixWords('', W), '');
+  assert.equal(fixWords('nothing to fix', []), 'nothing to fix');
+});
+test('a corrected line adds its new words, and the list is tidy', () => {
+  assert.deepEqual(newWordsIn('jaden can bring the poster', 'Jayden can bring the poster'), ['Jayden']);
+  assert.deepEqual(wordsToKnowList(' Jayden, jayden ,, photosynthesis\nMs. Park '), ['Jayden', 'photosynthesis', 'Ms. Park']);
+});
+
+const RATE = 16000;
+const fires = (x) => { const d = new BeepDetector(); for (let s = 0; s + 15600 <= x.length; s += 8000) if (d.push(x.subarray(s, s + 15600), RATE)) return true; return false; };
+test('beeping alarms: a T3 smoke alarm and an alarm clock are caught', () => {
+  const n = 4 * RATE, sq = (t, f) => Math.sign(Math.sin(2 * Math.PI * f * t)) * 0.5;
+  const smoke = new Float32Array(n), clock = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const t = i / RATE; smoke[i] = (t % 4 < 1.5 && t % 1 < 0.5) ? sq(t, 3100) : 0; clock[i] = (t % 1 < 0.5 && t % 0.125 < 0.07) ? sq(t, 2048) * 0.8 : 0; }
+  assert.ok(fires(smoke)); assert.ok(fires(clock));
+  assert.ok(beepWindow(smoke.subarray(0, 15600), RATE).hz > 2900);
+});
+test('beeping alarms: talking, music and noise do not set it off', () => {
+  for (const f of fs.readdirSync('media/eval').filter(f => f.endsWith('.wav')).slice(0, 20)) {
+    const b = fs.readFileSync('media/eval/' + f), d = b.indexOf('data') + 8, x = new Float32Array((b.length - d) >> 1);
+    for (let i = 0; i < x.length; i++) x[i] = b.readInt16LE(d + 2 * i) / 32768;
+    assert.equal(fires(x), false, f);
+  }
+  for (const k of ['TV or music', 'Fan or air conditioning', 'Doorbell or knock', 'Siren or car horn']) for (let s = 1; s <= 5; s++) assert.equal(fires(makeSound(k, 500 + s, 4)), false, `${k} ${s}`);
+});
+test('the sound AI hearing dishes holds back a beep alarm', () => {
+  assert.equal(clinkNotAlarm([{ categoryName: 'Dishes, pots, and pans', score: 0.6 }, { categoryName: 'Alarm', score: 0.1 }]), true);
+  assert.equal(clinkNotAlarm([{ categoryName: 'Smoke detector, smoke alarm', score: 0.5 }]), false);
+});

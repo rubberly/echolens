@@ -181,6 +181,7 @@
           <li><b>Text 911.</b> On every urgent alert: says you're Deaf and what the phone heard.</li>
           <li><b>Videos and calls.</b> Caption a voicemail, a lecture video or a video call.</li>
           <li><b>Translation.</b> Captions in your language, translated on the device.</li>
+          <li><b>Words to know.</b> Add names and class words; tap any line to fix a word.</li>
           <li><b>Speech practice.</b> For people who choose to speak: mouth shapes, loudness and pitch.</li>
         </ul>
       </section>
@@ -438,6 +439,18 @@
   </form>
 </dialog>
 
+<dialog id="fixDlg" class="sheet small-sheet" aria-labelledby="fixTitle">
+  <div class="sheet-head"><h2 id="fixTitle">Fix this line</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <form id="fixForm" class="sheet-body">
+    <label class="field"><span>What was really said</span>
+      <textarea id="fixIn" rows="3" autocomplete="off"></textarea>
+    </label>
+    <label class="toggle"><input type="checkbox" id="fixRemember" checked><span>Remember new words for next time</span></label>
+    <p class="hint" id="fixNote"></p>
+    <button class="primary" type="submit">Save</button>
+  </form>
+</dialog>
+
 <dialog id="settings" class="sheet" aria-labelledby="sTitle">
   <div class="sheet-head"><h2 id="sTitle">Settings</h2><button class="icon-btn" data-close aria-label="Close settings"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="sheet-body">
@@ -450,9 +463,9 @@
     <label class="toggle"><input type="checkbox" id="optBold"><span>Bold text</span></label>
     <div class="field"><span>Colors</span>
       <div class="segmented" role="radiogroup" aria-label="Colors">
-        <button role="radio" data-theme-pick="dark">Ink</button>
-        <button role="radio" data-theme-pick="light">Paper</button>
-        <button role="radio" data-theme-pick="contrast">High contrast</button>
+        <button role="radio" aria-checked="false" data-theme-pick="dark">Ink</button>
+        <button role="radio" aria-checked="false" data-theme-pick="light">Paper</button>
+        <button role="radio" aria-checked="false" data-theme-pick="contrast">High contrast</button>
       </div>
     </div>
     <label class="field"><span>Language people are speaking</span>
@@ -475,21 +488,25 @@
     <p class="hint" id="transNote" role="status" aria-live="polite"></p>
     <div class="field"><span>Where speech becomes words</span>
       <div class="segmented" role="radiogroup" aria-label="Where speech becomes words">
-        <button role="radio" data-engine-pick="browser">Speech service</button>
-        <button role="radio" data-engine-pick="phone">Private, on this phone</button>
+        <button role="radio" aria-checked="false" data-engine-pick="browser">Speech service</button>
+        <button role="radio" aria-checked="false" data-engine-pick="phone">Private, on this phone</button>
       </div>
     </div>
     <div class="field" id="asrSizeField" hidden><span>Private captions model</span>
       <div class="segmented" role="radiogroup" aria-label="Private captions model">
-        <button role="radio" data-asr-size="auto">Best for this device</button>
-        <button role="radio" data-asr-size="base">More accurate</button>
-        <button role="radio" data-asr-size="tiny">Faster</button>
+        <button role="radio" aria-checked="false" data-asr-size="auto">Best for this device</button>
+        <button role="radio" aria-checked="false" data-asr-size="base">More accurate</button>
+        <button role="radio" aria-checked="false" data-asr-size="tiny">Faster</button>
       </div>
     </div>
     <p class="hint" id="engineNote" role="status" aria-live="polite"></p>
     <label class="toggle"><input type="checkbox" id="optCaptions"><span>Show captions</span></label>
     <label class="toggle"><input type="checkbox" id="optTags"><span>Write sounds into the captions, like <span class="tag">[laughter]</span></span></label>
     <label class="toggle"><input type="checkbox" id="optUnsure"><span>Mark words that might be wrong</span></label>
+    <label class="field"><span>Words to know: names and class words to spell right, separated by commas</span>
+      <textarea id="wordsInput" rows="2" autocomplete="off" placeholder="Ms. Park, Jayden, photosynthesis"></textarea>
+    </label>
+    <p class="hint">When the captions get one of these nearly right, it's fixed. Tap any line in the captions to fix a word yourself; the new word is added here.</p>
     <button class="secondary" id="mediaBtn">Caption a video, a call or a recording</button>
     </div>
 
@@ -516,8 +533,8 @@
     <p class="hint">A light tap as each word starts, so you feel the rhythm. Soft taps mean they're talking quietly, strong ones mean they're loud. It only taps while someone is talking, and stops for alerts. It's a lot of buzzing, so it starts off.</p>
     <div class="field"><span>How it feels</span>
       <div class="segmented" role="radiogroup" aria-label="How it feels">
-        <button role="radio" data-feel-pick="taps">A tap per word</button>
-        <button role="radio" data-feel-pick="voice">Buzz with their voice</button>
+        <button role="radio" aria-checked="false" data-feel-pick="taps">A tap per word</button>
+        <button role="radio" aria-checked="false" data-feel-pick="voice">Buzz with their voice</button>
       </div>
     </div>
     <div class="stack tight">

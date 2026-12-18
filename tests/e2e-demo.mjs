@@ -592,6 +592,41 @@ if (!process.env.BASE_URL) {
   await page.ctx.close();
 }
 
+// Words to know, fixing a line, fixing a saved conversation (December 18)
+{
+  const page = await newPage(390, 844, true);
+  await page.goto(BASE + '?nosw=1', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => {
+    localStorage.setItem('echolens.settings', JSON.stringify({ onboarded: true, myWords: ['Jayden', 'photosynthesis'], saveHistory: true }));
+    localStorage.setItem('echolens.history', JSON.stringify([{ id: 1, start: Date.now() - 3600e3, end: Date.now() - 3000e3, lines: 1, text: 'Ms. Park: bring your fizz ed clothes' }]));
+  });
+  await page.reload({ waitUntil: 'networkidle0' });
+  await page.evaluate(() => { window.__echo.onFinal('Jaden can you bring the photo synthesis poster', 0.9); });
+  await sleep(200);
+  check('words to know: "Jaden" and "photo synthesis" are written as the words you added', /Jayden can you bring the photosynthesis poster/.test(await text(page, '#lines')), await text(page, '#lines'));
+  await page.evaluate(() => { window.__echo.onFinal('the volcano is due on wensday', 0.9); });
+  await sleep(200);
+  await page.evaluate(() => [...document.querySelectorAll('#lines .line')].pop().querySelector('.txt').click());
+  await sleep(200);
+  check('tapping a line opens "Fix this line" with its words', await page.$eval('#fixDlg', d => d.open) && /wensday/.test(await page.$eval('#fixIn', i => i.value)));
+  await page.$eval('#fixIn', i => { i.value = 'The volcano is due on Wednesday, Mr. Okafor said'; });
+  await page.click('#fixForm button[type=submit]'); await sleep(200);
+  const after = await page.evaluate(() => ({ text: document.getElementById('lines').textContent, words: JSON.parse(localStorage.getItem('echolens.settings')).myWords }));
+  check('…the line is fixed, and the new name becomes a word to know', /Wednesday, Mr\. Okafor said/.test(after.text) && after.words.includes('Okafor') && !(await page.$eval('#fixDlg', d => d.open)), JSON.stringify(after.words));
+  await page.click('#historyBtn'); await sleep(300);
+  const fixB = await page.evaluateHandle(() => [...document.querySelectorAll('#historyList button')].find(b => b.textContent === 'Fix words'));
+  await fixB.click(); await sleep(150);
+  await page.$eval('#historyList textarea', t => { t.value = 'Ms. Park: bring your phys ed clothes'; });
+  await page.evaluate(() => [...document.querySelectorAll('#historyList button')].find(b => b.textContent === 'Save').click()); await sleep(200);
+  check('a saved conversation can be fixed, word by word', await page.evaluate(() => JSON.parse(localStorage.getItem('echolens.history'))[0].text === 'Ms. Park: bring your phys ed clothes'));
+  await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+  await page.evaluate(() => document.querySelector('#history').close()); await page.click('#settingsBtn'); await sleep(300);
+  const ax = await page.evaluate(async () => (await window.axe.run(document.getElementById('settings'), { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => `${v.id}: ${v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
+  check('no WCAG AA problems in Settings with Words to know', ax.length === 0, ax.join(' | '));
+  check('no JavaScript errors (words to know, fixing)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  await page.ctx.close();
+}
+
 const failed = results.filter(r => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 await browser.close();

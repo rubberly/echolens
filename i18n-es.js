@@ -610,6 +610,15 @@ export const ES = {
   "Report a problem": "Reportar un problema",
   "A student project for the 2027 Presidential SI Challenge. Sightline is not a medical device and not a smoke alarm. © 2026 the Sightline team.": "Un proyecto estudiantil para el Presidential SI Challenge 2027. Sightline no es un dispositivo médico ni una alarma de humo. © 2026 el equipo de Sightline.",
   "Use Sightline": "Usar Sightline",
+  "Words to know: names and class words to spell right, separated by commas": "Palabras que conocer: nombres y palabras de clase que deben escribirse bien, separadas por comas",
+  "When the captions get one of these nearly right, it's fixed. Tap any line in the captions to fix a word yourself; the new word is added here.": "Cuando los subtítulos casi aciertan una de estas, se corrige. Toca cualquier frase de los subtítulos para corregir una palabra tú mismo; la palabra nueva se añade aquí.",
+  "Fix this line": "Corregir esta frase",
+  "What was really said": "Lo que realmente se dijo",
+  "Remember new words for next time": "Recordar las palabras nuevas para la próxima vez",
+  "Fix words": "Corregir palabras",
+  "Saved conversation: fix any wrong words, then Save": "Conversación guardada: corrige las palabras incorrectas y luego Guardar",
+  "Words to know.": "Palabras que conocer.",
+  "Add names and class words; tap any line to fix a word.": "Añade nombres y palabras de clase; toca cualquier frase para corregir una palabra.",
 };
 // Strings built from parts: {0}, {1}... stand for numbers or names that change.
 export const ES_PATTERNS = [

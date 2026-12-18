@@ -215,11 +215,12 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
   <table>
     <thead><tr><th></th><th>Caught</th><th>False alerts</th></tr></thead>
     <tbody>
-      <tr><td>With the sound training</td><td><b>8 of 12</b> (sirens 4/4, doorbells 3/4, alarms 1/4)</td><td>1 of 6</td></tr>
+      <tr><td>Plus the beeping-alarm check</td><td><b>11 of 12</b> (alarms 4/4, sirens 4/4, doorbells 3/4)</td><td>1 of 6</td></tr>
+      <tr><td>Sound training alone</td><td>8 of 12 (alarms 1/4)</td><td>1 of 6</td></tr>
       <tr><td>Built-in rules only</td><td>3 of 12</td><td>1 of 6</td></tr>
     </tbody>
   </table>
-  <p>Also 74 unit tests and 299 browser checks, including accessibility (WCAG AA). <b>Limits:</b> computer voices and made-up sounds; smoke alarms are still weak. The field test with real people is the real measure.</p>
+  <p>Also 74 unit tests and 299 browser checks, including accessibility (WCAG AA). <b>Limits:</b> computer voices and made-up sounds; smoke alarms are tested only on made-up beeps so far. The field test with real people is the real measure.</p>
   <h3>Field test with real people</h3>
   <div id="reportResults"></div>
   <div class="write"><b>Write this yourselves:</b> who tested (how many; deaf, hard-of-hearing or hearing), where, what worked, what didn't, and what you changed.</div>
@@ -263,7 +264,7 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
   <h3>Ideas to choose from</h3>
   <ul>
     <li>A field test in a real classroom with deaf and hard-of-hearing students, with consent, and changes based on what they say.</li>
-    <li>Better smoke-alarm catching (1 of 4 in the lab), trained on real alarm recordings.</li>
+    <li>Test the beeping-alarm check (4 of 4 made-up alarms in the lab) on real smoke and CO alarm recordings.</li>
     <li>Signed videos recorded by a Deaf signer for the help screens.</li>
     <li>A native app so alerts work while the phone is locked.</li>
     <li>The glasses: a working prototype with four microphones and a small display.</li>

@@ -6,7 +6,8 @@ import {
   VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink,
   soundDirection, directionWords, DirectionTrack, NIGHT_SOUNDS, nightStage,
   recap, recapText, makeRoomCode, parseRoomCode, roomLineAction, sameSpeech, capitalize,
-  baseLang, needsTranslation, plainEnglish, emergencyTextLink } from './core.js';
+  baseLang, needsTranslation, plainEnglish, emergencyTextLink,
+  BeepDetector, clinkNotAlarm, fixWords, wordsToKnowList, newWordsIn } from './core.js';
 import { classNotesHTML, classNotesText, notesFileName } from './notes.js';
 import { SPEECH_LANGS, TRANSLATE_LANGS } from './languages.js';
 import { MediaCaptions, timeStamp } from './media-captions.js';
@@ -38,6 +39,7 @@ if (uiLang() === 'es') import('./i18n.js').then(m => m.startSpanish()).catch(() 
 const transcript = new Transcript();
 const alerter = new SoundAlerter();
 const tagger = new Tagger();
+const beeps = new BeepDetector();
 const voice = new VoiceFeel();
 const unclear = new UnclearWatch();
 const loud = new LoudDetector();
@@ -193,6 +195,40 @@ function fillLineEl(p, line) {
   if (unsure) p.appendChild(el('span', 'unsure-tag', 'may be wrong'));
 }
 
+// Tap a line to fix a word. The fix is kept in the transcript (and the saved conversation),
+// and new words go into Words to know so the captions get them right next time.
+let fixing = null;
+$('lines').addEventListener('click', (e) => {
+  if (e.target.closest('button, a, .voice-chip')) return;
+  const p = e.target.closest('.line');
+  if (!p || p.classList.contains('tag') || p.classList.contains('you')) return;
+  if (window.getSelection && String(window.getSelection()).length) return; // selecting text, not tapping
+  const line = transcript.lines.find(l => l.at === Number(p.dataset.at) && !l.tag);
+  if (!line) return;
+  fixing = { line, p };
+  $('fixIn').value = line.text;
+  $('fixNote').textContent = line.from ? `From ${line.from}'s phone. The fix is kept on this phone.` : '';
+  open($('fixDlg'));
+  $('fixIn').focus();
+});
+$('fixForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!fixing) return;
+  const { line, p } = fixing;
+  const now = $('fixIn').value.replace(/\s+/g, ' ').trim();
+  if (now && now !== line.text) {
+    if ($('fixRemember').checked) {
+      const add = newWordsIn(line.text, now);
+      if (add.length) { S.myWords = wordsToKnowList([...(S.myWords || []), ...add]); $('wordsInput').value = S.myWords.join(', '); save(); }
+    }
+    line.text = now; line.fixed = true; line.confidence = 1; delete line.trans; delete line.transOf;
+    fillLineEl(p, line);
+    saveSession();
+  }
+  fixing = null;
+  close($('fixDlg'));
+});
+
 let lastLineEl = null;
 function addLineEl(line, extraCls = '') {
   $('emptyState').hidden = true;
@@ -252,6 +288,7 @@ function onInterim(text) {
 
 function onFinal(text, confidence, demoTone, demoVoice) {
   if (state.speaking) return;
+  if (S.myWords && S.myWords.length) text = fixWords(text, S.myWords);
   if (state.asrOn) renderPrivateInterim();
   // a linked phone already sent these words: it's the same speech, so show it once
   const twin = room.linked && [...transcript.lines].slice(-10).reverse().find(l => l.from && Date.now() - l.at < 6000 && sameSpeech(l.text, text));
@@ -546,10 +583,16 @@ function audioBlock(channels, rate) {
     if (input.length >= win.length) { win.set(input.subarray(input.length - win.length)); filled = win.length; }
     else { win.copyWithin(0, input.length); win.set(input, win.length - input.length); filled = Math.min(win.length, filled + input.length); }
     audioWin.filled = filled;
-    if (state.classifier) {
-      audioWin.since += input.length;
-      if (filled === win.length && audioWin.since >= rate * 0.5) { audioWin.since = 0; classify(win.slice(), rate); }
-    } else if (S.soundAlerts && state.classifierState === 'failed' && loud.push(rms) && alerter.fire('loud')) {
+    audioWin.since += input.length;
+    if (filled === win.length && audioWin.since >= rate * 0.5) {
+      audioWin.since = 0;
+      const w = win.slice();
+      // beeping alarms: a check of its own, so smoke alarms are caught even if the sound AI misses them or can't load
+      const beep = S.soundAlerts && beeps.push(w, rate);
+      if (state.classifier) classify(w, rate, beep);
+      else if (beep && alarmWanted() && alerter.fire('alarm')) raiseAlert('alarm');
+    }
+    if (!state.classifier && S.soundAlerts && state.classifierState === 'failed' && loud.push(rms) && alerter.fire('loud')) {
       raiseAlert('loud');
     }
 }
@@ -575,9 +618,11 @@ function stopAudio() {
   document.documentElement.style.setProperty('--lvl', '0');
   alerter.reset();
   tagger.reset();
+  beeps.reset();
 }
 
-function classify(samples, rate) {
+function alarmWanted() { return S.soundAlerts && (state.night ? NIGHT_SOUNDS.includes('alarm') : S.alertTypes.alarm !== false); }
+function classify(samples, rate, beep = false) {
   let results;
   try { results = state.classifier.classify(samples, rate); } catch { return; }
   // all 521 scores: alerts and tags use the named ones, a trained model uses the whole set
@@ -589,7 +634,7 @@ function classify(samples, rate) {
       if (c.index >= 0 && c.index < YAMNET_CLASSES && c.score > vec[c.index]) vec[c.index] = c.score;
     }
   }
-  handleCategories([...best].map(([categoryName, score]) => ({ categoryName, score })), vec);
+  handleCategories([...best].map(([categoryName, score]) => ({ categoryName, score })), vec, beep);
 }
 
 // "Feel how people talk": a tap as each word starts, soft or strong by loudness.
@@ -716,7 +761,7 @@ function feelVoiceTrained(rms, samples, rate, now) {
   }
 }
 
-function handleCategories(categories, vec) {
+function handleCategories(categories, vec, beep = false) {
   const probs = classifyType(vec);
   const hp = homeModel && vec ? soundTypeProbs(homeModel, vec) : null;
   const home = hp ? homeEvents.push(homeModel, hp) : { alerts: [], tags: [] };
@@ -736,6 +781,7 @@ function handleCategories(categories, vec) {
     if (noise) for (const k of Object.keys(enabled)) if (SOUND_TYPES[k] && SOUND_TYPES[k].level !== 'urgent') enabled[k] = false;
     const fired = alerter.push(categories, enabled).map(f => f.type);
     for (const t of trained.alerts) if (enabled[t] !== false && S.alertTypes[t] && !fired.includes(t) && alerter.fire(t)) fired.push(t);
+    if (beep && enabled.alarm && !fired.includes('alarm') && !clinkNotAlarm(categories) && alerter.fire('alarm')) fired.unshift('alarm');
     for (const t of fired) raiseAlert(t);
   }
   if (S.soundTags) {
@@ -1078,6 +1124,7 @@ function openSettings() {
   renderDirectionNote();
   $('helpNumber').value = S.helpNumber;
   $('namesInput').value = S.names.join(', ');
+  $('wordsInput').value = (S.myWords || []).join(', ');
   $('optVibrate').disabled = !canVibrate;
   $('vibrateNote').textContent = canVibrate ? '' : 'This browser can\'t vibrate (iPhones don\'t allow it). Keep "Flash the screen" on.';
   renderTypeList();
@@ -1284,6 +1331,7 @@ bindToggle('optTorch', 'torch', () => { if (S.torch) blinkTorch(1); });
 bindToggle('optAwake', 'keepAwake', () => { if (S.keepAwake && state.listening) keepAwake(); else releaseAwake(); });
 bindToggle('optHistory', 'saveHistory');
 $('namesInput').addEventListener('change', (e) => { S.names = parseNames(e.target.value); save(); renderWatch(); rerenderLines(); });
+$('wordsInput').addEventListener('change', (e) => { S.myWords = wordsToKnowList(e.target.value); e.target.value = S.myWords.join(', '); save(); });
 $('replayWelcome').addEventListener('click', () => { close($('settings')); showStep(0); open($('welcome')); });
 $('homeBtn').addEventListener('click', () => { showStep(0); open($('welcome')); document.querySelector('#welcome .steps').scrollTop = 0; });
 
@@ -1599,6 +1647,25 @@ function renderHistory() {
     const row = el('div', 'row');
     const mk = (label, fn, cls = 'secondary') => { const b = el('button', cls + ' grow', label); b.addEventListener('click', fn); row.appendChild(b); return b; };
     const readB = mk('Read', () => { pre.hidden = !pre.hidden; readB.textContent = pre.hidden ? 'Read' : 'Hide'; });
+    // fix a wrong word in a saved conversation
+    const editB = mk('Fix words', () => {
+      if (card.querySelector('textarea')) return;
+      pre.hidden = true; readB.textContent = 'Read';
+      const ta = el('textarea', 'hist-edit'); ta.value = h.text; ta.rows = 10;
+      ta.setAttribute('aria-label', 'Saved conversation: fix any wrong words, then Save');
+      const save2 = el('button', 'primary', 'Save');
+      const box = el('div', 'hist-fix'); box.append(ta, save2);
+      card.appendChild(box); ta.focus();
+      save2.addEventListener('click', () => {
+        const all2 = loadJSON(HKEY) || [], item = all2.find(x => x.id === h.id);
+        if (item && ta.value.trim() !== item.text) {
+          const add = newWordsIn(item.text, ta.value);
+          if (add.length) { S.myWords = wordsToKnowList([...(S.myWords || []), ...add]); save(); }
+          item.text = ta.value.trim(); item.fixed = true; saveJSON(HKEY, all2);
+        }
+        renderHistory();
+      });
+    });
     const copyB = mk('Copy', async () => { try { await navigator.clipboard.writeText(h.text); copyB.textContent = 'Copied'; } catch { copyB.textContent = 'Can\'t copy'; } });
     mk('Download', () => {
       const a = document.createElement('a');
