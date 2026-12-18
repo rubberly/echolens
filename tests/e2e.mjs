@@ -55,7 +55,7 @@ async function phonePage(width = 390, height = 844, { clear = true } = {}) {
 }
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
 const visible = (page, sel) => page.$eval(sel, el => !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden').catch(() => false);
-const noise = e => /favicon|net::ERR|TensorFlow Lite|XNNPACK/i.test(e);
+const noise = e => /favicon|net::ERR|TensorFlow Lite|XNNPACK|Blocked call to navigator.vibrate/i.test(e);
 const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch(() => '');
 
 // ----- the training lab is behind a password, and sends to GitHub by itself: both are faked here -----

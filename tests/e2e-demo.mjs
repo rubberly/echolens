@@ -46,7 +46,7 @@ async function newPage(width, height, mobile) {
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
 const visible = (page, sel) => page.$eval(sel, el => !el.hidden && el.getClientRects().length > 0).catch(() => false);
 const text = (page, sel) => page.$eval(sel, el => el.textContent.trim()).catch(() => '');
-const noise = e => /favicon|net::ERR|TensorFlow Lite|XNNPACK|GPU stall|WebGL/i.test(e);
+const noise = e => /favicon|net::ERR|TensorFlow Lite|XNNPACK|GPU stall|WebGL|Blocked call to navigator.vibrate/i.test(e);
 async function waitFor(page, fn, ms = 15000, arg) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await sleep(100); }
