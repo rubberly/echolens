@@ -67,6 +67,28 @@
   #lt .bar { position: absolute; left: 80px; bottom: 110px; background: var(--ink); border-left: 10px solid var(--cap); padding: 22px 30px 24px; max-width: 600px; }
   #lt .bar .k { font-size: 24px; letter-spacing: .08em; text-transform: uppercase; color: var(--cap); font-weight: 700; }
   #lt .bar .v { font-size: 42px; line-height: 1.2; font-weight: 700; margin-top: 6px; }
+
+  /* pro version: room for the caption band at the bottom */
+  body.pro .scene { padding: 84px 150px 0; }
+  body.pro .src { bottom: 170px; }
+  body.pro #accuracy, body.pro #safety, body.pro #next { transform: scale(.9); transform-origin: 150px 84px; }
+  body.pro .end { height: 900px; }
+  /* phone panel: everything is ink except a rounded phone screen, where the video shows through */
+  html.hole, body.hole { background: transparent; }
+  #panel { padding: 0; }
+  #panel .side { position: absolute; left: 120px; top: 120px; width: 900px; z-index: 2; }
+  #panel h2 { font-size: 68px; margin-bottom: 40px; }
+  #panel .list li { font-size: 40px; padding: 20px 0; }
+  #panel .list li small { font-size: 27px; }
+  #panel .list li.hide { visibility: hidden; }
+  #panel .phone { position: absolute; left: 1210px; top: 46px; width: 400px; height: 866px; border-radius: 46px;
+    box-shadow: 0 0 0 14px #2c2a25, 0 0 0 16px #4a463e, 0 0 0 4000px var(--ink); }
+  /* caption band */
+  #cap { padding: 0; }
+  #cap .band { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; background: #000; border-top: 2px solid #2c2a25; display: grid; grid-template-columns: 300px 1fr 300px; align-items: center; }
+  #cap .who { padding-left: 50px; font-size: 22px; letter-spacing: .08em; text-transform: uppercase; color: var(--cap); font-weight: 700; line-height: 1.35; }
+  #cap .who span { display: block; color: var(--dim); letter-spacing: .02em; text-transform: none; font-weight: 400; font-size: 22px; }
+  #cap .line { text-align: center; font-size: 44px; line-height: 1.22; color: #fff; }
 </style>
 </head>
 <body>
@@ -157,6 +179,17 @@
   </div>
 </section>
 
+
+<section class="scene" id="panel">
+  <div class="side">
+    <p class="kicker" id="pk"></p>
+    <h2 id="ph"></h2>
+    <ul class="list" id="pl"></ul>
+  </div>
+  <div class="phone"></div>
+</section>
+
+<section class="scene" id="cap"><div class="band"><div class="who" id="cw"></div><div class="line" id="cl"></div><div></div></div></section>
 <section class="scene" id="lt"><div class="bar in"><div class="k" id="ltk"></div><div class="v" id="ltv"></div></div></section>
 
 <script>
@@ -167,6 +200,23 @@
     document.getElementById('ltk').textContent = q.get('k') || '';
     document.getElementById('ltv').textContent = q.get('v') || '';
     document.querySelectorAll('.in').forEach(e => { e.style.animation = 'none'; e.style.opacity = 1; e.style.transform = 'none'; });
+  }
+
+  if (q.get('pro')) document.body.classList.add('pro');
+  if (s === 'panel' || s === 'cap') {
+    document.documentElement.classList.add('hole'); document.body.classList.add('hole');
+    document.querySelectorAll('.in').forEach(e => { e.style.animation = 'none'; e.style.opacity = 1; e.style.transform = 'none'; });
+  }
+  if (s === 'panel') {
+    document.getElementById('pk').textContent = q.get('k') || '';
+    document.getElementById('ph').textContent = q.get('h') || '';
+    const items = JSON.parse(q.get('items') || '[]'), shown = Number(q.get('n') || items.length);
+    items.forEach(([t, sm], i) => { const li = document.createElement('li'); li.textContent = t; if (sm) { const x = document.createElement('small'); x.textContent = sm; li.appendChild(x); } if (i >= shown) li.className = 'hide'; document.getElementById('pl').appendChild(li); });
+  }
+  if (s === 'cap') {
+    document.getElementById('cw').innerHTML = '';
+    const w = document.getElementById('cw'); w.textContent = q.get('who') || ''; const sp = document.createElement('span'); sp.textContent = q.get('where') || ''; w.appendChild(sp);
+    document.getElementById('cl').textContent = q.get('t') || '';
   }
 </script>
 </body>
