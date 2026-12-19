@@ -23,23 +23,22 @@
   {
     "id": "s04",
     "speaker": "Presenter",
-    "text": "Here's how it works. The phone, or my caption glasses with four microphones, hears the room. On the phone, Whisper turns speech into text, and YAMNet, a sound AI, recognizes five hundred twenty-one kinds of sound, with a layer I trained for alerts. A beep check catches smoke alarms, and the glasses show which direction a sound came from.",
-    "cap": "Here's how it works. The phone, or my caption glasses with four microphones, hears the room. On the phone, Whisper turns speech into text, and YAMNet, a sound AI, recognizes 521 kinds of sound, with a layer I trained for alerts. A beep check catches smoke alarms, and the glasses show which direction a sound came from."
+    "text": "Here's how it works. The phone hears the room. On the phone, Whisper turns speech into text, and YAMNet, a sound AI, recognizes 521 kinds of sound, with a layer I trained for alerts. A beep check catches smoke alarms, and the glasses show which direction a sound came from."
   },
   {
     "id": "s05",
     "speaker": "Presenter",
-    "text": "Captions often get names and class words wrong. With Words to know, Sightline spells your teacher's name and words like photosynthesis the right way. If a word is still wrong, tap the line and fix it, and Sightline learns the fix for next time."
+    "text": "Captions often get names and class words wrong. With Words to Know, Sightline spells your teacher's name and words like photosynthesis the right way. If a word is still wrong, tap the line and fix it, and Sightline is trained on the fix for next time."
   },
   {
     "id": "s06",
     "speaker": "Presenter",
-    "text": "Sound alerts cover the doorbell, sirens, a baby crying and more. With Test with my smoke alarm, you press your own alarm's test button and see if the phone catches it, and how fast. And a list shows every sound it heard in the last day."
+    "text": "Sound alerts cover the doorbell, sirens, a baby crying and more. With Test with my smoke alarm, you press your own alarm's test button and see if the phone catches it, and how fast. And a list shows every sound it heard on the last day."
   },
   {
     "id": "s07",
     "speaker": "Presenter",
-    "text": "There's nothing to install. Sightline runs in the browser on iPhone, Android and computers, and it's free."
+    "text": "Sightline runs in the browser on iPhone, Android and computers, and it's free. Tap Install, and it goes on your home screen like any other app, with no app store."
   },
   {
     "id": "s08",
