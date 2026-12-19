@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Sightline video scenes</title>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
 <style>
   :root { --ink: #141311; --paper: #f2eee5; --muted: #bdb7aa; --dim: #948d7e; --line: #35332d; --cap: #f5c518; }
   * { box-sizing: border-box; }
@@ -72,14 +72,14 @@
   body.pro .scene { padding: 84px 150px 0; }
   body.pro .src { bottom: 170px; }
   /* with the sidebar, each content scene is scaled into the left 1520px */
-  body.pro.side #problem, body.pro.side #how, body.pro.side #accuracy, body.pro.side #safety, body.pro.side #different, body.pro.side #next { transform: scale(.78); transform-origin: 0 0; padding-top: 110px; }
+  body.pro.side #problem, body.pro.side #how, body.pro.side #accuracy, body.pro.side #safety, body.pro.side #different, body.pro.side #next { transform: scale(.78); transform-origin: 0 0; padding-top: 190px; }
   body.pro .end { height: 900px; }
   /* phone panel: everything is ink except a rounded phone screen, where the video shows through */
   html.hole, body.hole { background: transparent; }
   #panel { padding: 0; }
   #panel .side { position: absolute; left: 100px; top: 120px; width: 820px; z-index: 2; }
   #panel h2 { font-size: 68px; margin-bottom: 40px; }
-  #panel .list li { font-size: 40px; padding: 20px 0; }
+  #panel .list li { font-size: 40px; padding: 20px 0; font-family: 'DM Sans', sans-serif; }
   #panel .list li small { font-size: 27px; }
   #panel .list li.hide { visibility: hidden; }
   #panel .phone { position: absolute; left: 1010px; top: 46px; width: 400px; height: 866px; border-radius: 46px;
@@ -101,14 +101,44 @@
   #team .nm { margin-top: 18px; font-size: 34px; font-weight: 700; }
   #team .nm span { display: block; font-size: 26px; color: var(--dim); font-weight: 400; margin-top: 4px; }
   #cam { padding: 0; }
-  #cam .sidebar { position: absolute; left: 1520px; top: 0; width: 400px; height: 1080px; background: #0a1322; border-left: 2px solid rgba(255,255,255,.12); }
-  #cam .bub { position: absolute; left: 50px; top: 50px; width: 300px; height: 300px; border-radius: 50%; border: 6px solid var(--cap); background: #121e33; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 28px; color: rgba(255,255,255,.7); }
-  #cam .lab { position: absolute; left: 0; width: 400px; top: 372px; text-align: center; font-size: 30px; font-weight: 700; color: #fff; }
+  #cam .sidebar { position: absolute; left: 1520px; top: 0; width: 400px; height: 1080px; background: #0d1321; font-family: 'DM Sans', sans-serif; }
+  #cam .bub { position: absolute; left: 50px; top: 50px; width: 300px; height: 300px; border-radius: 50%; border: 6px solid var(--cap); background: #161d2e; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 28px; color: rgba(255,255,255,.7); }
+  #cam .lab { position: absolute; left: 0; width: 400px; top: 372px; text-align: center; font-size: 32px; font-weight: 800; color: #fff; font-family: 'Bricolage Grotesque', sans-serif; letter-spacing: -.01em; }
   #cam .lab span { display: block; font-size: 22px; font-weight: 400; color: rgba(255,255,255,.6); margin-top: 6px; }
   #cam .ch { position: absolute; left: 50px; right: 40px; top: 470px; margin: 0; padding: 0; list-style: none; counter-reset: c; }
   #cam .ch li { font-size: 24px; color: rgba(255,255,255,.45); padding: 9px 0 9px 16px; border-left: 4px solid transparent; counter-increment: c; }
   #cam .ch li::before { content: counter(c, decimal-leading-zero) "  "; font-weight: 700; }
   #cam .ch li.on { color: #fff; border-left-color: var(--cap); font-weight: 700; }
+
+  /* ---- pro theme: two fonts, midnight + paper, one yellow accent ---- */
+  body.pro { --mid: #0d1321; --paper2: #f5f2ea; --ink2: #15171c; font-family: 'DM Sans', system-ui, sans-serif; }
+  body.pro h1, body.pro h2, body.pro h3, body.pro .stat .n, body.pro .end .url, body.pro #team .nm, body.pro #panel h2 { font-family: 'Bricolage Grotesque', 'DM Sans', sans-serif; }
+  body.pro h1 { font-weight: 800; letter-spacing: -.035em; font-size: 170px; }
+  body.pro h2 { font-weight: 800; letter-spacing: -.025em; line-height: 1.02; }
+  body.pro .kicker { font-family: 'DM Sans', sans-serif; font-weight: 700; letter-spacing: .14em; font-size: 26px; display: flex; align-items: center; gap: 16px; }
+  body.pro .kicker::before { content: ''; width: 18px; height: 18px; background: var(--cap); flex: none; }
+  body.pro .stat .n { font-weight: 800; letter-spacing: -.03em; }
+  body.pro .box h3 { font-weight: 800; letter-spacing: -.01em; }
+  body.pro .capbar { font-family: 'DM Sans', sans-serif; font-weight: 500; }
+  /* light (paper) scenes */
+  body.pro.light { color: var(--ink2); --line: rgba(21,23,28,.14); --muted: #4a4f5c; --dim: #6b707c; }
+  body.pro.light .kicker { color: var(--ink2); }
+  body.pro.light .stat .n { color: var(--ink2); }
+  body.pro.light .stat .n span.hl, body.pro.light .stat .n { text-decoration: none; }
+  body.pro.light .stat .n { display: inline-block; justify-self: start; box-shadow: inset 0 -.26em 0 var(--cap); padding: 0 .06em; }
+  body.pro.light .box { background: #fff; border: 0; box-shadow: 0 0 0 1px rgba(21,23,28,.10); }
+  body.pro.light .box h3 { color: var(--ink2); }
+  body.pro.light .box h3::before { content: ''; display: block; width: 46px; height: 8px; background: var(--cap); margin-bottom: 18px; }
+  body.pro.light .arrow { color: var(--ink2); }
+  body.pro.light .list li::before { background: var(--cap); box-shadow: 0 0 0 2px var(--ink2); }
+  body.pro.light th { color: var(--dim); }
+  body.pro.light tr.us td { background: var(--cap); color: var(--ink2); font-weight: 700; }
+  body.pro.light td { color: var(--ink2); }
+  /* dark (midnight) scenes */
+  body.pro.dark { color: #fff; --line: rgba(255,255,255,.16); --muted: rgba(255,255,255,.78); --dim: rgba(255,255,255,.58); }
+  body.pro.dark .kicker { color: var(--cap); }
+  body.pro #team .camframe { border: 0; box-shadow: 0 0 0 6px var(--cap); background: #161d2e; }
+  body.pro #cap .line { font-family: 'DM Sans', sans-serif; font-weight: 500; }
 </style>
 </head>
 <body>
@@ -250,9 +280,10 @@
     document.getElementById('cl').textContent = q.get('t') || '';
   }
 
-  const COLORS = { title: '#10213f', team: '#10213f', problem: '#5e1a26', how: '#0c3d45', accuracy: '#2f1d4b', safety: '#123d2c', different: '#10213f', next: '#0c3d45', end: '#10213f', panel: '#16243a' };
+  const PAPER = '#f5f2ea', MID = '#0d1321';
+  const COLORS = { title: MID, team: MID, problem: PAPER, how: PAPER, accuracy: PAPER, safety: PAPER, different: PAPER, next: PAPER, end: MID, panel: MID };
   if (q.get('pro') && COLORS[s]) {
-    document.body.classList.add('tinted');
+    document.body.classList.add(COLORS[s] === PAPER ? 'light' : 'dark');
     if (s !== 'panel') { document.documentElement.style.background = COLORS[s]; document.body.style.background = COLORS[s]; }
     else document.querySelector('#panel .phone').style.boxShadow = `0 0 0 14px #2c2a25, 0 0 0 16px #4a463e, 0 0 0 4000px ${COLORS.panel}`;
   }

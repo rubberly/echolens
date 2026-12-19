@@ -103,7 +103,7 @@ function chunks(text) {
 const srt = [], segs = [], auds = [];
 // the wipe: 40px yellow | 1920px ink | 40px yellow. It covers the cut between scenes.
 const WIPE = join(SEG, 'wipe.png'), W = 0.5;
-execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=0xf5c518:s=2000x1080', '-vf', "drawbox=x=40:y=0:w=1920:h=1080:color=0x141311:t=fill", '-frames:v', '1', WIPE]);
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=0xf5c518:s=2000x1080', '-vf', "drawbox=x=40:y=0:w=1920:h=1080:color=0x0d1321:t=fill", '-frames:v', '1', WIPE]);
 function wipe(idx, last, D, first, final) {
   const e = (u) => `(${u})*(${u})*(3-2*(${u}))`; // smooth in and out
   const inX = `-40+1960*${e(`t/${W}`)}`, outX = `-2000+1960*${e(`(t-${(D - W).toFixed(3)})/${W}`)}`;
@@ -143,7 +143,7 @@ for (const sc of SCENES) {
     }
     base = join(SEG, sc.id + '-v.mp4');
     const step = (D - 1.5) / sc.items.length;
-    let fc = `color=c=0x141311:s=1920x1080:r=30:d=${D.toFixed(3)}[bg];[0:v]setpts=PTS/${speed.toFixed(4)},crop=462:1000:729:40,scale=400:866,fps=30[ph];[bg][ph]overlay=1010:46:shortest=0[a0]`;
+    let fc = `color=c=0x0d1321:s=1920x1080:r=30:d=${D.toFixed(3)}[bg];[0:v]setpts=PTS/${speed.toFixed(4)},crop=462:1000:729:40,scale=400:866,fps=30[ph];[bg][ph]overlay=1010:46:shortest=0[a0]`;
     const inputs = ['-i', src];
     stages.forEach((png, n) => {
       inputs.push('-loop', '1', '-t', D.toFixed(3), '-i', png);
@@ -154,7 +154,7 @@ for (const sc of SCENES) {
   } else {
     const src = join(DESK, sc.clip);
     base = join(SEG, sc.id + '-v.mp4');
-    ff(['-ss', String(sc.start || 0), '-i', src, '-t', D.toFixed(3), '-vf', 'fps=30,scale=1500:844,pad=1520:1080:10:118:color=0x10213f,pad=1920:1080:0:0:color=0x10213f,tpad=stop_mode=clone:stop_duration=30,format=yuv420p', '-t', D.toFixed(3), '-c:v', 'libx264', '-crf', '18', '-an', base]);
+    ff(['-ss', String(sc.start || 0), '-i', src, '-t', D.toFixed(3), '-vf', 'fps=30,scale=1500:844,pad=1520:1080:10:118:color=0x0d1321,pad=1920:1080:0:0:color=0x0d1321,tpad=stop_mode=clone:stop_duration=30,format=yuv420p', '-t', D.toFixed(3), '-c:v', 'libx264', '-crf', '18', '-an', base]);
   }
   // 2. captions on top
   const cs = chunks(line.cap || line.text), total = cs.reduce((a, c) => a + c.length, 0);
@@ -163,7 +163,7 @@ for (const sc of SCENES) {
   const nIn = () => cs.length + 2 + extra.length;
   let camChain = '';
   if (!NO_BUBBLE.has(sc.id)) {
-    const png = await shot(`${BASE}tools/video/scenes.html?s=cam&ch=${CHAPTER[sc.id]}`, join(SEG, `${sc.id}-cam.png`));
+    const png = await shot(`${BASE}tools/video/scenes.html?s=cam&pro=1&ch=${CHAPTER[sc.id]}`, join(SEG, `${sc.id}-cam.png`));
     let k = nIn(); extra.push('-loop', '1', '-t', D.toFixed(3), '-i', png);
     camChain += `;[c0]null[k0];[k0][${k}:v]overlay=0:0[k1]`;
     if (existsSync(camLine)) {
@@ -193,7 +193,7 @@ for (const sc of SCENES) {
     fc += `;[${i === 0 ? 'k2' : 'c' + i}][${i + 1}:v]overlay=0:0:enable='between(t,${a.toFixed(2)},${b.toFixed(2)})'[c${i + 1}]`;
     t += len;
   });
-  for (let i = 0; i < cs.length; i++) await shot(`${BASE}tools/video/scenes.html?s=cap${NO_BUBBLE.has(sc.id) ? '' : '&side=1'}&who=${encodeURIComponent(line.speaker)}&where=${encodeURIComponent(sc.where)}&t=${encodeURIComponent(cs[i])}`, join(SEG, `${sc.id}-cap${i}.png`));
+  for (let i = 0; i < cs.length; i++) await shot(`${BASE}tools/video/scenes.html?s=cap&pro=1${NO_BUBBLE.has(sc.id) ? '' : '&side=1'}&who=${encodeURIComponent(line.speaker)}&where=${encodeURIComponent(sc.where)}&t=${encodeURIComponent(cs[i])}`, join(SEG, `${sc.id}-cap${i}.png`));
   inputs.push('-loop', '1', '-t', D.toFixed(3), '-i', WIPE, ...extra);
   fc = fc.replace('[0:v]null[c0]', '[0:v]null[c0]' + camChain);
   const capped = join(SEG, sc.id + '-c.mp4');
