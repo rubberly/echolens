@@ -211,13 +211,13 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
       <tr><td>Whisper tiny</td><td>90%</td><td>97%</td><td>97%</td><td>75%</td><td>15 pts</td><td>3.6 s</td></tr>
     </tbody>
   </table>
-  <h3>Accuracy lab: sound alerts (12 test sounds never trained on, 6 other sounds)</h3>
+  <h3>Accuracy lab: sound alerts (14 test sounds never trained on, 6 other sounds)</h3>
   <table>
     <thead><tr><th></th><th>Caught</th><th>False alerts</th></tr></thead>
     <tbody>
-      <tr><td>Plus the beeping-alarm check</td><td><b>11 of 12</b> (alarms 4/4, sirens 4/4, doorbells 3/4)</td><td>1 of 6</td></tr>
-      <tr><td>Sound training alone</td><td>8 of 12 (alarms 1/4)</td><td>1 of 6</td></tr>
-      <tr><td>Built-in rules only</td><td>3 of 12</td><td>1 of 6</td></tr>
+      <tr><td>Plus the beeping-alarm check</td><td><b>13 of 14</b> (alarms 6/6, incl. a low-tone 520 Hz smoke alarm; sirens 4/4; doorbells 3/4)</td><td>1 of 6</td></tr>
+      <tr><td>Sound training alone</td><td>8 of 14 (alarms 1/6)</td><td>1 of 6</td></tr>
+      <tr><td>Built-in rules only</td><td>3 of 12 (earlier set, before the low-tone alarm was added)</td><td>1 of 6</td></tr>
     </tbody>
   </table>
   <p>Also 74 unit tests and 299 browser checks, including accessibility (WCAG AA). <b>Limits:</b> computer voices and made-up sounds; smoke alarms are tested only on made-up beeps so far. The field test with real people is the real measure.</p>
@@ -264,7 +264,7 @@ body.report { display: block; overflow: auto; height: auto; background: #e9e5dc;
   <h3>Ideas to choose from</h3>
   <ul>
     <li>A field test in a real classroom with deaf and hard-of-hearing students, with consent, and changes based on what they say.</li>
-    <li>Test the beeping-alarm check (4 of 4 made-up alarms in the lab) on real smoke and CO alarm recordings.</li>
+    <li>Test the beeping-alarm check (6 of 6 made-up alarms in the lab) on real smoke and CO alarm recordings.</li>
     <li>Signed videos recorded by a Deaf signer for the help screens.</li>
     <li>A native app so alerts work while the phone is locked.</li>
     <li>The glasses: a working prototype with four microphones and a small display.</li>

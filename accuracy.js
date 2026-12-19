@@ -298,6 +298,8 @@ function tone(n, f, fn) { const out = new Float32Array(n); for (let i = 0; i < n
 function makeSounds() {
   const S = 4 * RATE, sq = (t, f) => Math.sign(Math.sin(2 * Math.PI * f * t)) * 0.5;
   const smoke = tone(S, 3100, (t, f) => { const k = t % 4; return (k < 1.5 && (k % 1) < 0.5) ? sq(t, f) : 0; });
+  // low-tone smoke alarm: 520 Hz square wave, T3 pattern (made for deep sleepers and hard-of-hearing people)
+  const lowSmoke = tone(S, 520, (t, f) => { const k = t % 4; return (k < 1.5 && (k % 1) < 0.5) ? sq(t, f) : 0; });
   const clockAlarm = tone(S, 2048, (t, f) => { const k = t % 1; return (k < 0.5 && (k % 0.125) < 0.07) ? sq(t, f) * 0.8 : 0; });
   const bell = (t, f, at) => t < at ? 0 : Math.exp(-(t - at) * 2.2) * (Math.sin(2 * Math.PI * f * (t - at)) + 0.4 * Math.sin(2 * Math.PI * f * 2.76 * (t - at)) + 0.2 * Math.sin(2 * Math.PI * f * 5.4 * (t - at))) * 0.35;
   const doorbell = tone(S, 659, t => bell(t, 659, 0.1) + bell(t, 523, 0.75) + bell(t, 659, 2.1) + bell(t, 523, 2.75));
@@ -310,6 +312,7 @@ function makeSounds() {
   return [
     { name: 'Smoke alarm beeps', target: 'alarm', x: smoke },
     { name: 'Alarm clock', target: 'alarm', x: clockAlarm },
+    { name: 'Low-tone smoke alarm (520 Hz)', target: 'alarm', x: lowSmoke },
     { name: 'Doorbell (ding-dong)', target: 'doorbell', x: doorbell },
     { name: 'Knocking', target: 'doorbell', x: knock },
     { name: 'Siren', target: 'siren', x: siren },

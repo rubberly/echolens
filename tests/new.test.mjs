@@ -262,3 +262,10 @@ test('sounds it heard: kept for a day, a sound that goes on is one entry with a 
   assert.equal(log[1].dir, 'on your left');
   assert.equal(logSound(log, { type: 'dog', at: t + 25 * 3600e3 }, t + 25 * 3600e3).length, 1, 'older than a day is dropped');
 });
+
+test('beeping alarms: a low-tone (520 Hz) smoke alarm is caught, even in noise', () => {
+  const n = 6 * RATE, x = new Float32Array(n), noise = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const t = i / RATE, k = t % 4; x[i] = (k < 1.5 && k % 1 < 0.5) ? Math.sign(Math.sin(2 * Math.PI * 520 * t)) * 0.5 : 0; noise[i] = Math.sin(i * 12.9898) * 43758.5453 % 1 * 0.1; }
+  assert.ok(fires(x));
+  assert.ok(fires(x.map((v, i) => v + noise[i])));
+});

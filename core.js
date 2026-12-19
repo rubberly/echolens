@@ -1706,7 +1706,7 @@ function fftPower(x) {
   return p;
 }
 // One window (about a second) of sound: is an alarm beeping in it? Returns { beeping, hz }.
-export function beepWindow(samples, rate, { lowHz = 1700, highHz = 4600 } = {}) {
+export function beepWindow(samples, rate, { lowHz = 1700, highHz = 4600, square = false } = {}) {
   let n = 256;
   while (n < rate * 0.03) n <<= 1;
   const hop = n >> 1, hann = new Float64Array(n);
@@ -1724,7 +1724,15 @@ export function beepWindow(samples, rate, { lowHz = 1700, highHz = 4600 } = {}) 
     for (let k = lo; k <= hi; k++) { band += p[k]; if (p[k] > p[k0]) k0 = k; }
     let peak = 0;
     for (let k = k0 - 2; k <= k0 + 2; k++) peak += p[k];
-    frames.push({ on: rms > 0.002 && peak > 0.55 * band && peak > 0.3 * total, k: k0, pow: e });
+    let on = rms > 0.002 && peak > 0.55 * band && peak > 0.3 * total;
+    if (on && square) {
+      // a low-tone alarm is a square wave: strong odd harmonics (3x, 5x) and almost no even ones (2x),
+      // which voices and most instruments don't have
+      const near = c => { let m = 0; for (let k = Math.round(c) - 2; k <= Math.round(c) + 2; k++) if (k > 0 && k < n / 2) m += p[k]; return m; };
+      const h2 = near(2 * k0), h3 = near(3 * k0), h5 = near(5 * k0);
+      on = h3 > 0.03 * peak && h5 > 0.01 * peak && h2 < 0.25 * h3;
+    }
+    frames.push({ on, k: k0, pow: e });
   }
   if (frames.length < 8) return { beeping: false, hz: 0 };
   const on = frames.filter(f => f.on);
@@ -1759,19 +1767,27 @@ export function beepWindow(samples, rate, { lowHz = 1700, highHz = 4600 } = {}) 
   return { beeping, hz: Math.round(mid * binHz) };
 }
 // Fires when 2 of the last 3 windows beep, like the other alerts, so one beep of a microwave doesn't.
+// Also listens for low-tone alarms: the 520 Hz square-wave smoke alarms made for people who sleep deeply,
+// are older or hard of hearing (required in sleeping rooms in some places). Lower tones are shared with
+// voices and music, so these need 3 of the last 4 windows, all at the same pitch.
 export class BeepDetector {
-  constructor() { this.hist = []; }
+  constructor() { this.hist = []; this.low = []; }
   push(samples, rate) {
     const w = beepWindow(samples, rate);
     this.hist.push(w.beeping);
     if (this.hist.length > 3) this.hist.shift();
-    return this.hist.filter(Boolean).length >= 2;
+    const l = beepWindow(samples, rate, { lowHz: 400, highHz: 700, square: true });
+    this.low.push(l.beeping ? l.hz : 0);
+    if (this.low.length > 4) this.low.shift();
+    const hz = this.low.filter(Boolean);
+    const lowAlarm = hz.length >= 3 && Math.max(...hz) - Math.min(...hz) <= 70;
+    return this.hist.filter(Boolean).length >= 2 || lowAlarm;
   }
-  reset() { this.hist = []; }
+  reset() { this.hist = []; this.low = []; }
 }
 
 // When the sound AI is sure it hears dishes or clinking glass, a beep pattern is probably that, not an alarm.
-const CLINK_LABELS = ['dishes, pots, and pans', 'cutlery, silverware', 'chink, clink', 'glass', 'wind chime', 'bell', 'jingle bell', 'tuning fork', 'music', 'musical instrument'];
+const CLINK_LABELS = ['dishes, pots, and pans', 'cutlery, silverware', 'chink, clink', 'glass', 'wind chime', 'bell', 'jingle bell', 'tuning fork', 'music', 'musical instrument', 'telephone bell ringing', 'ringtone', 'telephone'];
 export function clinkNotAlarm(categories) {
   let clink = 0, alarm = 0;
   for (const c of categories || []) {
