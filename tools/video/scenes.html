@@ -88,6 +88,19 @@
   #cap .band { position: absolute; left: 0; right: 0; bottom: 46px; display: flex; justify-content: center; }
   #cap .who { display: none; }
   #cap .line { max-width: 1500px; text-align: center; font-size: 46px; line-height: 1.25; color: #fff; background: #000; padding: 10px 26px 12px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+  /* color: each section has its own flat, deep color; yellow stays the accent */
+  body.pro.tinted { --line: rgba(255,255,255,.2); --muted: rgba(255,255,255,.82); --dim: rgba(255,255,255,.64); }
+  /* camera spots */
+  .camframe { border: 4px solid var(--cap); background: rgba(0,0,0,.28); display: flex; align-items: center; justify-content: center; flex-direction: column; color: var(--dim); font-size: 30px; }
+  .camframe b { color: var(--paper); font-size: 34px; margin-bottom: 8px; }
+  #team .row { display: grid; grid-template-columns: 760px 760px; gap: 100px; margin-top: 10px; }
+  #team .camframe { width: 760px; height: 428px; }
+  #team .nm { margin-top: 18px; font-size: 34px; font-weight: 700; }
+  #team .nm span { display: block; font-size: 26px; color: var(--dim); font-weight: 400; margin-top: 4px; }
+  #cam { padding: 0; }
+  #cam .bub { position: absolute; width: 230px; height: 230px; border-radius: 50%; border: 5px solid var(--cap); background: #0b1220; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 24px; color: rgba(255,255,255,.7); line-height: 1.25; }
+  #cam .lab { position: absolute; width: 300px; text-align: center; font-size: 22px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cap); }
 </style>
 </head>
 <body>
@@ -179,6 +192,16 @@
 </section>
 
 
+
+<section class="scene" id="team">
+  <p class="kicker in">Meet the team</p>
+  <h2 class="in d1">We built Sightline.</h2>
+  <div class="row">
+    <div class="in d2"><div class="camframe"><b>Speaker 1 camera</b>Your footage goes here</div><div class="nm">Speaker 1 name<span>Role on the team</span></div></div>
+    <div class="in d3"><div class="camframe"><b>Speaker 2 camera</b>Your footage goes here</div><div class="nm">Speaker 2 name<span>Role on the team</span></div></div>
+  </div>
+</section>
+<section class="scene" id="cam"><div class="bub" id="cb"></div><div class="lab" id="cbl"></div></section>
 <section class="scene" id="panel">
   <div class="side">
     <p class="kicker" id="pk"></p>
@@ -216,6 +239,20 @@
     document.getElementById('cw').innerHTML = '';
     const w = document.getElementById('cw'); w.textContent = q.get('who') || ''; const sp = document.createElement('span'); sp.textContent = q.get('where') || ''; w.appendChild(sp);
     document.getElementById('cl').textContent = q.get('t') || '';
+  }
+
+  const COLORS = { title: '#10213f', team: '#10213f', problem: '#5e1a26', how: '#0c3d45', accuracy: '#2f1d4b', safety: '#123d2c', different: '#10213f', next: '#0c3d45', end: '#10213f', panel: '#16243a' };
+  if (q.get('pro') && COLORS[s]) {
+    document.body.classList.add('tinted');
+    if (s !== 'panel') { document.documentElement.style.background = COLORS[s]; document.body.style.background = COLORS[s]; }
+    else document.querySelector('#panel .phone').style.boxShadow = `0 0 0 14px #2c2a25, 0 0 0 16px #4a463e, 0 0 0 4000px ${COLORS.panel}`;
+  }
+  if (s === 'cam') {
+    document.documentElement.classList.add('hole'); document.body.classList.add('hole');
+    const x = Number(q.get('x')), y = Number(q.get('y'));
+    const b = document.getElementById('cb'), l = document.getElementById('cbl');
+    b.style.left = x + 'px'; b.style.top = y + 'px'; b.textContent = q.get('who') + ' camera';
+    l.style.left = (x - 35) + 'px'; l.style.top = (y + 242) + 'px'; l.textContent = q.get('who');
   }
 </script>
 </body>

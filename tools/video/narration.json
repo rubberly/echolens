@@ -5,6 +5,11 @@
     "text": "This is Sightline: live captions and sound alerts for deaf and hard-of-hearing people, on any phone."
   },
   {
+    "id": "s00",
+    "speaker": "Speaker 1",
+    "text": "Hi! We're the team behind Sightline, and we'd love to show you what we built."
+  },
+  {
     "id": "s02",
     "speaker": "Speaker 2",
     "text": "More than four hundred thirty million people around the world live with disabling hearing loss, including twenty-two thousand people here in DuPage County. In class, in a hallway or at home at night, they can miss what people say, and the sounds that keep them safe. And automatic captions are often only sixty to seventy percent accurate.",
