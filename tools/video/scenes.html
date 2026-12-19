@@ -139,24 +139,69 @@
   body.pro.dark .kicker { color: var(--cap); }
   body.pro #team .camframe { border: 0; box-shadow: 0 0 0 6px var(--cap); background: #161d2e; }
   body.pro #cap .line { font-family: 'DM Sans', sans-serif; font-weight: 500; }
+
+  /* icons */
+  svg.icon { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  body.pro #title .sub { max-width: 980px; }
+  body.pro #title .hero { position: absolute; right: 120px; top: 300px; width: 700px; }
+  body.pro .stat { grid-template-columns: 120px 460px 1fr; }
+  body.pro .stat > svg.icon { font-size: 64px; align-self: center; color: var(--ink2); background: var(--cap); padding: 14px; width: 92px; height: 92px; }
+  body.pro .box > svg.icon { font-size: 60px; display: block; margin-bottom: 18px; color: var(--ink2); background: var(--cap); padding: 12px; width: 84px; height: 84px; }
+  body.pro.light .box h3::before { display: none; }
+  body.pro .list li[data-icon] { grid-template-columns: 90px 1fr; }
+  body.pro .list li[data-icon]::before { display: none; }
+  body.pro .list li > svg.icon { font-size: 54px; color: var(--ink2); background: var(--cap); padding: 10px; width: 66px; height: 66px; grid-row: 1 / span 2; }
+  /* what's different */
+  .vs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 6px; }
+  .other { background: #fff; box-shadow: 0 0 0 1px rgba(21,23,28,.1); padding: 30px 34px; }
+  .other h4, .us h4 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 44px; font-weight: 800; margin: 0 0 8px; letter-spacing: -.01em; }
+  .other .good { font-size: 30px; color: var(--muted); margin-bottom: 18px; }
+  .other .no { font-size: 32px; display: flex; gap: 14px; align-items: center; margin: 10px 0; }
+  .other .no svg.icon { color: #c4321c; font-size: 34px; stroke-width: 3; }
+  .us { margin-top: 28px; background: var(--cap); color: var(--ink2); padding: 32px 40px; }
+  .us .yes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 30px; margin-top: 12px; }
+  .us .yes p { font-size: 34px; font-weight: 700; display: flex; gap: 14px; align-items: center; }
+  .us .yes svg.icon { font-size: 38px; stroke-width: 3; background: var(--ink2); color: var(--cap); padding: 5px; }
+  /* end link */
+  .linkbox { display: inline-flex; align-items: center; gap: 20px; background: var(--cap); color: #15171c; padding: 16px 30px; font-size: 52px; }
+  .linkbox svg.icon { font-size: 52px; stroke-width: 2.5; }
+  /* faded, see-through sidebar on the bright pages */
+  #cam.light .sidebar { background: rgba(13,19,33,.07); border-left: 1px solid rgba(21,23,28,.12); }
+  #cam.light .bub { background: rgba(13,19,33,.06); color: rgba(21,23,28,.55); }
+  #cam.light .lab { color: #15171c; }
+  #cam.light .lab span { color: rgba(21,23,28,.55); }
+  #cam.light .ch li { color: rgba(21,23,28,.42); }
+  #cam.light .ch li.on { color: #15171c; }
 </style>
 </head>
 <body>
 
 <section class="scene" id="title">
+  <svg class="hero in d2" viewBox="0 0 640 420" aria-hidden="true">
+    <g fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="70" y="120" width="210" height="150" rx="34"/><rect x="360" y="120" width="210" height="150" rx="34"/>
+      <path d="M280 170q40-26 80 0"/><path d="M70 150L20 132"/><path d="M570 150l50-18"/>
+    </g>
+    <g fill="#f5c518"><rect x="96" y="196" width="130" height="14"/><rect x="96" y="224" width="90" height="14"/>
+      <rect x="386" y="196" width="150" height="14"/><rect x="386" y="224" width="110" height="14"/></g>
+    <g fill="none" stroke="#f5c518" stroke-width="8" stroke-linecap="round">
+      <path d="M170 60q30-30 60 0"/><path d="M150 40q50-50 100 0"/><path d="M410 60q30-30 60 0"/><path d="M390 40q50-50 100 0"/>
+    </g>
+    <g fill="#f5c518"><rect x="70" y="320" width="500" height="64"/></g>
+    <text x="320" y="364" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="30" font-weight="700" fill="#15171c">Captions you can see, anywhere</text>
+  </svg>
   <p class="kicker in">2027 Presidential SI Challenge</p>
   <h1 class="in d1">Sightline</h1>
   <p class="sub in d2">Live captions and sound alerts for deaf and hard-of-hearing people, on any phone, with optional caption glasses.</p>
-  <p class="cap in d3"><span class="capbar">[doorbell] <b>Someone at the door</b></span></p>
 </section>
 
 <section class="scene" id="problem">
   <p class="kicker in">The problem</p>
   <h2 class="in d1">Hearing loss is common. Help is not always there.</h2>
   <div class="stats">
-    <div class="stat in d2"><div class="n">430M+</div><div class="t">people worldwide need care for disabling hearing loss<small>World Health Organization; over 700 million by 2050</small></div></div>
-    <div class="stat in d4"><div class="n">381,099</div><div class="t">people in Illinois have hearing difficulty, 22,073 in DuPage County<small>American Community Survey 2023, table S1810</small></div></div>
-    <div class="stat in d6"><div class="n">60–70%</div><div class="t">how accurate automatic captions often are, too low to rely on alone in class<small>National Deaf Center</small></div></div>
+    <div class="stat in d2"><i data-icon="globe"></i><div class="n">430M+</div><div class="t">people worldwide need care for disabling hearing loss<small>World Health Organization; over 700 million by 2050</small></div></div>
+    <div class="stat in d4"><i data-icon="pin"></i><div class="n">381,099</div><div class="t">people in Illinois have hearing difficulty, 22,073 in DuPage County<small>American Community Survey 2023, table S1810</small></div></div>
+    <div class="stat in d6"><i data-icon="cc"></i><div class="n">60–70%</div><div class="t">how accurate automatic captions often are, too low to rely on alone in class<small>National Deaf Center</small></div></div>
   </div>
 </section>
 
@@ -164,11 +209,11 @@
   <p class="kicker in">How it works</p>
   <h2 class="in d1">Three steps, all on the phone.</h2>
   <div class="flow">
-    <div class="box in d2"><h3>1 · Hear</h3><ul><li>The phone's microphone</li><li>Or caption glasses with 4 microphones</li></ul></div>
+    <div class="box in d2"><i data-icon="mic"></i><h3>1 · Hear</h3><ul><li>The phone's microphone</li><li>Or caption glasses with 4 microphones</li></ul></div>
     <div class="arrow in d3">→</div>
-    <div class="box in d4"><h3>2 · Understand</h3><ul><li>Whisper: speech to text</li><li>YAMNet: 521 kinds of sound, plus a layer trained for alerts</li><li>Beep check for smoke alarms</li><li>GCC-PHAT: which direction</li></ul></div>
+    <div class="box in d4"><i data-icon="chip"></i><h3>2 · Understand</h3><ul><li>Whisper: speech to text</li><li>YAMNet: 521 kinds of sound, plus a layer trained for alerts</li><li>Beep check for smoke alarms</li><li>GCC-PHAT: which direction</li></ul></div>
     <div class="arrow in d5">→</div>
-    <div class="box in d6"><h3>3 · Tell you</h3><ul><li>Captions: who said it, and where from</li><li>Alerts: buzz, flash, watch</li><li>Text 911 on urgent ones</li></ul></div>
+    <div class="box in d6"><i data-icon="vibrate"></i><h3>3 · Tell you</h3><ul><li>Captions: who said it, and where from</li><li>Alerts: buzz, flash, watch</li><li>Text 911 on urgent ones</li></ul></div>
   </div>
 </section>
 
@@ -176,9 +221,9 @@
   <p class="kicker in">Measured, not guessed</p>
   <h2 class="in d1">The accuracy lab tests every change.</h2>
   <div class="stats">
-    <div class="stat in d2"><div class="n">93%</div><div class="t">of words right with private captions<small>50 recordings, 5 voices, 3 rooms: quiet, fan noise, other people talking</small></div></div>
-    <div class="stat in d4"><div class="n">13 of 14</div><div class="t">test sounds caught: every alarm, siren and horn<small>Sounds the AI never trained on; false alerts: 1 of 6</small></div></div>
-    <div class="stat in d6"><div class="n">300+</div><div class="t">automated checks, accessibility included, on every update<small>Computer voices and made-up sounds so far; field tests with people come next</small></div></div>
+    <div class="stat in d2"><i data-icon="cc"></i><div class="n">93%</div><div class="t">of words right with private captions<small>50 recordings, 5 voices, 3 rooms: quiet, fan noise, other people talking</small></div></div>
+    <div class="stat in d4"><i data-icon="bell"></i><div class="n">13 of 14</div><div class="t">test sounds caught: every alarm, siren and horn<small>Sounds the AI never trained on; false alerts: 1 of 6</small></div></div>
+    <div class="stat in d6"><i data-icon="shield"></i><div class="n">300+</div><div class="t">automated checks, accessibility included, on every update<small>Computer voices and made-up sounds so far; field tests with people come next</small></div></div>
   </div>
 </section>
 
@@ -186,34 +231,32 @@
   <p class="kicker in">Safety and privacy</p>
   <h2 class="in d1">Built to be trusted.</h2>
   <ul class="list">
-    <li class="in d2">No sound is ever kept or sent for alerts<small>Sound AI runs on the phone; private captions never leave it</small></li>
-    <li class="in d3">An extra, never your smoke alarm<small>It says so, and points to free strobe alarms and bed shakers</small></li>
-    <li class="in d4">Text 911 on urgent alerts<small>Says you're Deaf and what the phone heard</small></li>
-    <li class="in d5">Testers sign a permission form<small>Scores only, no names or recordings</small></li>
+    <li class="in d2" data-icon="lock">No sound is ever kept or sent for alerts<small>Sound AI runs on the phone; private captions never leave it</small></li>
+    <li class="in d3" data-icon="siren">An extra, never your smoke alarm<small>It says so, and points to free strobe alarms and bed shakers</small></li>
+    <li class="in d4" data-icon="message">Text 911 on urgent alerts<small>Says you're Deaf and what the phone heard</small></li>
   </ul>
 </section>
 
 <section class="scene" id="different">
   <p class="kicker in">What's different</p>
   <h2 class="in d1">Not just another caption app.</h2>
-  <table class="in d2">
-    <thead><tr><th>App</th><th>Good at</th><th>Missing</th></tr></thead>
-    <tbody>
-      <tr><td>Live Transcribe</td><td>Accurate captions</td><td>Android only; one phone; no direction</td></tr>
-      <tr><td>iPhone Live Captions</td><td>Built into iOS</td><td>iPhone only; one phone; no direction</td></tr>
-      <tr><td>Ava</td><td>Group captions</td><td>Best accuracy costs money</td></tr>
-      <tr class="us"><td>Sightline</td><td colspan="2">Any phone or computer · a phone near each speaker · arrows for where sound comes from · learns your fixes · tests your own smoke alarm · free</td></tr>
-    </tbody>
-  </table>
+  <div class="vs">
+    <div class="other in d2"><h4>Live Transcribe</h4><p class="good">Accurate captions</p><p class="no" data-icon="x">Android only</p><p class="no" data-icon="x">One phone</p><p class="no" data-icon="x">No sound direction</p></div>
+    <div class="other in d3"><h4>iPhone Live Captions</h4><p class="good">Built into iOS</p><p class="no" data-icon="x">iPhone only</p><p class="no" data-icon="x">One phone</p><p class="no" data-icon="x">No sound direction</p></div>
+    <div class="other in d4"><h4>Ava</h4><p class="good">Group captions</p><p class="no" data-icon="x">Best accuracy costs money</p></div>
+  </div>
+  <div class="us in d5"><h4>Sightline</h4><div class="yes">
+    <p data-icon="check">Any phone or computer</p><p data-icon="check">A phone near each speaker</p><p data-icon="check">Arrows show where sound comes from</p>
+    <p data-icon="check">Learns your fixes</p><p data-icon="check">Tests your own smoke alarm</p><p data-icon="check">Free, nothing to install</p></div></div>
 </section>
 
 <section class="scene" id="next">
   <p class="kicker in">Next steps</p>
   <h2 class="in d1">What's next.</h2>
   <ul class="list">
-    <li class="in d2">Field tests with deaf and hard-of-hearing people<small>Words right, sounds caught, what they want changed</small></li>
-    <li class="in d3">Real smoke alarms at home and at school<small>With the built-in "Test with my smoke alarm"</small></li>
-    <li class="in d4">Help videos signed by a Deaf signer</li>
+    <li class="in d2" data-icon="users">Field tests with deaf and hard-of-hearing people<small>Words right, sounds caught, what they want changed</small></li>
+    <li class="in d3" data-icon="siren">Real smoke alarms at home and at school<small>With the built-in "Test with my smoke alarm"</small></li>
+    <li class="in d4" data-icon="hand">Help videos signed by a Deaf signer</li>
   </ul>
 </section>
 
@@ -222,8 +265,8 @@
     <div>
       <p class="kicker in">Try it now, on any phone or computer</p>
       <h1 class="in d1">Sightline</h1>
-      <p class="url in d2">rubberly.github.io/echolens</p>
-      <p class="url2 in d3">sightline-qx8x.onrender.com</p>
+      <p class="url in d2"><span class="linkbox"><i data-icon="link"></i>https://sightline-qx8x.onrender.com</span></p>
+      <p class="url2 in d3">Also at rubberly.github.io/echolens</p>
     </div>
     <img class="in d2" src="../../media/qr-app.svg" alt="QR code to the app">
   </div>
@@ -294,6 +337,29 @@
     const CH = ['The problem', 'Live demo', 'How it works', 'Words to know', 'Sound alerts', 'Any phone', 'Accuracy', 'Safety', 'What\'s different', 'Next steps'];
     CH.forEach((c, i) => { const li = document.createElement('li'); li.textContent = c; if (i === Number(q.get('ch'))) li.className = 'on'; document.getElementById('ch').appendChild(li); });
   }
+
+  const ICONS = {
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+    cc: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10.5 10.3a2.3 2.3 0 1 0 0 3.4M17 10.3a2.3 2.3 0 1 0 0 3.4"/>',
+    bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/><path d="M10 10h4v4h-4z"/>',
+    vibrate: '<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M20 8v8M1.5 10v4M22.5 10v4"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    siren: '<path d="M7 18v-6a5 5 0 0 1 10 0v6"/><path d="M5 18h14v3H5zM12 3v2M4.5 6l1.5 1.5M19.5 6L18 7.5"/>',
+    message: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6a5 5 0 0 1 5.5 5.4"/>',
+    hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7 6 6 0 0 1-5-3l-2.5-4.5a1.5 1.5 0 0 1 2.6-1.5L8 13"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  };
+  const svgOf = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+  document.querySelectorAll('i[data-icon]').forEach(e => { e.outerHTML = svgOf(e.dataset.icon); });
+  document.querySelectorAll('[data-icon]:not(i)').forEach(e => e.insertAdjacentHTML('afterbegin', svgOf(e.dataset.icon)));
+  if (s === 'cam' && q.get('light')) document.getElementById('cam').classList.add('light');
 </script>
 </body>
 </html>

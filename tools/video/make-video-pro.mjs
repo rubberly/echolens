@@ -29,7 +29,7 @@ const SCENES = [
   { id: 's01', kind: 'scene', scene: 'title', where: 'Sightline' },
   { id: 's00', kind: 'scene', scene: 'team', where: 'Meet the maker', team: true },
   { id: 's02', kind: 'scene', scene: 'problem', where: 'The problem' },
-  { id: 's03', kind: 'phone', clip: 'raw-demo.mp4', where: 'Live demo', k: 'Live demo', h: 'Captions for the room you\'re in.',
+  { id: 's03', kind: 'phone', clip: 'raw-demo.mp4', shakeAt: 13.25, where: 'Live demo', k: 'Live demo', h: 'Captions for the room you\'re in.',
     items: [['Who is talking', 'Voice A, Voice B, or a name'], ['Said loudly or quietly', 'Marked on each line'], ['Your name', 'Three taps, and the line lights up'], ['Sounds in the captions', '[door], [laughter], alarms with Text 911']] },
   { id: 's04', kind: 'scene', scene: 'how', where: 'How it works' },
   { id: 's05', kind: 'phone', clip: 'raw-words.mp4', where: 'Words to know', k: 'New', h: 'It learns your words.',
@@ -38,7 +38,7 @@ const SCENES = [
     items: [['Doorbell, sirens, a baby, alarms', 'Buzz, flash and your watch'], ['Test with my smoke alarm', 'Caught or not, and how many seconds'], ['Sounds it heard', 'The last 24 hours, kinds and times only']] },
   { id: 's07', kind: 'desk', clip: '03-home-3d-phone.mp4', start: 1, where: 'Any phone or computer' },
   { id: 's08', kind: 'scene', scene: 'accuracy', where: 'Accuracy' },
-  { id: 's09', kind: 'desk', clip: '06-accuracy-lab.mp4', start: 2, where: 'Accuracy lab' },
+  { id: 's09', kind: 'desk', clip: 'raw-lab.mp4', fromPhone: true, start: 0, where: 'Accuracy lab' },
   { id: 's10', kind: 'scene', scene: 'safety', where: 'Safety and privacy' },
   { id: 's11', kind: 'scene', scene: 'different', where: 'What\'s different' },
   { id: 's12', kind: 'scene', scene: 'next', where: 'Next steps' },
@@ -52,6 +52,7 @@ const SCENES = [
 const CAM = join(HERE, 'cam'), BUB = { x: 1570, y: 50, size: 300 };
 const CHAPTER = { s02: 0, s03: 1, s04: 2, s05: 3, s06: 4, s07: 5, s08: 6, s09: 6, s10: 7, s11: 8, s12: 9 };
 const NO_BUBBLE = new Set(['s01', 's00', 's13']);
+const LIGHT = new Set(['s02', 's04', 's08', 's10', 's11', 's12']); // paper pages: faded, see-through sidebar
 const browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--hide-scrollbars'] });
 const MASK = join(SEG, 'mask.png');
 execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=black:s=${BUB.size - 12}x${BUB.size - 12}`, '-vf', `format=gray,geq=lum='255*lte(hypot(X-${(BUB.size - 12) / 2},Y-${(BUB.size - 12) / 2}),${(BUB.size - 12) / 2 - 1})'`, '-frames:v', '1', MASK]);
@@ -150,9 +151,19 @@ for (const sc of SCENES) {
       const a = n === 0 ? 0 : 0.6 + (n - 1) * step, b = n === stages.length - 1 ? D + 1 : 0.6 + n * step;
       fc += `;[a${n}][${n + 1}:v]overlay=0:0:enable='between(t,${a.toFixed(2)},${b.toFixed(2)})'[a${n + 1}]`;
     });
-    ff([...inputs, '-filter_complex', fc, '-map', `[a${stages.length}]`, '-t', D.toFixed(3), '-r', '30', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', base]);
+    let outLabel = `a${stages.length}`;
+    if (sc.shakeAt != null) {
+      // the phone buzzes: three short shakes when the alarm shows, with yellow buzz marks beside it
+      const T = sc.shakeAt / speed, on = [0, 0.85, 1.7].map(o => `between(t,${(T + o).toFixed(2)},${(T + o + 0.6).toFixed(2)})`).join('+');
+      fc += `;[${outLabel}]split[sa][sb];[sb]crop=440:906:990:26[pz];[sa]drawbox=x=990:y=26:w=440:h=906:color=0x0d1321:t=fill:enable='${on}'` +
+        `,drawbox=x=950:y=360:w=10:h=200:color=0xf5c518:t=fill:enable='${on}',drawbox=x=926:y=400:w=10:h=120:color=0xf5c518:t=fill:enable='${on}'` +
+        `,drawbox=x=1460:y=360:w=10:h=200:color=0xf5c518:t=fill:enable='${on}',drawbox=x=1484:y=400:w=10:h=120:color=0xf5c518:t=fill:enable='${on}'[sc];` +
+        `[sc][pz]overlay=x='990+if(${on},10*sin(2*PI*20*t),0)':y=26:eval=frame[shk]`;
+      outLabel = 'shk';
+    }
+    ff([...inputs, '-filter_complex', fc, '-map', `[${outLabel}]`, '-t', D.toFixed(3), '-r', '30', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', base]);
   } else {
-    const src = join(DESK, sc.clip);
+    const src = join(sc.fromPhone ? PHONE : DESK, sc.clip);
     base = join(SEG, sc.id + '-v.mp4');
     ff(['-ss', String(sc.start || 0), '-i', src, '-t', D.toFixed(3), '-vf', 'fps=30,scale=1500:844,pad=1520:1080:10:118:color=0x0d1321,pad=1920:1080:0:0:color=0x0d1321,tpad=stop_mode=clone:stop_duration=30,format=yuv420p', '-t', D.toFixed(3), '-c:v', 'libx264', '-crf', '18', '-an', base]);
   }
@@ -163,7 +174,7 @@ for (const sc of SCENES) {
   const nIn = () => cs.length + 2 + extra.length;
   let camChain = '';
   if (!NO_BUBBLE.has(sc.id)) {
-    const png = await shot(`${BASE}tools/video/scenes.html?s=cam&pro=1&ch=${CHAPTER[sc.id]}`, join(SEG, `${sc.id}-cam.png`));
+    const png = await shot(`${BASE}tools/video/scenes.html?s=cam&pro=1${LIGHT.has(sc.id) ? '&light=1' : ''}&ch=${CHAPTER[sc.id]}`, join(SEG, `${sc.id}-cam.png`));
     let k = nIn(); extra.push('-loop', '1', '-t', D.toFixed(3), '-i', png);
     camChain += `;[c0]null[k0];[k0][${k}:v]overlay=0:0[k1]`;
     if (existsSync(camLine)) {
