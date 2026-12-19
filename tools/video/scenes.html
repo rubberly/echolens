@@ -71,7 +71,7 @@
   /* pro version: room for the caption band at the bottom */
   body.pro .scene { padding: 84px 150px 0; }
   body.pro .src { bottom: 170px; }
-  body.pro #accuracy, body.pro #safety, body.pro #next { transform: scale(.9); transform-origin: 150px 84px; }
+  body.pro #accuracy, body.pro #safety, body.pro #next, body.pro #problem { transform: scale(.9); transform-origin: 150px 84px; }
   body.pro .end { height: 900px; }
   /* phone panel: everything is ink except a rounded phone screen, where the video shows through */
   html.hole, body.hole { background: transparent; }
@@ -85,10 +85,9 @@
     box-shadow: 0 0 0 14px #2c2a25, 0 0 0 16px #4a463e, 0 0 0 4000px var(--ink); }
   /* caption band */
   #cap { padding: 0; }
-  #cap .band { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; background: #000; border-top: 2px solid #2c2a25; display: grid; grid-template-columns: 300px 1fr 300px; align-items: center; }
-  #cap .who { padding-left: 50px; font-size: 22px; letter-spacing: .08em; text-transform: uppercase; color: var(--cap); font-weight: 700; line-height: 1.35; }
-  #cap .who span { display: block; color: var(--dim); letter-spacing: .02em; text-transform: none; font-weight: 400; font-size: 22px; }
-  #cap .line { text-align: center; font-size: 44px; line-height: 1.22; color: #fff; }
+  #cap .band { position: absolute; left: 0; right: 0; bottom: 46px; display: flex; justify-content: center; }
+  #cap .who { display: none; }
+  #cap .line { max-width: 1500px; text-align: center; font-size: 46px; line-height: 1.25; color: #fff; background: #000; padding: 10px 26px 12px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 </style>
 </head>
 <body>
@@ -189,7 +188,7 @@
   <div class="phone"></div>
 </section>
 
-<section class="scene" id="cap"><div class="band"><div class="who" id="cw"></div><div class="line" id="cl"></div><div></div></div></section>
+<section class="scene" id="cap"><div class="band"><div class="who" id="cw"></div><div class="line" id="cl"></div></div></section>
 <section class="scene" id="lt"><div class="bar in"><div class="k" id="ltk"></div><div class="v" id="ltv"></div></div></section>
 
 <script>

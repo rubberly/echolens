@@ -83,6 +83,18 @@ function chunks(text) {
 }
 
 const srt = [], segs = [], auds = [];
+// the wipe: 40px yellow | 1920px ink | 40px yellow. It covers the cut between scenes.
+const WIPE = join(SEG, 'wipe.png'), W = 0.5;
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=0xf5c518:s=2000x1080', '-vf', "drawbox=x=40:y=0:w=1920:h=1080:color=0x141311:t=fill", '-frames:v', '1', WIPE]);
+function wipe(idx, last, D, first, final) {
+  const e = (u) => `(${u})*(${u})*(3-2*(${u}))`; // smooth in and out
+  const inX = `-40+1960*${e(`t/${W}`)}`, outX = `-2000+1960*${e(`(t-${(D - W).toFixed(3)})/${W}`)}`;
+  const x = `if(lt(t,${W}),${first ? 3000 : inX},if(gt(t,${(D - W).toFixed(3)}),${final ? 3000 : outX},3000))`;
+  let f = `;[c${last}][${idx}:v]overlay=x='${x}':y=0:eval=frame[w]`;
+  f += first ? `;[w]fade=t=in:st=0:d=0.6` : `;[w]null`;
+  f += final ? `,fade=t=out:st=${(D - 1).toFixed(3)}:d=1` : '';
+  return f + `,format=yuv420p[v]`;
+}
 let clock = 0;
 const ts = (s) => { const ms = Math.round(s * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, x = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
 
@@ -94,14 +106,15 @@ for (const sc of SCENES) {
   const capped0 = join(SEG, sc.id + '-c.mp4'), a0 = join(SEG, sc.id + '-a.wav');
   if (existsSync(capped0) && existsSync(a0) && !process.env.REDO) {
     // already built: only the caption timings are needed again
-    const cs = chunks(line.text), total = cs.reduce((x, c) => x + c.length, 0);
+    const cs = chunks(line.cap || line.text), total = cs.reduce((x, c) => x + c.length, 0);
     let t = LEAD;
     cs.forEach((c, i) => { const len = voDur * c.length / total; srt.push({ a: clock + t, b: clock + (i === cs.length - 1 ? LEAD + voDur + 0.6 : t + len), t: c }); t += len; });
     segs.push(capped0); auds.push(a0); clock += D; console.log(sc.id, 'kept'); continue;
   }
   // 1. the picture
   let base;
-  if (sc.kind === 'scene') base = await recordScene(sc.id, sc.scene, D);
+  const old = join(SEG, sc.id + '-v.mp4');
+  if (sc.kind === 'scene') base = existsSync(old) && !process.env.REDO && dur(old) >= D - 0.05 ? old : await recordScene(sc.id, sc.scene, D);
   else if (sc.kind === 'phone') {
     const src = join(PHONE, sc.clip), len = dur(src), speed = Math.max(1, (len - 0.5) / D);
     const stages = [];
@@ -124,7 +137,7 @@ for (const sc of SCENES) {
     ff(['-ss', String(sc.start || 0), '-i', src, '-t', D.toFixed(3), '-vf', 'fps=30,scale=1920:1080,tpad=stop_mode=clone:stop_duration=30,format=yuv420p', '-t', D.toFixed(3), '-c:v', 'libx264', '-crf', '18', '-an', base]);
   }
   // 2. captions on top
-  const cs = chunks(line.text), total = cs.reduce((a, c) => a + c.length, 0);
+  const cs = chunks(line.cap || line.text), total = cs.reduce((a, c) => a + c.length, 0);
   let t = LEAD, fc = '[0:v]null[c0]';
   const inputs = ['-i', base];
   cs.forEach((c, i) => {
@@ -136,8 +149,9 @@ for (const sc of SCENES) {
     t += len;
   });
   for (let i = 0; i < cs.length; i++) await shot(`${BASE}tools/video/scenes.html?s=cap&who=${encodeURIComponent(line.speaker)}&where=${encodeURIComponent(sc.where)}&t=${encodeURIComponent(cs[i])}`, join(SEG, `${sc.id}-cap${i}.png`));
+  inputs.push('-loop', '1', '-t', D.toFixed(3), '-i', WIPE);
   const capped = join(SEG, sc.id + '-c.mp4');
-  ff([...inputs, '-filter_complex', fc + `;[c${cs.length}]fade=t=in:st=0:d=0.3,fade=t=out:st=${(D - 0.3).toFixed(3)}:d=0.3,format=yuv420p[v]`, '-map', '[v]', '-t', D.toFixed(3), '-r', '30', '-video_track_timescale', '15360', '-c:v', 'libx264', '-crf', '18', capped]);
+  ff([...inputs, '-filter_complex', fc + wipe(cs.length + 1, cs.length, D, sc === SCENES[0], sc === SCENES[SCENES.length - 1]), '-map', '[v]', '-t', D.toFixed(3), '-r', '30', '-video_track_timescale', '15360', '-c:v', 'libx264', '-crf', '18', capped]);
   segs.push(capped);
   // 3. the voice, placed after the lead-in
   const a = join(SEG, sc.id + '-a.wav');
