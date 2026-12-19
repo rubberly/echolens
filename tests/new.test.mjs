@@ -254,9 +254,9 @@ test('saved conversations can be searched, with the matching bit shown', () => {
 import { logSound } from '../core.js';
 test('sounds it heard: kept for a day, a sound that goes on is one entry with a count', () => {
   const t = Date.parse('2026-12-18T15:00:00Z');
-  let log = logSound([], { type: 'doorbell', at: t });
-  log = logSound(log, { type: 'doorbell', at: t + 20e3 });
-  log = logSound(log, { type: 'alarm', at: t + 60e3, dir: 'on your left' });
+  let log = logSound([], { type: 'doorbell', at: t }, t);
+  log = logSound(log, { type: 'doorbell', at: t + 20e3 }, t + 20e3);
+  log = logSound(log, { type: 'alarm', at: t + 60e3, dir: 'on your left' }, t + 60e3);
   assert.equal(log.length, 2);
   assert.equal(log[0].n, 2);
   assert.equal(log[1].dir, 'on your left');
