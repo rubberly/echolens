@@ -27,7 +27,7 @@ const LEAD = 0.7, TAIL = 1.0;
 
 const SCENES = [
   { id: 's01', kind: 'scene', scene: 'title', where: 'Sightline' },
-  { id: 's00', kind: 'scene', scene: 'team', where: 'Meet the team', team: true },
+  { id: 's00', kind: 'scene', scene: 'team', where: 'Meet the maker', team: true },
   { id: 's02', kind: 'scene', scene: 'problem', where: 'The problem' },
   { id: 's03', kind: 'phone', clip: 'raw-demo.mp4', where: 'Live demo', k: 'Live demo', h: 'Captions for the room you\'re in.',
     items: [['Who is talking', 'Voice A, Voice B, or a name'], ['Said loudly or quietly', 'Marked on each line'], ['Your name', 'Three taps, and the line lights up'], ['Sounds in the captions', '[door], [laughter], alarms with Text 911']] },
@@ -46,14 +46,15 @@ const SCENES = [
 ];
 
 // Camera spots. Put your footage in tools/video/cam/ and run this again:
-//   cam/s00-speaker1.mp4, cam/s00-speaker2.mp4  the two frames in "Meet the team" (speaker 1's sound is used as the voice)
+//   cam/s00.mp4                                  you saying hi: fills the big frame in "Meet the maker", its sound is the voice
 //   cam/sNN.mp4                                  you saying line sNN: its sound becomes the voice, its picture fills the camera bubble
 // Without footage, the spots show where the camera goes.
-const CAM = join(HERE, 'cam'), BUB = { x: 1650, y: 650, size: 230 };
+const CAM = join(HERE, 'cam'), BUB = { x: 1570, y: 50, size: 300 };
+const CHAPTER = { s02: 0, s03: 1, s04: 2, s05: 3, s06: 4, s07: 5, s08: 6, s09: 6, s10: 7, s11: 8, s12: 9 };
 const NO_BUBBLE = new Set(['s01', 's00', 's13']);
 const browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--hide-scrollbars'] });
 const MASK = join(SEG, 'mask.png');
-execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=black:s=${BUB.size - 10}x${BUB.size - 10}`, '-vf', `format=gray,geq=lum='255*lte(hypot(X-${(BUB.size - 10) / 2},Y-${(BUB.size - 10) / 2}),${(BUB.size - 10) / 2 - 1})'`, '-frames:v', '1', MASK]);
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=black:s=${BUB.size - 12}x${BUB.size - 12}`, '-vf', `format=gray,geq=lum='255*lte(hypot(X-${(BUB.size - 12) / 2},Y-${(BUB.size - 12) / 2}),${(BUB.size - 12) / 2 - 1})'`, '-frames:v', '1', MASK]);
 let TEAM_FRAMES = [];
 {
   const p = await browser.newPage(); await p.setViewport({ width: 1920, height: 1080 });
@@ -75,7 +76,7 @@ async function recordScene(name, scene, seconds) {
   const out = join(SEG, name + '-v.mp4');
   const p = await browser.newPage();
   await p.setViewport({ width: 1920, height: 1080 });
-  await p.goto(`${BASE}tools/video/scenes.html?s=${scene}&pro=1`, { waitUntil: 'networkidle0' });
+  await p.goto(`${BASE}tools/video/scenes.html?s=${scene}&pro=1&side=1`, { waitUntil: 'networkidle0' });
   await p.evaluate(() => document.fonts.ready);
   const raw = join(SEG, name + '.raw.webm');
   const rec = await p.screencast({ path: raw });
@@ -117,7 +118,7 @@ const ts = (s) => { const ms = Math.round(s * 1000), h = Math.floor(ms / 3600000
 
 for (const sc of SCENES) {
   const line = NARR.find(n => n.id === sc.id);
-  const camLine = sc.team ? join(CAM, 's00-speaker1.mp4') : join(CAM, sc.id + '.mp4');
+  const camLine = join(CAM, sc.id + '.mp4');
   let vo = join(HERE, 'vo', sc.id + '.wav');
   if (existsSync(camLine)) { vo = join(SEG, sc.id + '-camvoice.wav'); ff(['-i', camLine, '-vn', '-ar', '48000', '-ac', '1', vo]); }
   const voDur = dur(vo);
@@ -142,7 +143,7 @@ for (const sc of SCENES) {
     }
     base = join(SEG, sc.id + '-v.mp4');
     const step = (D - 1.5) / sc.items.length;
-    let fc = `color=c=0x141311:s=1920x1080:r=30:d=${D.toFixed(3)}[bg];[0:v]setpts=PTS/${speed.toFixed(4)},crop=462:1000:729:40,scale=400:866,fps=30[ph];[bg][ph]overlay=1210:46:shortest=0[a0]`;
+    let fc = `color=c=0x141311:s=1920x1080:r=30:d=${D.toFixed(3)}[bg];[0:v]setpts=PTS/${speed.toFixed(4)},crop=462:1000:729:40,scale=400:866,fps=30[ph];[bg][ph]overlay=1010:46:shortest=0[a0]`;
     const inputs = ['-i', src];
     stages.forEach((png, n) => {
       inputs.push('-loop', '1', '-t', D.toFixed(3), '-i', png);
@@ -153,7 +154,7 @@ for (const sc of SCENES) {
   } else {
     const src = join(DESK, sc.clip);
     base = join(SEG, sc.id + '-v.mp4');
-    ff(['-ss', String(sc.start || 0), '-i', src, '-t', D.toFixed(3), '-vf', 'fps=30,scale=1920:1080,tpad=stop_mode=clone:stop_duration=30,format=yuv420p', '-t', D.toFixed(3), '-c:v', 'libx264', '-crf', '18', '-an', base]);
+    ff(['-ss', String(sc.start || 0), '-i', src, '-t', D.toFixed(3), '-vf', 'fps=30,scale=1500:844,pad=1520:1080:10:118:color=0x10213f,pad=1920:1080:0:0:color=0x10213f,tpad=stop_mode=clone:stop_duration=30,format=yuv420p', '-t', D.toFixed(3), '-c:v', 'libx264', '-crf', '18', '-an', base]);
   }
   // 2. captions on top
   const cs = chunks(line.cap || line.text), total = cs.reduce((a, c) => a + c.length, 0);
@@ -162,20 +163,20 @@ for (const sc of SCENES) {
   const nIn = () => cs.length + 2 + extra.length;
   let camChain = '';
   if (!NO_BUBBLE.has(sc.id)) {
-    const png = await shot(`${BASE}tools/video/scenes.html?s=cam&x=${BUB.x}&y=${BUB.y}&who=${encodeURIComponent(line.speaker)}`, join(SEG, `${sc.id}-cam.png`));
+    const png = await shot(`${BASE}tools/video/scenes.html?s=cam&ch=${CHAPTER[sc.id]}`, join(SEG, `${sc.id}-cam.png`));
     let k = nIn(); extra.push('-loop', '1', '-t', D.toFixed(3), '-i', png);
     camChain += `;[c0]null[k0];[k0][${k}:v]overlay=0:0[k1]`;
     if (existsSync(camLine)) {
-      const inner = BUB.size - 10;
+      const inner = BUB.size - 12;
       const f = nIn(); extra.push('-i', camLine);
       const m = nIn(); extra.push('-loop', '1', '-t', D.toFixed(3), '-i', MASK);
-      camChain += `;[${f}:v]scale=${inner}:${inner}:force_original_aspect_ratio=increase,crop=${inner}:${inner},setsar=1,tpad=start_duration=${LEAD}:start_mode=clone:stop_mode=clone:stop_duration=60,format=rgba[ff];[${m}:v]format=gray[mm];[ff][mm]alphamerge[fm];[k1][fm]overlay=${BUB.x + 5}:${BUB.y + 5}:shortest=0[k2]`;
+      camChain += `;[${f}:v]scale=${inner}:${inner}:force_original_aspect_ratio=increase,crop=${inner}:${inner},setsar=1,tpad=start_duration=${LEAD}:start_mode=clone:stop_mode=clone:stop_duration=60,format=rgba[ff];[${m}:v]format=gray[mm];[ff][mm]alphamerge[fm];[k1][fm]overlay=${BUB.x + 6}:${BUB.y + 6}:shortest=0[k2]`;
     } else camChain += ';[k1]null[k2]';
   } else if (sc.team) {
     camChain += ';[c0]null[k0]';
     let last = 'k0';
     TEAM_FRAMES.forEach((fr, i) => {
-      const file = join(CAM, `s00-speaker${i + 1}.mp4`);
+      const file = camLine;
       if (!existsSync(file)) return;
       const f = nIn(); extra.push('-i', file);
       camChain += `;[${f}:v]scale=${fr.w}:${fr.h}:force_original_aspect_ratio=increase,crop=${fr.w}:${fr.h},setsar=1,tpad=start_duration=${LEAD}:start_mode=clone:stop_mode=clone:stop_duration=60[t${i}];[${last}][t${i}]overlay=${fr.x}:${fr.y}:shortest=0:enable='gte(t,${(1.6 + i * 0.7).toFixed(1)})'[tt${i}]`;
@@ -192,7 +193,7 @@ for (const sc of SCENES) {
     fc += `;[${i === 0 ? 'k2' : 'c' + i}][${i + 1}:v]overlay=0:0:enable='between(t,${a.toFixed(2)},${b.toFixed(2)})'[c${i + 1}]`;
     t += len;
   });
-  for (let i = 0; i < cs.length; i++) await shot(`${BASE}tools/video/scenes.html?s=cap&who=${encodeURIComponent(line.speaker)}&where=${encodeURIComponent(sc.where)}&t=${encodeURIComponent(cs[i])}`, join(SEG, `${sc.id}-cap${i}.png`));
+  for (let i = 0; i < cs.length; i++) await shot(`${BASE}tools/video/scenes.html?s=cap${NO_BUBBLE.has(sc.id) ? '' : '&side=1'}&who=${encodeURIComponent(line.speaker)}&where=${encodeURIComponent(sc.where)}&t=${encodeURIComponent(cs[i])}`, join(SEG, `${sc.id}-cap${i}.png`));
   inputs.push('-loop', '1', '-t', D.toFixed(3), '-i', WIPE, ...extra);
   fc = fc.replace('[0:v]null[c0]', '[0:v]null[c0]' + camChain);
   const capped = join(SEG, sc.id + '-c.mp4');

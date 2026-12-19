@@ -7,7 +7,7 @@ except ImportError:
     pass
 import edge_tts
 HERE = os.path.dirname(os.path.abspath(__file__))
-VOICE = {"Speaker 1": ("en-US-JennyNeural", "+4%"), "Speaker 2": ("en-US-AndrewNeural", "+6%")}
+VOICE = {"Presenter": ("en-US-AndrewNeural", "+5%")}  # one presenter; swap the voice name if you like
 lines = json.load(open(os.path.join(os.path.dirname(HERE), "narration.json"), encoding="utf-8"))
 only = set(sys.argv[1:])
 async def main():

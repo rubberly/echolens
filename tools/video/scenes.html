@@ -71,20 +71,22 @@
   /* pro version: room for the caption band at the bottom */
   body.pro .scene { padding: 84px 150px 0; }
   body.pro .src { bottom: 170px; }
-  body.pro #accuracy, body.pro #safety, body.pro #next, body.pro #problem { transform: scale(.9); transform-origin: 150px 84px; }
+  /* with the sidebar, each content scene is scaled into the left 1520px */
+  body.pro.side #problem, body.pro.side #how, body.pro.side #accuracy, body.pro.side #safety, body.pro.side #different, body.pro.side #next { transform: scale(.78); transform-origin: 0 0; padding-top: 110px; }
   body.pro .end { height: 900px; }
   /* phone panel: everything is ink except a rounded phone screen, where the video shows through */
   html.hole, body.hole { background: transparent; }
   #panel { padding: 0; }
-  #panel .side { position: absolute; left: 120px; top: 120px; width: 900px; z-index: 2; }
+  #panel .side { position: absolute; left: 100px; top: 120px; width: 820px; z-index: 2; }
   #panel h2 { font-size: 68px; margin-bottom: 40px; }
   #panel .list li { font-size: 40px; padding: 20px 0; }
   #panel .list li small { font-size: 27px; }
   #panel .list li.hide { visibility: hidden; }
-  #panel .phone { position: absolute; left: 1210px; top: 46px; width: 400px; height: 866px; border-radius: 46px;
+  #panel .phone { position: absolute; left: 1010px; top: 46px; width: 400px; height: 866px; border-radius: 46px;
     box-shadow: 0 0 0 14px #2c2a25, 0 0 0 16px #4a463e, 0 0 0 4000px var(--ink); }
   /* caption band */
   #cap { padding: 0; }
+  #cap.side .band { right: 400px; }
   #cap .band { position: absolute; left: 0; right: 0; bottom: 46px; display: flex; justify-content: center; }
   #cap .who { display: none; }
   #cap .line { max-width: 1500px; text-align: center; font-size: 46px; line-height: 1.25; color: #fff; background: #000; padding: 10px 26px 12px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
@@ -94,13 +96,19 @@
   /* camera spots */
   .camframe { border: 4px solid var(--cap); background: rgba(0,0,0,.28); display: flex; align-items: center; justify-content: center; flex-direction: column; color: var(--dim); font-size: 30px; }
   .camframe b { color: var(--paper); font-size: 34px; margin-bottom: 8px; }
-  #team .row { display: grid; grid-template-columns: 760px 760px; gap: 100px; margin-top: 10px; }
-  #team .camframe { width: 760px; height: 428px; }
+  #team .row { display: grid; grid-template-columns: 1100px 1fr; gap: 70px; margin-top: 10px; align-items: end; }
+  #team .camframe { width: 1100px; height: 619px; }
   #team .nm { margin-top: 18px; font-size: 34px; font-weight: 700; }
   #team .nm span { display: block; font-size: 26px; color: var(--dim); font-weight: 400; margin-top: 4px; }
   #cam { padding: 0; }
-  #cam .bub { position: absolute; width: 230px; height: 230px; border-radius: 50%; border: 5px solid var(--cap); background: #0b1220; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 24px; color: rgba(255,255,255,.7); line-height: 1.25; }
-  #cam .lab { position: absolute; width: 300px; text-align: center; font-size: 22px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cap); }
+  #cam .sidebar { position: absolute; left: 1520px; top: 0; width: 400px; height: 1080px; background: #0a1322; border-left: 2px solid rgba(255,255,255,.12); }
+  #cam .bub { position: absolute; left: 50px; top: 50px; width: 300px; height: 300px; border-radius: 50%; border: 6px solid var(--cap); background: #121e33; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 28px; color: rgba(255,255,255,.7); }
+  #cam .lab { position: absolute; left: 0; width: 400px; top: 372px; text-align: center; font-size: 30px; font-weight: 700; color: #fff; }
+  #cam .lab span { display: block; font-size: 22px; font-weight: 400; color: rgba(255,255,255,.6); margin-top: 6px; }
+  #cam .ch { position: absolute; left: 50px; right: 40px; top: 470px; margin: 0; padding: 0; list-style: none; counter-reset: c; }
+  #cam .ch li { font-size: 24px; color: rgba(255,255,255,.45); padding: 9px 0 9px 16px; border-left: 4px solid transparent; counter-increment: c; }
+  #cam .ch li::before { content: counter(c, decimal-leading-zero) "  "; font-weight: 700; }
+  #cam .ch li.on { color: #fff; border-left-color: var(--cap); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -171,7 +179,7 @@
 
 <section class="scene" id="next">
   <p class="kicker in">Next steps</p>
-  <h2 class="in d1">What we're doing next.</h2>
+  <h2 class="in d1">What's next.</h2>
   <ul class="list">
     <li class="in d2">Field tests with deaf and hard-of-hearing people<small>Words right, sounds caught, what they want changed</small></li>
     <li class="in d3">Real smoke alarms at home and at school<small>With the built-in "Test with my smoke alarm"</small></li>
@@ -194,14 +202,14 @@
 
 
 <section class="scene" id="team">
-  <p class="kicker in">Meet the team</p>
-  <h2 class="in d1">We built Sightline.</h2>
+  <p class="kicker in">Meet the maker</p>
+  <h2 class="in d1">I built Sightline.</h2>
   <div class="row">
-    <div class="in d2"><div class="camframe"><b>Speaker 1 camera</b>Your footage goes here</div><div class="nm">Speaker 1 name<span>Role on the team</span></div></div>
-    <div class="in d3"><div class="camframe"><b>Speaker 2 camera</b>Your footage goes here</div><div class="nm">Speaker 2 name<span>Role on the team</span></div></div>
+    <div class="in d2"><div class="camframe"><b>Your camera</b>Your footage goes here</div></div>
+    <div class="in d3"><div class="nm">Your name<span>School and grade</span></div></div>
   </div>
 </section>
-<section class="scene" id="cam"><div class="bub" id="cb"></div><div class="lab" id="cbl"></div></section>
+<section class="scene" id="cam"><div class="sidebar"><div class="bub" id="cb"></div><div class="lab" id="cbl"></div><ol class="ch" id="ch"></ol></div></section>
 <section class="scene" id="panel">
   <div class="side">
     <p class="kicker" id="pk"></p>
@@ -225,6 +233,7 @@
   }
 
   if (q.get('pro')) document.body.classList.add('pro');
+  if (q.get('side')) { document.body.classList.add('side'); document.getElementById(s).classList.add('side'); }
   if (s === 'panel' || s === 'cap') {
     document.documentElement.classList.add('hole'); document.body.classList.add('hole');
     document.querySelectorAll('.in').forEach(e => { e.style.animation = 'none'; e.style.opacity = 1; e.style.transform = 'none'; });
@@ -249,10 +258,10 @@
   }
   if (s === 'cam') {
     document.documentElement.classList.add('hole'); document.body.classList.add('hole');
-    const x = Number(q.get('x')), y = Number(q.get('y'));
-    const b = document.getElementById('cb'), l = document.getElementById('cbl');
-    b.style.left = x + 'px'; b.style.top = y + 'px'; b.textContent = q.get('who') + ' camera';
-    l.style.left = (x - 35) + 'px'; l.style.top = (y + 242) + 'px'; l.textContent = q.get('who');
+    document.getElementById('cb').textContent = 'Your camera';
+    const l = document.getElementById('cbl'); l.textContent = 'Your name'; const sp = document.createElement('span'); sp.textContent = 'Sightline'; l.appendChild(sp);
+    const CH = ['The problem', 'Live demo', 'How it works', 'Words to know', 'Sound alerts', 'Any phone', 'Accuracy', 'Safety', 'What\'s different', 'Next steps'];
+    CH.forEach((c, i) => { const li = document.createElement('li'); li.textContent = c; if (i === Number(q.get('ch'))) li.className = 'on'; document.getElementById('ch').appendChild(li); });
   }
 </script>
 </body>
