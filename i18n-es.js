@@ -632,6 +632,10 @@ export const ES = {
   "Clear this list": "Borrar esta lista",
   "Conversations": "Conversaciones",
   "No sound alerts in the last 24 hours.": "Ninguna alerta de sonido en las últimas 24 horas.",
+  "Test with my smoke alarm": "Probar con mi alarma de humo",
+  "Press your smoke alarm's test button and see if this phone catches it, where you'd really keep it.": "Presiona el botón de prueba de tu alarma de humo y mira si este teléfono la detecta, donde de verdad lo tendrías.",
+  "Put the phone where it would really be: the nightstand, the desk.": "Pon el teléfono donde de verdad estaría: la mesita de noche, el escritorio.",
+  "Test again": "Probar otra vez",
 };
 // Strings built from parts: {0}, {1}... stand for numbers or names that change.
 export const ES_PATTERNS = [

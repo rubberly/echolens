@@ -439,6 +439,19 @@
   </form>
 </dialog>
 
+<dialog id="alarmTestDlg" class="sheet small-sheet" aria-labelledby="atTitle">
+  <div class="sheet-head"><h2 id="atTitle">Test with my smoke alarm</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body">
+    <ol class="at-steps">
+      <li>Put the phone where it would really be: the nightstand, the desk.</li>
+      <li>Tap <b>Start listening</b>, then press and hold the alarm's test button for a few seconds. It's loud: warn the people around you, and cover your ears if you can hear it.</li>
+    </ol>
+    <p class="at-status" id="atStatus" role="status" aria-live="polite"></p>
+    <button class="primary" id="atGo">Start listening</button>
+    <ul class="at-past" id="atPast"></ul>
+  </div>
+</dialog>
+
 <dialog id="fixDlg" class="sheet small-sheet" aria-labelledby="fixTitle">
   <div class="sheet-head"><h2 id="fixTitle">Fix this line</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <form id="fixForm" class="sheet-body">
@@ -580,6 +593,8 @@
     <p class="hint">For sleeping: the phone on the nightstand listens only for alarms, sirens, glass, a baby or the door, and keeps getting stronger until you wake up. Put it on a charger.</p>
     <p class="hint warn-box" id="smokeWarn"><strong>Sightline is an extra, not your smoke alarm.</strong> A web app stops listening when the phone locks, another app is opened or the battery runs out. For sleeping, use a smoke alarm made for Deaf people, with a strobe light and a bed shaker. In the US, the <a href="https://www.redcross.org/sound-the-alarm.html" target="_blank" rel="noopener">Red Cross</a> and many fire departments install them free. <a href="https://www.usfa.fema.gov/prevention/home-fires/prepare-for-fire/smoke-alarms/" target="_blank" rel="noopener">Smoke alarm advice (USFA)</a>.</p>
     <button class="secondary" id="nightFromSettings">Start night guard</button>
+    <button class="secondary" id="alarmTestBtn">Test with my smoke alarm</button>
+    <p class="hint">Press your smoke alarm's test button and see if this phone catches it, where you'd really keep it.</p>
     </div>
 
     <h3>Help with urgent alerts</h3>

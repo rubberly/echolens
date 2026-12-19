@@ -1162,3 +1162,11 @@ body.in-app .lab-link[href="./"] { display: none; }
 .sound-log .snd-time { color: var(--muted); min-width: 5.5em; font-variant-numeric: tabular-nums; }
 .sound-log .snd-urgent .snd-what { font-weight: 700; }
 .sound-log .snd-urgent::before { content: ''; width: 4px; background: var(--accent); }
+
+.at-steps { margin: 0 0 12px; padding-left: 1.3em; font-size: 17px; line-height: 1.45; }
+.at-steps li { margin-bottom: 6px; }
+.at-status { font-size: 19px; font-weight: 700; min-height: 1.4em; margin: 8px 0 12px; }
+.at-status.at-ok { border-left: 4px solid var(--accent); padding-left: 10px; }
+.at-status.at-miss { border-left: 4px solid var(--muted); padding-left: 10px; }
+.at-past { list-style: none; margin: 14px 0 0; padding: 0; color: var(--muted); font-size: 15px; }
+.at-past li { padding: 4px 0; border-top: 1px solid var(--line); }

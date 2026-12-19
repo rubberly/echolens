@@ -444,6 +444,7 @@ function flashScreen(level) {
 }
 
 function raiseAlert(type, name) {
+  if (type === 'alarm' && state.alarmTest) alarmTestHeard();
   const def = SOUND_TYPES[type];
   const nightSound = state.night && NIGHT_SOUNDS.includes(type);
   if (!def || (state.night ? !nightSound : !S.alertTypes[type])) return;
@@ -1059,6 +1060,55 @@ function nightAwake() {
 }
 $('nightBtn').addEventListener('click', startNight);
 $('nightFromSettings').addEventListener('click', startNight);
+
+// Test with my smoke alarm: press the alarm's test button and see if the phone catches it, and how fast.
+// Only the result is kept (when, caught or not, how many seconds), never sound.
+const ALARM_TEST_KEY = 'echolens.alarmTests';
+function renderAlarmTests() {
+  const ul = $('atPast'), past = loadJSON(ALARM_TEST_KEY) || [];
+  ul.textContent = '';
+  for (const r of past.slice(-5).reverse()) {
+    ul.appendChild(el('li', r.ok ? 'at-ok' : 'at-miss', `${new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}: ${r.ok ? `caught after ${r.secs} s` : 'not caught in 60 s'}`));
+  }
+}
+function alarmTestDone(ok, secs) {
+  const t = state.alarmTest;
+  if (!t) return;
+  clearInterval(t.timer);
+  state.alarmTest = null;
+  saveJSON(ALARM_TEST_KEY, [...(loadJSON(ALARM_TEST_KEY) || []), { at: Date.now(), ok, ...(ok ? { secs } : {}) }].slice(-20));
+  $('atStatus').className = 'at-status ' + (ok ? 'at-ok' : 'at-miss');
+  $('atStatus').textContent = ok
+    ? `Caught it after ${secs} seconds. Sightline heard your smoke alarm from here.`
+    : 'Not caught in 60 seconds. Try the phone closer to the alarm, hold the test button longer, and check that Sound alerts and Alarm are on. Keep your smoke alarm with a strobe or bed shaker either way.';
+  $('atGo').textContent = 'Test again';
+  $('atGo').disabled = false;
+  renderAlarmTests();
+  if (t.startedHere && state.listening) stopListening();
+}
+function alarmTestHeard() {
+  const t = state.alarmTest;
+  if (t) alarmTestDone(true, Math.max(0.1, Math.round((Date.now() - t.start) / 100) / 10));
+}
+$('alarmTestBtn').addEventListener('click', () => { $('atStatus').textContent = ''; $('atStatus').className = 'at-status'; renderAlarmTests(); open($('alarmTestDlg')); });
+$('atGo').addEventListener('click', async () => {
+  if (!S.soundAlerts || S.alertTypes.alarm === false) { $('atStatus').textContent = 'Turn on Sound alerts and the Alarm sound in Settings first.'; return; }
+  if (state.night) { $('atStatus').textContent = 'Stop night guard first: it keeps its own alarm going.'; return; }
+  const startedHere = !state.listening;
+  if (startedHere) await startListening();
+  if (!state.listening) { $('atStatus').textContent = 'Sightline couldn\'t use the microphone, so it can\'t listen.'; return; }
+  const t = { start: Date.now(), startedHere };
+  state.alarmTest = t;
+  $('atGo').disabled = true;
+  const tick = () => {
+    const left = 60 - Math.floor((Date.now() - t.start) / 1000);
+    if (left <= 0) alarmTestDone(false);
+    else $('atStatus').textContent = `Listening… press the alarm's test button now. ${left} s left.`;
+  };
+  tick();
+  t.timer = setInterval(tick, 1000);
+});
+$('alarmTestDlg').addEventListener('close', () => { if (state.alarmTest) { clearInterval(state.alarmTest.timer); const t = state.alarmTest; state.alarmTest = null; $('atGo').disabled = false; $('atGo').textContent = 'Start listening'; if (t.startedHere && state.listening) stopListening(); } });
 $('nightStop').addEventListener('click', stopNight);
 $('nightAwake').addEventListener('click', nightAwake);
 $('night').addEventListener('cancel', e => e.preventDefault()); // the Back key must not end night guard by accident
@@ -1468,7 +1518,7 @@ document.querySelectorAll('#welcome .home-link[href^="#"]').forEach(a => a.addEv
 let eraseArmed = false;
 $('eraseAll').addEventListener('click', () => {
   if (!eraseArmed) { eraseArmed = true; $('eraseAll').textContent = 'Tap again to erase. This can\'t be undone.'; return; }
-  try { for (const k of [KEY, HKEY, VOICE_MODEL_KEY, HOME_KEY, 'echolens.homeRecs', 'echolens.lab.trusted', 'echolens.lab.recs', 'echolens.lab.model', 'echolens.lab.ghToken', SOUND_LOG_KEY]) localStorage.removeItem(k); } catch { /* ignore */ }
+  try { for (const k of [KEY, HKEY, VOICE_MODEL_KEY, HOME_KEY, 'echolens.homeRecs', 'echolens.lab.trusted', 'echolens.lab.recs', 'echolens.lab.model', 'echolens.lab.ghToken', SOUND_LOG_KEY, 'echolens.alarmTests']) localStorage.removeItem(k); } catch { /* ignore */ }
   localModel = null; pickVoiceModel(); homeRecs = []; loadHomeModel(); renderHomeTrain();
   S = mergeSettings(null);
   S.onboarded = true; save();

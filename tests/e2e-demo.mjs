@@ -653,6 +653,20 @@ if (!process.env.BASE_URL) {
   await page.click('#soundLogClear'); await sleep(100);
   check('…and the list can be cleared', /No sound alerts/.test(await text(page, '#soundLog')));
   await page.evaluate(() => document.getElementById('history').close());
+  // test with my smoke alarm: listens, and says how fast it caught the alarm
+  await page.evaluate(() => { document.getElementById('settingsBtn').click(); document.getElementById('alarmTestBtn').click(); });
+  await sleep(200);
+  await page.click('#atGo');
+  const listening = await waitFor(page, () => /Listening… press the alarm/.test(document.getElementById('atStatus').textContent), 15000);
+  await sleep(1200);
+  await page.evaluate(() => window.__echo.raiseAlert('alarm'));
+  await sleep(200);
+  const at = await page.evaluate(() => ({ s: document.getElementById('atStatus').textContent, past: document.getElementById('atPast').textContent, kept: JSON.parse(localStorage.getItem('echolens.alarmTests') || '[]') }));
+  check('test with my smoke alarm: it listens, then says it caught the alarm and how fast', listening && /Caught it after [0-9.]+ seconds/.test(at.s) && at.kept.length === 1 && at.kept[0].ok && /caught after/.test(at.past), at.s);
+  await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') }).catch(() => {});
+  const ax2 = await page.evaluate(async () => (await window.axe.run(document.getElementById('alarmTestDlg'), { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id));
+  check('no WCAG AA problems in the smoke alarm test', ax2.length === 0, ax2.join(' | '));
+  await page.evaluate(() => { document.getElementById('alarmTestDlg').close(); const st = document.getElementById('settings'); if (st.open) st.close(); });
   check('no JavaScript errors (words to know, fixing)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }

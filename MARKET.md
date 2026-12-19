@@ -15,11 +15,12 @@ Used by the hourly check: each run tests the live site, then builds and tests th
 
 ## Backlog, most useful first
 
-- [ ] **Real smoke-alarm recordings:** the beeping-alarm check catches 6 of 6 made-up alarms (high-tone, alarm clock, low-tone 520 Hz); press the test button on a real smoke alarm and a CO alarm and add the recordings to the lab.
+- [ ] **Real smoke-alarm recordings:** the beeping-alarm check catches 6 of 6 made-up alarms (high-tone, alarm clock, low-tone 520 Hz); press the test button on a real smoke alarm and a CO alarm with **Settings > Test with my smoke alarm** (built Dec 19) and note the results.
 - [ ] **Signed videos** for the help screens, recorded by a Deaf signer (needs a person, not code).
 - [ ] **Not doable from code here:** shipping glasses hardware, and a native Apple Watch / Wear OS app (needs a Mac with Xcode, an Apple developer account, store review). Alerts already reach a paired watch through phone notifications.
 
 ## Done
+- [x] December 19: **Test with my smoke alarm** (Settings > Night guard): press your alarm's test button; it says whether it caught it and after how many seconds, and keeps the last results (no sound). No other caption app has this check.
 - [x] December 18: **Low-tone (520 Hz) smoke alarms**, the kind made for deep sleepers and hard-of-hearing people: a square-wave check (odd harmonics, no even ones), 3 of 4 windows at one pitch. Lab: 13 of 14, alarms 6 of 6, false alerts unchanged; 0 new false alerts on 490 talking, music and household sounds. A phone the sound AI is sure of no longer counts as an alarm.
 - [x] December 18: **Sounds it heard** (Live Transcribe's Sound Notifications keeps a sound timeline): the history sheet lists the last 24 hours of alerts with times and direction, repeats counted, Clear button. Kinds and times only, never sound.
 - [x] December 18: **Learns from your fixes:** fixing a caption lines up old and new words and remembers the change ("wensday" → "Wednesday"); next time it's written your way. Everyday words need the same fix twice. Listed in Settings with Remove.
