@@ -122,6 +122,14 @@ async function openLab(page) {
   await page.goto(BASE + '?nosw=1', { waitUntil: 'networkidle0' });
   check('welcome opens on first visit', await page.$eval('#welcome', d => d.open));
   await shot(page, '01-welcome');
+  // install: the home page has an Install button that opens steps for this device
+  await page.click('#welcome .home-ctas [data-install]');
+  check('install dialog opens from the home page', await page.$eval('#installDlg', d => d.open));
+  check('install shows steps for the device', (await page.$$eval('#installSteps li', l => l.length)) >= 3);
+  check('install picks iPhone steps on an iPhone', await page.$eval('#installDevice', s => s.value) === 'iphone' || !/iPhone/.test(await page.evaluate(() => navigator.userAgent)));
+  await page.select('#installDevice', 'computer');
+  check('install steps change with the device', /Chrome or Edge/.test(await text(page, '#installSteps')));
+  await page.click('#installDlg [data-close]');
   await page.click('#welcome [data-step="0"] [data-next]');
   check('privacy step explains captions use a speech service', /speech service/.test(await text(page, '#welcome [data-step="1"]')));
   await shot(page, '02-privacy');

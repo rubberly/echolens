@@ -2283,3 +2283,61 @@ $('mediaSave').addEventListener('click', () => {
 $('mediaCopy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(mediaText.join('\n')); $('mediaStatus').textContent = 'Copied.'; } catch { $('mediaStatus').textContent = 'Couldn\'t copy here. Use Save as text.'; }
 });
+
+
+// ---------- install on any device ----------
+// Chrome and Edge (Android, Windows, ChromeOS, Linux, Mac) offer a real install prompt; iPhone, iPad,
+// Mac Safari and Firefox get the exact steps for that device.
+let installEvent = null;
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function deviceKind() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iphone';
+  if (/Android/.test(ua)) return 'android';
+  if (/Macintosh/.test(ua)) return 'mac';
+  return 'computer';
+}
+const INSTALL_STEPS = {
+  iphone: {
+    steps: ['Open Sightline in Safari. (On iOS 16.4 or later, Chrome and Edge work too.)', 'Tap the Share button: the square with an arrow pointing up.', 'Scroll down and tap Add to Home Screen, then Add.'],
+    note: 'Sightline then opens from its own icon, full screen. Alerts and notifications work best this way on iPhone.',
+  },
+  android: {
+    steps: ['If an Install now button shows above, tap it. That\'s all.', 'Otherwise, in Chrome tap the ⋮ menu at the top right, then Install app (or Add to Home screen).', 'Tap Install.'],
+    note: 'Samsung Internet: tap the ≡ menu, then Add page to, then Home screen. Firefox: tap ⋮, then Install.',
+  },
+  computer: {
+    steps: ['Open Sightline in Chrome or Edge.', 'Click the install icon at the right end of the address bar (a screen with a down arrow). Or open the ⋮ menu (Edge: … menu, then Apps) and choose Install Sightline.', 'Click Install. Sightline gets its own window and a Start menu or shelf icon.'],
+    note: 'Firefox on computers can\'t install web apps. Use Chrome or Edge, or bookmark the page.',
+  },
+  mac: {
+    steps: ['In Safari (macOS Sonoma or later): choose File, then Add to Dock, then Add.', 'In Chrome or Edge: click the install icon at the right end of the address bar, or open the menu and choose Install Sightline.', 'Sightline opens in its own window from the Dock.'],
+    note: 'Firefox on Mac can\'t install web apps. Use Safari, Chrome or Edge.',
+  },
+};
+function showInstallSteps(kind) {
+  const info = INSTALL_STEPS[kind];
+  $('installSteps').replaceChildren(...info.steps.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+  $('installNote').textContent = info.note;
+}
+function refreshInstall() {
+  const done = isInstalled();
+  $('installDone').hidden = !done;
+  $('installNow').hidden = done || !installEvent;
+}
+if (isInstalled()) { $('installTip').hidden = true; document.querySelectorAll('.home-install').forEach(b => { b.hidden = true; }); }
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; refreshInstall(); });
+window.addEventListener('appinstalled', () => { installEvent = null; refreshInstall(); notice('Sightline is installed. Open it from its icon.', { tone: 'ok' }); });
+$('installDevice').addEventListener('change', (e) => showInstallSteps(e.target.value));
+$('installNow').addEventListener('click', async () => {
+  if (!installEvent) return;
+  installEvent.prompt();
+  try { const { outcome } = await installEvent.userChoice; if (outcome === 'accepted') installEvent = null; } catch {}
+  refreshInstall();
+});
+document.querySelectorAll('[data-install]').forEach(b => b.addEventListener('click', (e) => {
+  e.preventDefault();
+  const kind = deviceKind();
+  $('installDevice').value = kind; showInstallSteps(kind); refreshInstall();
+  open($('installDlg'));
+}));
