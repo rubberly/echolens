@@ -434,13 +434,15 @@ async function showSaved() {
   try {
     const r = await (await fetch('media/eval/results.json', { cache: 'no-cache' })).json();
     const c = r.captions, s = r.sounds;
-    $('savedMeta').textContent = `Run on ${new Date(r.at).toLocaleDateString([], { year: 'numeric', month: 'long', day: 'numeric' })} in ${r.device}. Press the buttons below to run it again on this device.`;
+    const day = (x) => new Date(x).toLocaleDateString([], { year: 'numeric', month: 'long', day: 'numeric' });
+    const when = r.soundsAt && day(r.soundsAt) !== day(r.at) ? `Captions run on ${day(r.at)}, sound test on ${day(r.soundsAt)},` : `Run on ${day(r.at)}`;
+    $('savedMeta').textContent = `${when} in ${r.device}. Press the buttons below to run it again on this device.`;
     const t = tiles([
       [`${c.accuracy}%`, `words right (private captions, ${c.n} recordings, 3 rooms)`],
       ...c.byCond.map(g => [`${g.accuracy}%`, g.label.toLowerCase()]),
       [c.gap ? `${c.gap.points} pts` : '–', 'gap between the best and worst voice'],
       [`${(c.delayMs / 1000).toFixed(1)} s`, 'median time to write a sentence'],
-      ...(s ? [[`${s.catchRate}%`, 'made-up test alarms, doorbells and sirens caught (real recordings needed)'], [String(s.falseAlerts), `false alerts in ${s.negatives} tests of talking, music and fan noise`]] : []),
+      ...(s ? [[`${s.caught} of ${s.positives}`, 'test alarms, doorbells and sirens caught (made-up sounds; real recordings next)'], [String(s.falseAlerts), `false alerts in ${s.negatives} tests of talking, music and fan noise`]] : []),
     ]);
     $('savedTiles').replaceWith(t); t.id = 'savedTiles';
     $('accSaved').hidden = false;

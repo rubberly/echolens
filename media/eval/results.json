@@ -103,13 +103,13 @@
   "delayMs": 3630
  },
  "sounds": {
-  "caught": 8,
-  "positives": 12,
-  "catchRate": 67,
+  "caught": 13,
+  "positives": 14,
+  "catchRate": 93,
   "byType": {
    "alarm": {
-    "n": 4,
-    "caught": 1
+    "n": 6,
+    "caught": 6
    },
    "doorbell": {
     "n": 4,
@@ -148,5 +148,6 @@
   "falseAlerts": 1,
   "negatives": 6,
   "negMinutes": 0.3
- }
+ },
+ "soundsAt": "2026-12-20T15:39:47.790Z"
 }

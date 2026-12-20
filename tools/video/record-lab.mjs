@@ -14,7 +14,6 @@ await p.addStyleTag({ content: `
   body { zoom: 1.3; }
   .lab-head, .lab-main { width: min(1060px, 100%) !important; }
   .acc-tiles { grid-template-columns: repeat(4, 1fr) !important; }
-  .acc-tiles > :nth-child(n+5) { display: none !important; } /* the saved sound-test row predates the beep check */
 ` });
 await p.evaluate(() => document.fonts.ready);
 await new Promise(r => setTimeout(r, 1500));
