@@ -157,7 +157,7 @@ async function openLab(page) {
 
   // fake microphone plays a tone: the level meter should move
   let meter = 0;
-  for (let i = 0; i < 30; i++) { await sleep(100); meter = Math.max(meter, await page.$eval('#meterFill', el => parseFloat(el.style.width) || 0)); }
+  for (let i = 0; i < 80 && !meter; i++) { await sleep(100); meter = Math.max(meter, await page.$eval('#meterFill', el => parseFloat(el.style.width) || 0)); } // up to 8 s: a slow computer starts the fake mic late
   check('sound level meter reacts to the microphone', meter > 0, meter + '%');
 
   // sound model downloads from the CDN
