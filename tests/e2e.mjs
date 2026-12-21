@@ -134,6 +134,13 @@ async function openLab(page) {
   check('privacy step explains captions use a speech service', /speech service/.test(await text(page, '#welcome [data-step="1"]')));
   await shot(page, '02-privacy');
   await page.click('#welcome [data-step="1"] [data-next]');
+  await page.click('#welcome [data-step="2"] [data-hearing="hoh"]');
+  const hoh = await page.evaluate(() => { const S = window.__echo.S; return { hearing: S.hearing, loud: S.loudAlarm, chime: S.alertChime, size: S.textSize, note: document.querySelector('#welcome [data-hearing-note]').textContent, checked: document.querySelector('#welcome [data-hearing="hoh"]').getAttribute('aria-checked') }; });
+  check('setup asks how you hear; "Hard of hearing" turns on alert sounds', hoh.hearing === 'hoh' && hoh.loud && hoh.chime && hoh.size === 26 && hoh.checked === 'true' && /chime/.test(hoh.note), JSON.stringify(hoh));
+  await shot(page, '03-hearing');
+  await page.click('#welcome [data-step="2"] [data-hearing="deaf"]');
+  const deaf = await page.evaluate(() => { const S = window.__echo.S; return { hearing: S.hearing, loud: S.loudAlarm, chime: S.alertChime, size: S.textSize }; });
+  check('"Deaf" keeps alerts silent (buzz and flash only)', deaf.hearing === 'deaf' && !deaf.loud && !deaf.chime && deaf.size === 30, JSON.stringify(deaf));
   await page.type('#welcomeName', 'Lucas, Luke');
   await page.click('#welcomeTestBuzz');
   check('test buzz explains what happened', (await text(page, '#welcomeBuzzNote')).length > 10);
@@ -340,6 +347,13 @@ async function openLab(page) {
   await page.click('#alertClose');
   const loudStop = await page.evaluate(() => { const E = window.__echo; const r = { playing: !!E.state.loud, quietSoon: E.state.selfSoundUntil < Date.now() + 2000 }; E.S.loudAlarm = false; return r; });
   check('"I\'ve seen it" stops the loud alarm', !loudStop.playing && loudStop.quietSoon, JSON.stringify(loudStop));
+  const chime = await page.evaluate(() => {
+    const E = window.__echo; E.S.alertChime = true; E.state.chimeAt = 0;
+    E.raiseAlert('doorbell'); const door = E.state.chimeAt > 0; document.getElementById('alertClose').click();
+    E.S.alertChime = false; E.state.chimeAt = 0; E.raiseAlert('doorbell'); const off = E.state.chimeAt > 0; document.getElementById('alertClose').click();
+    return { door, off };
+  });
+  check('the soft chime plays for the doorbell only when it is on', chime.door && !chime.off, JSON.stringify(chime));
 
   // while you were away
   const awayShown = await page.evaluate(() => {

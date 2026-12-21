@@ -264,8 +264,15 @@
 
     <section class="step" data-step="2" hidden>
       <p class="step-num">2 of 3</p>
-      <h2>Your name</h2>
-      <p class="lead">When someone says it, the phone taps you three times. Add nicknames too. You can skip this.</p>
+      <h2>About you</h2>
+      <div class="field"><span>How do you hear?</span>
+        <div class="segmented" role="radiogroup" aria-label="How do you hear?">
+          <button type="button" role="radio" aria-checked="false" data-hearing="deaf">Deaf</button>
+          <button type="button" role="radio" aria-checked="false" data-hearing="hoh">Hard of hearing</button>
+        </div>
+      </div>
+      <p class="hint" data-hearing-note></p>
+      <p class="lead">Your name: when someone says it, the phone taps you three times. Add nicknames too. You can skip this.</p>
       <label class="field">
         <span>Name and nicknames, separated by commas</span>
         <input id="welcomeName" type="text" autocomplete="given-name" placeholder="Sam, Sammy">
@@ -601,9 +608,18 @@
     <label class="toggle"><input type="checkbox" id="optFlash"><span>Flash the screen</span></label>
     <label class="toggle"><input type="checkbox" id="optTorch"><span>Also blink the camera light</span></label>
     <p class="hint" id="torchNote">Useful when the phone is face down. Works in Chrome on Android. The first time, the phone asks to use the camera. It only turns on the light; it doesn't take pictures.</p>
+    <div class="field"><span>How do you hear?</span>
+      <div class="segmented" role="radiogroup" aria-label="How do you hear?">
+        <button type="button" role="radio" aria-checked="false" data-hearing="deaf">Deaf</button>
+        <button type="button" role="radio" aria-checked="false" data-hearing="hoh">Hard of hearing</button>
+      </div>
+    </div>
+    <p class="hint" data-hearing-note></p>
     <label class="toggle"><input type="checkbox" id="optLoudAlarm"><span>Also play a loud alarm (for partial hearing)</span></label>
     <p class="hint">On a smoke alarm, siren or glass breaking, the phone beeps loudly at a low pitch, which most people with hearing loss hear best, until you tap "I've seen it". Turn the phone's volume up.</p>
     <p class="hint"><button class="text-btn" id="loudAlarmTry" type="button">Try it</button></p>
+    <label class="toggle"><input type="checkbox" id="optChime"><span>Also play a soft chime for other alerts</span></label>
+    <p class="hint">A low two-note chime for the doorbell, your name and the other alerts.</p>
     <p class="hint">Each sound has its own buzz. Tap <strong>Feel</strong> to learn it.</p>
     <ul id="typeList" class="type-list"></ul>
     <label class="toggle"><input type="checkbox" id="optNotify"><span>Alerts on my watch</span></label>

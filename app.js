@@ -465,6 +465,40 @@ function startLoudAlarm(ms = LOUD_ALARM.maxMs) {
   osc.onended = () => { if (state.loud && state.loud.osc === osc) stopLoudAlarm(); };
   return true;
 }
+// A soft, low two-note chime for the other alerts (doorbell, your name...), for people who hear some sound.
+function playChime() {
+  const ctx = loudAlarmCtx();
+  if (!ctx) return false;
+  const t0 = ctx.currentTime + 0.03;
+  [[440, 0], [330, 0.28]].forEach(([hz, at]) => {
+    const g = ctx.createGain(), o = ctx.createOscillator();
+    o.type = 'triangle'; o.frequency.value = hz; o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(0.7, t0 + at + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t0 + at + 0.5);
+    o.start(t0 + at); o.stop(t0 + at + 0.55);
+  });
+  state.chimeAt = Date.now();
+  state.selfSoundUntil = Math.max(state.selfSoundUntil || 0, Date.now() + 2000);
+  return true;
+}
+// How you hear, from setup or Settings. Hard of hearing turns on sound for alerts and makes captions a little smaller.
+const HEARING_NOTES = {
+  deaf: 'Alerts buzz and flash. Nothing plays out loud.',
+  hoh: 'Alerts also make sound: a loud low alarm for smoke alarms and sirens, and a soft chime for the doorbell, your name and other alerts. Captions are a little smaller. You can change each one in Settings.',
+};
+function setHearing(kind) {
+  S.hearing = kind;
+  const hoh = kind === 'hoh';
+  S.loudAlarm = hoh; S.alertChime = hoh;
+  if (hoh && S.textSize === 30) S.textSize = 26;
+  if (!hoh && S.textSize === 26) S.textSize = 30;
+  if (hoh) loudAlarmCtx(); // unlock sound while we have the tap
+  save(); applyLook(); renderHearing();
+  if ($('optLoudAlarm')) { $('optLoudAlarm').checked = S.loudAlarm; $('optChime').checked = S.alertChime; }
+}
+function renderHearing() {
+  document.querySelectorAll('[data-hearing]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.hearing === S.hearing)));
+  document.querySelectorAll('[data-hearing-note]').forEach(p => { p.textContent = HEARING_NOTES[S.hearing] || ''; });
+}
 function stopLoudAlarm() {
   const l = state.loud;
   state.loud = null;
@@ -495,6 +529,7 @@ function raiseAlert(type, name) {
   if (type !== 'name') { try { saveJSON(SOUND_LOG_KEY, logSound(loadJSON(SOUND_LOG_KEY), { type, at: Date.now(), dir: dw ? dw.text : '' })); } catch { /* storage full */ } }
   notifyWatch(type === 'name' && name ? `Someone said “${name}”` : def.title, dw ? `${def.detail}, ${dw.text}` : def.detail, lvl, def.vibrate, type);
   if (lvl === 'urgent' && S.loudAlarm) startLoudAlarm();
+  else if (S.alertChime) playChime();
   if (state.night) { nightAlarm(type, def, dw); return; }
   const a = $('alert');
   a.className = 'alert ' + lvl;
@@ -1272,11 +1307,12 @@ function openSettings() {
   $('sizePreview').style.fontSize = S.textSize + 'px';
   $('sizePreview').style.fontWeight = S.boldText ? '700' : '400';
   document.querySelectorAll('[data-theme-pick]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.themePick === S.theme)));
+  renderHearing();
   $('langSelect').value = S.language;
   $('transSelect').value = S.translateTo;
   $('uiLangSelect').value = uiLang();
   for (const [id, key] of [['optCaptions', 'captions'], ['optTags', 'soundTags'], ['optUnsure', 'showUnsure'], ['optBold', 'boldText'],
-    ['optSound', 'soundAlerts'], ['optVibrate', 'vibrate'], ['optFlash', 'flash'], ['optTorch', 'torch'], ['optLoudAlarm', 'loudAlarm'],
+    ['optSound', 'soundAlerts'], ['optVibrate', 'vibrate'], ['optFlash', 'flash'], ['optTorch', 'torch'], ['optLoudAlarm', 'loudAlarm'], ['optChime', 'alertChime'],
     ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optVoices', 'voices'],
     ['optPlain', 'plainEnglish'], ['opt911', 'show911']]) $(id).checked = !!S[key];
   $('helpName').value = S.helpName;
@@ -1490,6 +1526,8 @@ bindToggle('optVibrate', 'vibrate');
 bindToggle('optFlash', 'flash');
 bindToggle('optTorch', 'torch', () => { if (S.torch) blinkTorch(1); });
 bindToggle('optLoudAlarm', 'loudAlarm', () => { if (S.loudAlarm) loudAlarmCtx(); }); // unlock sound while we have a tap
+bindToggle('optChime', 'alertChime', () => { if (S.alertChime) playChime(); });
+document.querySelectorAll('[data-hearing]').forEach(b => b.addEventListener('click', () => setHearing(b.dataset.hearing)));
 $('loudAlarmTry').addEventListener('click', () => {
   if (state.loud) { stopLoudAlarm(); $('loudAlarmTry').textContent = 'Try it'; return; }
   startLoudAlarm(4000); $('loudAlarmTry').textContent = 'Stop';
@@ -2131,8 +2169,10 @@ $('linkShare').addEventListener('click', async () => {
 }
 renderLink();
 
+renderHearing();
+
 window.__echo = {
-  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
+  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
   asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

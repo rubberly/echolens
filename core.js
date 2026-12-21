@@ -13,6 +13,8 @@ export const DEFAULT_SETTINGS = {
   flash: true,
   torch: false,            // also blink the camera light (Android Chrome only)
   loudAlarm: false,        // for partial hearing: the phone also plays a loud low alarm on urgent alerts
+  alertChime: false,       // for partial hearing: a soft low chime on the other alerts (doorbell, your name...)
+  hearing: '',             // how you hear, from setup: 'deaf' | 'hoh' (hard of hearing) | '' (not asked yet)
   keepAwake: true,
   saveHistory: false,      // off by default: nothing is kept unless the user asks
   showUnsure: true,        // mark lines the recognizer was unsure about
