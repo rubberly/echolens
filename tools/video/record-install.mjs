@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 
 const out = process.argv[2];
-const url = (process.argv[3] || 'https://sightline-qx8x.onrender.com/') + '?home=1&nosw=1';
+const url = (process.argv[3] || 'https://getsightline.onrender.com/') + '?home=1&nosw=1';
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--hide-scrollbars'] });
 const p = await b.newPage();
