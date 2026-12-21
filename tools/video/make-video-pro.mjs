@@ -35,7 +35,7 @@ const SCENES = [
   { id: 's05', kind: 'phone', clip: 'raw-words.mp4', where: 'Words to know', k: 'New', h: 'It learns your words.',
     items: [['Words to know', 'Names and class words, spelled your way'], ['Tap a line to fix it', 'The fix is saved with the conversation'], ['It learns the fix', '"wensday" is written "Wednesday" next time']] },
   { id: 's06', kind: 'phone', clip: 'raw-alerts.mp4', where: 'Sound alerts', k: 'Sound alerts', h: 'Never miss the sounds that matter.',
-    items: [['Doorbell, sirens, a baby, alarms', 'Buzz, flash and your watch'], ['Test with my smoke alarm', 'Caught or not, and how many seconds'], ['Sounds it heard', 'The last 24 hours, kinds and times only']] },
+    items: [['Doorbell, sirens, a baby, alarms', 'Buzz, flash and your watch'], ['Hard of hearing?', 'A loud, low alarm and a soft chime'], ['Test with my smoke alarm', 'Caught or not, and how many seconds'], ['Sounds it heard', 'The last 24 hours, kinds and times only']] },
   { id: 's07', kind: 'desk', clip: 'raw-install.mp4', fromPhone: true, start: 1, where: 'Any phone or computer' },
   { id: 's08', kind: 'scene', scene: 'accuracy', where: 'Accuracy' },
   { id: 's09', kind: 'desk', clip: 'raw-lab.mp4', fromPhone: true, start: 0, where: 'Accuracy lab' },
