@@ -435,6 +435,43 @@ function buzz(pattern) {
   if (S.vibrate && canVibrate) { try { navigator.vibrate(pattern); } catch { /* ignore */ } }
 }
 
+// For partial hearing: a loud, low (520 Hz) square-wave beep in the fire-alarm rhythm (three beeps, a pause),
+// the pitch low-frequency smoke alarms use because people with hearing loss hear it best.
+// While it plays, sound alerts ignore what the mic hears, so the phone doesn't set itself off.
+const LOUD_ALARM = { hz: 520, maxMs: 180000 };
+function loudAlarmCtx() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!state.loudCtx) { try { state.loudCtx = new AC(); } catch { return null; } }
+  if (state.loudCtx.state === 'suspended') state.loudCtx.resume().catch(() => {});
+  return state.loudCtx;
+}
+function startLoudAlarm(ms = LOUD_ALARM.maxMs) {
+  stopLoudAlarm();
+  const ctx = loudAlarmCtx();
+  if (!ctx) return false;
+  const gain = ctx.createGain(); gain.gain.value = 0; gain.connect(ctx.destination);
+  const osc = ctx.createOscillator(); osc.type = 'square'; osc.frequency.value = LOUD_ALARM.hz; osc.connect(gain);
+  const t0 = ctx.currentTime + 0.05, cycle = 4; // 0.5 s on, 0.5 off, three times, then 1.5 s quiet
+  for (let c = 0; c * cycle < ms / 1000; c++) {
+    for (let b = 0; b < 3; b++) {
+      const on = t0 + c * cycle + b;
+      gain.gain.setValueAtTime(0.9, on); gain.gain.setValueAtTime(0, on + 0.5);
+    }
+  }
+  osc.start(t0); osc.stop(t0 + ms / 1000);
+  state.loud = { osc, gain };
+  state.selfSoundUntil = Date.now() + ms + 1500;
+  osc.onended = () => { if (state.loud && state.loud.osc === osc) stopLoudAlarm(); };
+  return true;
+}
+function stopLoudAlarm() {
+  const l = state.loud;
+  state.loud = null;
+  if (l) { try { l.gain.gain.cancelScheduledValues(0); l.gain.gain.value = 0; l.osc.stop(); } catch { /* already stopped */ } try { l.osc.disconnect(); l.gain.disconnect(); } catch { /* ignore */ } }
+  if (state.selfSoundUntil > Date.now()) state.selfSoundUntil = Date.now() + 1500; // let the room go quiet first
+}
+
 function flashScreen(level) {
   const f = $('flash');
   f.className = 'flash ' + level;
@@ -457,6 +494,7 @@ function raiseAlert(type, name) {
   if (dw) { $('alertDir').textContent = dw.arrow; $('alertDir').setAttribute('aria-label', `From ${dw.text}`); }
   if (type !== 'name') { try { saveJSON(SOUND_LOG_KEY, logSound(loadJSON(SOUND_LOG_KEY), { type, at: Date.now(), dir: dw ? dw.text : '' })); } catch { /* storage full */ } }
   notifyWatch(type === 'name' && name ? `Someone said “${name}”` : def.title, dw ? `${def.detail}, ${dw.text}` : def.detail, lvl, def.vibrate, type);
+  if (lvl === 'urgent' && S.loudAlarm) startLoudAlarm();
   if (state.night) { nightAlarm(type, def, dw); return; }
   const a = $('alert');
   a.className = 'alert ' + lvl;
@@ -477,7 +515,7 @@ function raiseAlert(type, name) {
   if (lvl === 'urgent') {
     let n = 0;
     state.urgentTimer = setInterval(() => {
-      if (a.hidden || ++n > 22) { clearInterval(state.urgentTimer); return; }
+      if (a.hidden || ++n > 22) { clearInterval(state.urgentTimer); stopLoudAlarm(); return; }
       buzz(def.vibrate);
       if (S.flash) flashScreen(lvl);
       if (S.torch) blinkTorch(4);
@@ -657,11 +695,13 @@ function audioBlock(channels, rate) {
       audioWin.since = 0;
       const w = win.slice();
       // beeping alarms: a check of its own, so smoke alarms are caught even if the sound AI misses them or can't load
-      const beep = S.soundAlerts && beeps.push(w, rate);
-      if (state.classifier) classify(w, rate, beep);
+      const self = Date.now() < (state.selfSoundUntil || 0); // our own loud alarm is playing: don't alert on it
+      const beep = S.soundAlerts && !self && beeps.push(w, rate);
+      if (self) { /* skip sound alerts while the phone's own alarm plays */ }
+      else if (state.classifier) classify(w, rate, beep);
       else if (beep && alarmWanted() && alerter.fire('alarm')) raiseAlert('alarm');
     }
-    if (!state.classifier && S.soundAlerts && state.classifierState === 'failed' && loud.push(rms) && alerter.fire('loud')) {
+    if (!state.classifier && S.soundAlerts && state.classifierState === 'failed' && !(Date.now() < (state.selfSoundUntil || 0)) && loud.push(rms) && alerter.fire('loud')) {
       raiseAlert('loud');
     }
 }
@@ -890,6 +930,7 @@ async function loadClassifier() {
 // ---------- start / stop ----------
 async function startListening() {
   if (state.listening) return;
+  if (S.loudAlarm) loudAlarmCtx(); // unlock the loud alarm's sound while we still have the tap (iPhones need this)
   if (state.demo) stopDemo(false);
   if (!window.isSecureContext) {
     notice('The microphone only works on a secure (https) page. Open Sightline from its https:// address.', { sticky: true });
@@ -1051,6 +1092,7 @@ function nightAlarm(type, def, dw) {
   stage();
 }
 function nightAwake() {
+  stopLoudAlarm();
   for (const t of nightTimers) clearTimeout(t);
   nightTimers = [];
   if (canVibrate) navigator.vibrate(0);
@@ -1234,7 +1276,7 @@ function openSettings() {
   $('transSelect').value = S.translateTo;
   $('uiLangSelect').value = uiLang();
   for (const [id, key] of [['optCaptions', 'captions'], ['optTags', 'soundTags'], ['optUnsure', 'showUnsure'], ['optBold', 'boldText'],
-    ['optSound', 'soundAlerts'], ['optVibrate', 'vibrate'], ['optFlash', 'flash'], ['optTorch', 'torch'],
+    ['optSound', 'soundAlerts'], ['optVibrate', 'vibrate'], ['optFlash', 'flash'], ['optTorch', 'torch'], ['optLoudAlarm', 'loudAlarm'],
     ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optVoices', 'voices'],
     ['optPlain', 'plainEnglish'], ['opt911', 'show911']]) $(id).checked = !!S[key];
   $('helpName').value = S.helpName;
@@ -1447,6 +1489,12 @@ bindToggle('optSound', 'soundAlerts', () => {
 bindToggle('optVibrate', 'vibrate');
 bindToggle('optFlash', 'flash');
 bindToggle('optTorch', 'torch', () => { if (S.torch) blinkTorch(1); });
+bindToggle('optLoudAlarm', 'loudAlarm', () => { if (S.loudAlarm) loudAlarmCtx(); }); // unlock sound while we have a tap
+$('loudAlarmTry').addEventListener('click', () => {
+  if (state.loud) { stopLoudAlarm(); $('loudAlarmTry').textContent = 'Try it'; return; }
+  startLoudAlarm(4000); $('loudAlarmTry').textContent = 'Stop';
+  setTimeout(() => { $('loudAlarmTry').textContent = 'Try it'; }, 4000);
+});
 bindToggle('optAwake', 'keepAwake', () => { if (S.keepAwake && state.listening) keepAwake(); else releaseAwake(); });
 bindToggle('optHistory', 'saveHistory');
 $('namesInput').addEventListener('change', (e) => { S.names = parseNames(e.target.value); save(); renderWatch(); rerenderLines(); });
@@ -1562,7 +1610,7 @@ $('mainBtn').addEventListener('click', () => {
   else if (state.listening) stopListening();
   else startListening();
 });
-$('alertClose').addEventListener('click', () => { $('alert').hidden = true; clearInterval(state.urgentTimer); if (canVibrate) navigator.vibrate(0); });
+$('alertClose').addEventListener('click', () => { $('alert').hidden = true; clearInterval(state.urgentTimer); stopLoudAlarm(); if (canVibrate) navigator.vibrate(0); });
 $('noticeClose').addEventListener('click', () => notice(null));
 
 // ---------- type, cards, speak ----------
@@ -2084,7 +2132,7 @@ $('linkShare').addEventListener('click', async () => {
 renderLink();
 
 window.__echo = {
-  get S() { return S; }, state, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
+  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
   asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

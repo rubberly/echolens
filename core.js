@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   vibrate: true,
   flash: true,
   torch: false,            // also blink the camera light (Android Chrome only)
+  loudAlarm: false,        // for partial hearing: the phone also plays a loud low alarm on urgent alerts
   keepAwake: true,
   saveHistory: false,      // off by default: nothing is kept unless the user asks
   showUnsure: true,        // mark lines the recognizer was unsure about

@@ -321,6 +321,26 @@ async function openLab(page) {
   check('non-urgent alerts don\'t offer the help text', doorHelp === false);
   await page.click('#alertClose');
 
+  // loud alarm for partial hearing: off by default; when on, urgent alerts beep loudly until "I've seen it"
+  const loud = await page.evaluate(async () => {
+    const E = window.__echo;
+    const off = (E.raiseAlert('alarm'), !!E.state.loud);
+    document.getElementById('alertClose').click();
+    E.S.loudAlarm = true;
+    E.raiseAlert('doorbell');
+    const door = !!E.state.loud;
+    document.getElementById('alertClose').click();
+    E.raiseAlert('siren');
+    await new Promise(r => setTimeout(r, 300));
+    const on = !!E.state.loud, ctx = E.state.loudCtx ? E.state.loudCtx.state : 'none', guard = E.state.selfSoundUntil > Date.now() + 60000;
+    return { off, door, on, ctx, guard, setting: !!document.getElementById('optLoudAlarm') };
+  });
+  check('loud alarm (for partial hearing) is off by default and only for urgent alerts', loud.setting && !loud.off && !loud.door, JSON.stringify(loud));
+  check('with it on, a siren plays a loud alarm and the phone ignores its own sound', loud.on && loud.ctx === 'running' && loud.guard, JSON.stringify(loud));
+  await page.click('#alertClose');
+  const loudStop = await page.evaluate(() => { const E = window.__echo; const r = { playing: !!E.state.loud, quietSoon: E.state.selfSoundUntil < Date.now() + 2000 }; E.S.loudAlarm = false; return r; });
+  check('"I\'ve seen it" stops the loud alarm', !loudStop.playing && loudStop.quietSoon, JSON.stringify(loudStop));
+
   // while you were away
   const awayShown = await page.evaluate(() => {
     const E = window.__echo, t0 = Date.now() - 6 * 60000;

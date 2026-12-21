@@ -178,6 +178,8 @@ export const ES = {
   'Sound alerts': 'Alertas de sonido',
   'Vibrate': 'Vibrar',
   'Flash the screen': 'Destellar la pantalla',
+  'Also play a loud alarm (for partial hearing)': 'También sonar una alarma fuerte (para audición parcial)',
+  'On a smoke alarm, siren or glass breaking, the phone beeps loudly at a low pitch, which most people with hearing loss hear best, until you tap "I\'ve seen it". Turn the phone\'s volume up.': 'Con una alarma de humo, una sirena o vidrio roto, el teléfono pita fuerte en un tono grave, el que mejor oye la mayoría de las personas con pérdida auditiva, hasta que tocas "Ya lo vi". Sube el volumen del teléfono.',
   'Also blink the camera light': 'Parpadear también la luz de la cámara',
   "Useful when the phone is face down. Works in Chrome on Android. The first time, the phone asks to use the camera. It only turns on the light; it doesn't take pictures.": 'Útil cuando el teléfono está boca abajo. Funciona en Chrome en Android. La primera vez, el teléfono pide usar la cámara. Solo enciende la luz; no toma fotos.',
   'Each sound has its own buzz. Tap': 'Cada sonido tiene su propia vibración. Toca',
