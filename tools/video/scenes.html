@@ -274,7 +274,7 @@
   <h2 class="in d1">I built Sightline.</h2>
   <div class="row">
     <div class="in d2"><div class="camframe"><b>Your camera</b>Your footage goes here</div></div>
-    <div class="in d3"><div class="nm">Your name<span>School and grade</span></div></div>
+    <div class="in d3"><div class="nm">Lucas Maillet<span>7th grade</span></div></div>
   </div>
 </section>
 <section class="scene" id="cam"><div class="sidebar"><div class="bub" id="cb"></div><div class="lab" id="cbl"></div><ol class="ch" id="ch"></ol></div></section>
@@ -328,7 +328,7 @@
   if (s === 'cam') {
     document.documentElement.classList.add('hole'); document.body.classList.add('hole');
     document.getElementById('cb').textContent = 'Your camera';
-    const l = document.getElementById('cbl'); l.textContent = 'Your name'; const sp = document.createElement('span'); sp.textContent = 'Sightline'; l.appendChild(sp);
+    const l = document.getElementById('cbl'); l.textContent = 'Lucas Maillet'; const sp = document.createElement('span'); sp.textContent = 'Sightline'; l.appendChild(sp);
     const CH = ['The problem', 'Live demo', 'How it works', 'Words to know', 'Sound alerts', 'Any phone', 'Accuracy', 'Safety', 'What\'s different', 'Next steps'];
     CH.forEach((c, i) => { const li = document.createElement('li'); li.textContent = c; if (i === Number(q.get('ch'))) li.className = 'on'; document.getElementById('ch').appendChild(li); });
   }
