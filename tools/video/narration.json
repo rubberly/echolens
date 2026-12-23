@@ -12,65 +12,61 @@
   {
     "id": "s02",
     "speaker": "Presenter",
-    "text": "More than four hundred thirty million people around the world live with disabling hearing loss, including twenty-two thousand people here in DuPage County. In class, in a hallway or at home at night, they can miss what people say, and the sounds that keep them safe. And automatic captions are often only sixty to seventy percent accurate.",
-    "cap": "More than 430 million people around the world live with disabling hearing loss, including 22,000 people here in DuPage County. In class, in a hallway or at home at night, they can miss what people say, and the sounds that keep them safe. And automatic captions are often only 60–70% accurate."
+    "text": "More than 430 million people around the world live with disabling hearing loss, including 22,000 people here in DuPage County. In class, in a hallway or at home at night, they can miss what people say, and the sounds that keep them safe. And automatic captions are often 60–70% accurate."
   },
   {
     "id": "s03",
     "speaker": "Presenter",
-    "text": "Sightline turns a phone into live captions. It shows who is talking, marks lines said loudly or quietly, taps you when someone says your name, and writes sounds into the captions, like a door or laughter. When an alarm goes off, it flashes, buzzes, and offers Text 911."
+    "text": "Sightline turns any phone into live captions. It shows who's talking, marks lines said loudly or quietly, taps you when someone says your name, and writes sounds into the captions, like a door or laughter. When an alarm goes off, it flashes, buzzes, and offers Text 911."
   },
   {
     "id": "s04",
     "speaker": "Presenter",
-    "text": "Here's how it works. The phone hears the room. On the phone, Whisper turns speech into text, and YAMNet, a sound AI, recognizes 521 kinds of sound, with a layer I trained for alerts. A beep check catches smoke alarms, and the glasses show which direction a sound came from."
+    "text": "Here's how it works. The phone hears the room. On the phone, Whisper turns speech into text, and YAMNet, a sound AI, recognizes 521 different kinds of sound, with a layer I trained for alerts. A beep check catches smoke alarms, and the glasses show you which direction a sound came from."
   },
   {
     "id": "s05",
     "speaker": "Presenter",
-    "text": "Captions often get names and class words wrong. With Words to Know, Sightline spells your teacher's name and words like photosynthesis the right way. If a word is still wrong, tap the line and fix it, and Sightline is trained on the fix for next time."
+    "text": "Captions often get names and class words wrong. With Words to Know, Sightline spells your teacher's name and words like photosynthesis right away. If a word is still wrong, tap the line and fix it, and Sightline is trained on the fix for next time."
   },
   {
     "id": "s06",
     "speaker": "Presenter",
-    "text": "Sound alerts cover the doorbell, sirens, a baby crying and more. If you're hard of hearing, the phone can also sound a loud, low alarm you can hear, and a soft chime for the doorbell. With Test with my smoke alarm, you press your own alarm's test button and see if the phone catches it, and how fast. And a list shows every sound it heard on the last day."
+    "text": "Sound alerts cover the doorbell, sirens, a baby crying and more. With Test with my smoke alarm, you press your own alarm's test button and see if the phone catches it, and how fast. And a list shows every sound it heard on the last day."
   },
   {
     "id": "s07",
     "speaker": "Presenter",
-    "text": "Sightline runs in the browser on iPhone, Android and computers, and it's free. Tap Install, and it goes on your home screen like any other app, with no app store."
+    "text": "Sightline runs in the browser, on iPhone, Android and computers. It's free. Tap Install, and it goes on your home screen like any other app, with no app store."
   },
   {
     "id": "s08",
     "speaker": "Presenter",
-    "text": "I measure everything. In my accuracy lab, private captions got ninety-three percent of words right across three rooms, and sound alerts caught thirteen of fourteen test sounds they never trained on.",
-    "cap": "I measure everything. In my accuracy lab, private captions got 93% of words right across three rooms, and sound alerts caught 13 of 14 test sounds they never trained on."
+    "text": "I measure everything. In my accuracy lab, private captions got more than 93% of words right across 3 rooms, and sound alerts caught 13 of 14 test sounds they never trained on."
   },
   {
     "id": "s09",
     "speaker": "Presenter",
-    "text": "These are computer voices and made-up sounds, so testing with real people comes next. Every change also runs through more than three hundred automated checks, including accessibility.",
-    "cap": "These are computer voices and made-up sounds, so testing with real people comes next. Every change also runs through more than 300 automated checks, including accessibility."
+    "text": "These are computer voices and made-up sounds, so testing with real people comes next. Every change also runs through more than 300 automated checks, including accessibility."
   },
   {
     "id": "s10",
     "speaker": "Presenter",
-    "text": "Safety and privacy came first. Sound is never stored, and private captions never leave the phone. Sightline says plainly that it is not a smoke alarm, and urgent alerts can text nine one one.",
-    "cap": "Safety and privacy came first. Sound is never stored, and private captions never leave the phone. Sightline says plainly that it is not a smoke alarm, and urgent alerts can text 911."
+    "text": "Safety and privacy came first. Sound is never stored, and private captions never leave the phone. Sightline says plainly that it is not a smoke alarm, and urgent alerts can text 911."
   },
   {
     "id": "s11",
     "speaker": "Presenter",
-    "text": "Other apps caption on one phone, or only on one kind of device. Sightline works on any device, puts a phone near each speaker, shows where sounds come from, learns from your fixes, and tests your own smoke alarm."
+    "text": "Other apps caption on one phone, or on only one kind of device. Sightline works on any device, puts a phone near each speaker, shows where sounds come from, learns from your fixes, and tests your own smoke alarm."
   },
   {
     "id": "s12",
     "speaker": "Presenter",
-    "text": "Next, I'm testing with deaf and hard-of-hearing people and with real smoke alarms, and adding help videos signed by a Deaf signer."
+    "text": "Next, I'm getting feedback from the deaf and hard-of-hearing community, and with real smoke alarms, and adding help videos signed by a Deaf signer."
   },
   {
     "id": "s13",
     "speaker": "Presenter",
-    "text": "Try Sightline now, on any phone or computer. Thanks for watching."
+    "text": "Try Sightline right now, on any phone or computer. Thanks for watching."
   }
 ]

@@ -171,7 +171,7 @@ for (const sc of SCENES) {
   const cs = chunks(line.cap || line.text), total = cs.reduce((a, c) => a + c.length, 0);
   let t = LEAD, fc = '[0:v]null[c0]';
   const extra = []; // camera layers, added after the wipe input
-  const nIn = () => cs.length + 2 + extra.length;
+  const nIn = () => cs.length + 2 + extra.filter(x => x === '-i').length; // count inputs, not arguments
   let camChain = '';
   if (!NO_BUBBLE.has(sc.id)) {
     const png = await shot(`${BASE}tools/video/scenes.html?s=cam&pro=1${LIGHT.has(sc.id) ? '&light=1' : ''}&ch=${CHAPTER[sc.id]}`, join(SEG, `${sc.id}-cam.png`));
@@ -190,7 +190,7 @@ for (const sc of SCENES) {
       const file = camLine;
       if (!existsSync(file)) return;
       const f = nIn(); extra.push('-i', file);
-      camChain += `;[${f}:v]scale=${fr.w}:${fr.h}:force_original_aspect_ratio=increase,crop=${fr.w}:${fr.h},setsar=1,tpad=start_duration=${LEAD}:start_mode=clone:stop_mode=clone:stop_duration=60[t${i}];[${last}][t${i}]overlay=${fr.x}:${fr.y}:shortest=0:enable='gte(t,${(1.6 + i * 0.7).toFixed(1)})'[tt${i}]`;
+      camChain += `;[${f}:v]scale=${fr.w}:${fr.h}:force_original_aspect_ratio=increase,crop=${fr.w}:${fr.h},setsar=1,tpad=start_duration=${LEAD}:start_mode=clone:stop_mode=clone:stop_duration=60[t${i}];[${last}][t${i}]overlay=${fr.x}:${fr.y}:shortest=0[tt${i}]`;
       last = `tt${i}`;
     });
     camChain += `;[${last}]null[k2]`;
