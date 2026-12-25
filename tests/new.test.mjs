@@ -289,3 +289,23 @@ test('feel the music: finds a 120 BPM kick drum, and nothing in quiet or steady 
   assert.equal(run((t, n) => hiss(n)).beats, 0);
   assert.ok(run((t) => 0.3 * Math.sin(2 * Math.PI * 80 * t)).beats <= 1); // a steady hum is not a beat
 });
+
+test('how people sound: happy, upset, joking, or nothing', async () => {
+  const { moodOf } = await import('../core.js');
+  assert.equal(moodOf('Yay, we won! This is awesome'), 'happy');
+  assert.equal(moodOf('Stop it, I hate this'), 'upset');
+  assert.equal(moodOf('Are you kidding me?'), 'upset');
+  assert.equal(moodOf('I was just kidding'), 'joking');
+  assert.equal(moodOf('Sure, see you at four', true), 'joking'); // laughter right before
+  assert.equal(moodOf('Open your books to page 12'), '');
+});
+
+test('talking speed: slow, normal, fast, then paused', async () => {
+  const { paceOf } = await import('../core.js');
+  const at = (secs, words) => Array.from({ length: secs }, (_, i) => ({ at: i * 1000, n: words }));
+  assert.equal(paceOf(at(10, 1), 9500).label, 'slow');   // 60 words a minute
+  assert.equal(paceOf(at(10, 2.4), 9500).label, 'normal');
+  assert.equal(paceOf(at(10, 4), 9500).label, 'fast');   // 240 words a minute
+  assert.equal(paceOf(at(10, 2), 15000).label, 'paused');
+  assert.equal(paceOf([], 1000).label, '');
+});

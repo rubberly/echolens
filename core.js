@@ -14,6 +14,9 @@ export const DEFAULT_SETTINGS = {
   torch: false,            // also blink the camera light (Android Chrome only)
   loudAlarm: false,        // for partial hearing: the phone also plays a loud low alarm on urgent alerts
   alertChime: false,       // for partial hearing: a soft low chime on the other alerts (doorbell, your name...)
+  moods: true,             // a small face beside lines that sound happy, upset or joking
+  pace: true,              // the talking-speed bar
+  rooms: {},               // home map: your own room for a kind of sound, e.g. { water: 'Bathroom' }
   wakeAt: '',              // night guard's wake-up alarm, 'HH:MM', or '' for none
   strobeAlarm: '',         // has a smoke alarm with a strobe light or bed shaker: 'yes' | 'no' | '' (not asked yet)
   hearing: '',             // how you hear, from setup: 'deaf' | 'hoh' (hard of hearing) | '' (not asked yet)
@@ -122,6 +125,35 @@ for (const [k, def] of Object.entries(AMBIENT)) {
   for (const l of def.labels) LABEL_TO_AMBIENT.set(l.toLowerCase(), k);
 }
 
+// How someone sounds, from their words (and laughter just before): 'happy', 'upset', 'joking' or ''.
+// A simple guess from the words, so the app says "sounds", never "is".
+const MOOD_UPSET = /\b(are you kidding me|stop it|shut up|i hate|hate it|hate you|so angry|i'?m angry|i'?m mad|mad at|furious|leave me alone|what is wrong with you|ugh|that'?s not fair|go away)\b/i;
+const MOOD_JOKE = /\b(ha(ha)+|he(he)+|lol|lmao|just kidding|jk|kidding|joking)\b/i;
+const MOOD_HAPPY = /\b(yay|awesome|amazing|great job|so happy|love it|love you|congrat\w*|happy birthday|thank you so much|wonderful|perfect|woo+hoo+|so excited|best day)\b/i;
+export function moodOf(text, laughNear = false) {
+  const t = String(text || '');
+  if (MOOD_UPSET.test(t)) return 'upset';
+  if (MOOD_JOKE.test(t)) return 'joking';
+  if (MOOD_HAPPY.test(t)) return 'happy';
+  return laughNear ? 'joking' : ''; // laughing right before a plain line: probably joking
+}
+
+// Talking speed, from when words arrived: events = [{ at, n }] (n words at time at, in ms).
+// Returns { wpm, label: 'slow' | 'normal' | 'fast' | 'paused' | '' }.
+export function paceOf(events, now) {
+  const recent = events.filter(e => now - e.at < 15000);
+  const last = events.length ? events[events.length - 1].at : -Infinity;
+  if (!recent.length || now - last > 3500) return { wpm: 0, label: now - last < 60000 ? 'paused' : '' };
+  const words = recent.reduce((s, e) => s + e.n, 0);
+  const span = Math.max(6000, now - recent[0].at + 1500);
+  const wpm = Math.round(words * 60000 / span);
+  return { wpm, label: wpm < 100 ? 'slow' : wpm > 180 ? 'fast' : 'normal' };
+}
+
+// Home map: the room each kind of sound usually comes from (you can change it).
+export const ROOMS = ['Outside', 'Front door', 'Living room', 'Kitchen', 'Hallway', 'Bedroom', "Baby's room", 'Bathroom'];
+export const DEFAULT_ROOMS = { doorbell: 'Front door', alarm: 'Hallway', siren: 'Outside', glass: 'Living room', baby: "Baby's room", phone: 'Living room', dog: 'Outside', water: 'Kitchen', loud: 'Living room' };
+
 // Feel the music: finds the beat in the low end (kick drum, bass) of the microphone sound.
 // push() takes one block of samples and the time in ms, and returns 0, or the beat's strength from 0.3 to 1.
 export class BeatDetector {
@@ -165,6 +197,7 @@ export function mergeSettings(saved) {
   if (typeof s.helpNumber !== 'string') s.helpNumber = '';
   if (!['browser', 'phone'].includes(s.engine)) s.engine = 'browser';
   if (typeof s.myName !== 'string') s.myName = '';
+  if (!s.rooms || typeof s.rooms !== 'object' || Array.isArray(s.rooms)) s.rooms = {};
   return s;
 }
 

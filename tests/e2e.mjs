@@ -236,6 +236,24 @@ async function openLab(page) {
   check('low-confidence line is marked "may be wrong", the sure one is not',
     unsure.some(([t, u]) => t === 'Can you set the table' && u) && unsure.some(([t, u]) => t === 'Hey Lucas, dinner is ready' && !u), JSON.stringify(unsure));
   await shot(page, '07-captions');
+  // how people sound, and talking speed
+  const moodPace = await page.evaluate(async () => {
+    const E = window.__echo;
+    E.onFinal('Yay, we won, this is awesome', 0.95);
+    await new Promise(r => setTimeout(r, 200));
+    const tags = [...document.querySelectorAll('#lines .line .mood-tag')].map(t => t.textContent);
+    const listening = E.state.listening;
+    E.paceEvents.length = 0;
+    for (let i = 0; i < 8; i++) E.paceEvents.push({ at: Date.now() - 8000 + i * 1000, n: 4 });
+    E.renderPace();
+    const fast = document.querySelector('#paceText').textContent, shown = !document.querySelector('#pace').hidden;
+    E.paceEvents.length = 0; E.paceEvents.push({ at: Date.now() - 5000, n: 3 });
+    E.renderPace();
+    return { tags, listening, fast, shown, paused: document.querySelector('#paceText').textContent };
+  });
+  check('a line that sounds happy gets a small face', moodPace.tags.some(t => /sounds happy/.test(t)), JSON.stringify(moodPace.tags));
+  check('nothing makes the captions screen wider than the phone', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  check('talking-speed bar shows fast, then paused', moodPace.shown && moodPace.fast === 'Talking fast' && moodPace.paused === 'Paused', JSON.stringify(moodPace));
 
   // pause
   await page.click('#mainBtn');
@@ -319,6 +337,8 @@ async function openLab(page) {
   check('urgent alert keeps buzzing until you say you saw it', urgent.later > urgent.first && urgent.ok === 'I\'ve seen it', JSON.stringify(urgent));
   check('urgent alert offers to text your help contact', urgent.helpShown && urgent.helpText === 'Text Mom' && /^sms:\+15551234567\?&body=.*alarm/i.test(urgent.help), urgent.help);
   await shot(page, '11-urgent-help');
+  const full = await page.$eval('#alert', a => { const r = a.getBoundingClientRect(); return { w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, up: getComputedStyle(a.querySelector('.alert-title')).textTransform }; });
+  check('urgent alerts fill the screen with a huge icon and big words', full.w >= full.vw - 1 && full.h >= full.vh - 1 && full.up === 'uppercase', JSON.stringify(full));
   await page.click('#alertClose');
   const after = await page.evaluate(async () => {
     const got = [];
@@ -521,6 +541,19 @@ async function openLab(page) {
   await page.click('#musicStop');
   await sleep(200);
   check('stopping the music screen turns it off', !(await page.evaluate(() => window.__echo.state.music)));
+  // home map: a doorbell a minute ago lights up the front door
+  await page.evaluate(() => { localStorage.setItem('echolens.soundLog', JSON.stringify([{ type: 'doorbell', at: Date.now() - 60000 }, { type: 'water', at: Date.now() - 5 * 3600e3 }])); window.__echo.renderHomeMap(); });
+  const map = await page.evaluate(() => { const r = n => document.querySelector(`#hmPlan [data-room="${n}"]`); return { door: r('Front door').className, doorText: r('Front door').textContent, kitchen: r('Kitchen').className, bath: r('Bathroom').className }; });
+  check('home map lights up the room each sound comes from', /hot/.test(map.door) && /Someone at the door/.test(map.doorText) && /had/.test(map.kitchen) && !/hot|had/.test(map.bath), JSON.stringify(map));
+  await page.evaluate(() => { const s = document.querySelector('#hmRooms select[data-type="water"]'); s.value = 'Bathroom'; s.dispatchEvent(new Event('change')); });
+  check('you can move a sound to another room', await page.evaluate(() => window.__echo.S.rooms.water === 'Bathroom' && /had/.test(document.querySelector('#hmPlan [data-room="Bathroom"]').className)));
+  // flowing lyrics: sung words show on the music screen, sized by loudness
+  await page.$eval('#musicFromSettings', b => b.click());
+  await sleep(300);
+  const lyr = await page.evaluate(() => { window.__echo.onFinal('shine on through the night', 0.9); return [...document.querySelectorAll('#musicLyrics span')].map(s => [s.textContent, parseInt(s.style.fontSize)]); });
+  check('flowing lyrics: sung words appear on the music screen, sized by loudness', lyr.length === 5 && lyr[0][0] === 'shine' && lyr.every(([, px]) => px >= 20 && px <= 64), JSON.stringify(lyr));
+  await page.click('#musicStop');
+  await sleep(200);
   await page.click('#settingsBtn');
   await sleep(300);
   await page.$eval('#sizeRange', el => { el.value = '44'; el.dispatchEvent(new Event('input', { bubbles: true })); });

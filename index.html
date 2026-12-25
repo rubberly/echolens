@@ -90,6 +90,7 @@
     <p id="interim" class="interim" aria-hidden="true"></p>
     <p id="unclear" class="unclear" hidden>Someone is talking, but the words aren't coming through. Move the phone closer to them.</p>
   </section>
+  <p id="pace" class="pace" hidden><span class="pace-bar" aria-hidden="true"><i id="paceFill"></i></span><span id="paceText"></span></p>
   <button id="jumpBtn" class="jump" hidden>New words <svg aria-hidden="true"><use href="#i-down"/></svg></button>
 
   <div class="strip">
@@ -309,6 +310,8 @@
     <p class="night-sub">Put the phone near the speaker, or hold it. It taps with the beat and the circle pulses: stronger beats, stronger taps.</p>
     <div class="music-pulse" id="musicPulse" aria-hidden="true"></div>
     <p class="music-bpm" id="musicBpm" role="status">Listening for a beat…</p>
+    <div id="musicLyrics" class="lyrics" aria-live="off"></div>
+    <p class="night-sub small-print">Sung words come from the captions, so they can be wrong. Louder singing makes bigger words.</p>
     <p class="night-sub" id="musicNote"></p>
     <button class="secondary" id="musicStop">Stop</button>
   </div>
@@ -359,6 +362,18 @@
       <button class="primary grow" data-close>Back to captions</button>
     </div>
     <p class="hint">Made on this phone from the captions: the questions, plans and lines that matter most. Check anything important with the person. Class notes save the recap and every line as a page you can keep or print.</p>
+  </div>
+</dialog>
+
+<dialog id="homeMap" class="sheet" aria-labelledby="hmTitle">
+  <div class="sheet-head"><h2 id="hmTitle">Home map</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body">
+    <p class="lead-small">Each sound lights up the room it usually comes from. Bright means the last 10 minutes; dim means earlier today.</p>
+    <div id="hmPlan" class="hm-plan"></div>
+    <details class="hm-edit"><summary>Where each sound usually is</summary>
+      <p class="hint">The phone can't tell which room a sound is in, so it uses the room you choose here.</p>
+      <div id="hmRooms" class="hm-rooms"></div>
+    </details>
   </div>
 </dialog>
 
@@ -621,6 +636,10 @@
     <h3>How people talk</h3>
     <div class="group">
     <label class="toggle"><input type="checkbox" id="optVoiceTone"><span>Mark lines said loudly or quietly</span></label>
+    <label class="toggle"><input type="checkbox" id="optMoods"><span>Show how people sound (happy, upset, joking)</span></label>
+    <p class="hint">A small face beside the line. It's a guess from their words and laughter, so it can be wrong.</p>
+    <label class="toggle"><input type="checkbox" id="optPace"><span>Show talking speed</span></label>
+    <p class="hint">A bar under the captions: slow, normal, fast, or paused.</p>
     <label class="toggle"><input type="checkbox" id="optVoices"><span>Tell voices apart (Voice A, Voice B)</span></label>
     <p class="hint">In a group, each line gets a label for whose voice it was, from how high or low the voice is. It's a guess, so tap a label to give it a name ("Mom"). Labels appear once two voices are heard.</p>
     <label class="toggle"><input type="checkbox" id="optVoiceFeel"><span>Feel how people talk</span></label>
@@ -820,6 +839,7 @@
     <h3 id="soundLogT">Sounds it heard, last 24 hours</h3>
     <ul id="soundLog" class="sound-log" aria-labelledby="soundLogT"></ul>
     <button class="secondary small" id="soundLogClear">Clear this list</button>
+    <button class="secondary small" id="homeMapBtn">Show on the home map</button>
     <h3>Conversations</h3>
     <label class="field"><span>Search saved conversations</span>
       <input id="histSearch" type="search" autocomplete="off" placeholder="A word or a name">

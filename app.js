@@ -2,7 +2,7 @@ import {
   mergeSettings, parseNames, findName, highlightParts, SoundAlerter, Tagger, UnclearWatch, LoudDetector,
   Transcript, SOUND_TYPES, speechScore, speechErrorMessage, QUICK_PHRASES, SHOW_CARDS, DEMO_SCRIPT,
   DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps, voicing, voiceBuzz,
-  BeatDetector, SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise, parseModelFile,
+  BeatDetector, moodOf, paceOf, ROOMS, DEFAULT_ROOMS, SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise, parseModelFile,
   VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink,
   soundDirection, directionWords, DirectionTrack, NIGHT_SOUNDS, nightStage,
   recap, recapText, makeRoomCode, parseRoomCode, roomLineAction, sameSpeech, capitalize,
@@ -183,6 +183,8 @@ function fillLineEl(p, line) {
   p.classList.toggle('loud', tone === 'loud');
   p.classList.toggle('quiet', tone === 'quiet');
   if (tone) p.appendChild(el('span', 'tone-tag', tone === 'loud' ? 'said loudly' : 'said quietly'));
+  const mood = !line.you && S.moods ? MOODS[line.mood] : null;
+  if (mood) { const m = el('span', 'mood-tag', `${mood[0]} ${mood[1]}`); m.title = 'A guess from their words'; p.appendChild(m); }
   if (!line.you && !line.tag && S.plainEnglish && baseLang(S.language) === 'en') {
     const pe = plainEnglish(shown);
     if (pe.notes.length || pe.words.length) {
@@ -378,6 +380,9 @@ function onFinal(text, confidence, demoTone, demoVoice) {
   // how it was said: from the voice's loudness while these words were spoken
   const tone = demoTone !== undefined ? demoTone : (state.audio ? voice.takeTone() : '');
   if (!r.replaced || tone) r.line.tone = tone;
+  r.line.mood = moodOf(r.line.text, laughedJustNow());
+  if (!r.replaced) { paceEvents.push({ at: Date.now(), n: r.line.text.split(/\s+/).filter(Boolean).length }); if (paceEvents.length > 40) paceEvents.shift(); }
+  if (state.music) flowLyrics(text);
   // who said it: a new voice also starts a new block, even without a pause
   let newVoice = false;
   if (!r.replaced) {
@@ -406,6 +411,42 @@ function onFinal(text, confidence, demoTone, demoVoice) {
   if (r.replaced && lastLineEl) { fillLineEl(lastLineEl, r.line); renderF2F(); renderLip(); }
   else addLineEl(r.line);
   checkName(text);
+}
+
+// How people sound: a face beside the line (a guess from the words and laughter just before).
+const MOODS = { happy: ['😊', 'sounds happy'], upset: ['😠', 'sounds upset'], joking: ['😜', 'joking'] };
+function laughedJustNow() { // the line just before this one was [laughter], a moment ago
+  const prev = transcript.lines[transcript.lines.length - 2];
+  return !!prev && prev.tag && /laugh/i.test(prev.text) && Date.now() - prev.at < 5000;
+}
+// Talking speed: words a minute over the last few seconds, or "paused".
+const paceEvents = [];
+const PACE_WORDS = { slow: 'Talking slowly', normal: 'Normal speed', fast: 'Talking fast', paused: 'Paused' };
+function renderPace() {
+  const p = $('pace');
+  const on = S.pace && state.listening && !state.night;
+  const r = on ? paceOf(paceEvents, Date.now()) : { label: '' };
+  p.hidden = !r.label;
+  if (!r.label) return;
+  p.className = 'pace ' + r.label;
+  $('paceText').textContent = PACE_WORDS[r.label];
+  $('paceFill').style.width = r.label === 'paused' ? '0%' : Math.min(100, Math.round(r.wpm / 2.4)) + '%';
+}
+setInterval(renderPace, 1000);
+// Flowing lyrics on the music screen: each word grows with how loud the singing was.
+const levelRing = [];
+function flowLyrics(text) {
+  const box = $('musicLyrics');
+  const words = String(text).trim().split(/\s+/).filter(Boolean);
+  const L = levelRing.length;
+  words.forEach((w, i) => {
+    const lv = L ? levelRing[Math.floor(i * L / words.length)] : 0.05;
+    const s = el('span', '', w);
+    s.style.fontSize = Math.round(20 + Math.min(1, Math.sqrt(lv) * 2.2) * 44) + 'px';
+    s.style.animationDelay = (i * 140) + 'ms';
+    box.appendChild(s);
+  });
+  while (box.children.length > 14) box.firstChild.remove();
 }
 
 function heardWords() {
@@ -534,6 +575,7 @@ function raiseAlert(type, name) {
   $('alertDir').hidden = !dw;
   if (dw) { $('alertDir').textContent = dw.arrow; $('alertDir').setAttribute('aria-label', `From ${dw.text}`); }
   if (type !== 'name') { try { saveJSON(SOUND_LOG_KEY, logSound(loadJSON(SOUND_LOG_KEY), { type, at: Date.now(), dir: dw ? dw.text : '' })); } catch { /* storage full */ } }
+  if ($('homeMap').open) renderHomeMap();
   notifyWatch(type === 'name' && name ? `Someone said “${name}”` : def.title, dw ? `${def.detail}, ${dw.text}` : def.detail, lvl, def.vibrate, type);
   if (lvl === 'urgent' && S.loudAlarm) startLoudAlarm();
   else if (S.alertChime) playChime();
@@ -713,6 +755,7 @@ function audioBlock(channels, rate) {
     $('meterFill').style.width = Math.min(100, Math.round(Math.sqrt(rms) * 220)) + '%';
     document.documentElement.style.setProperty('--lvl', Math.min(1, Math.sqrt(rms) * 2.2).toFixed(2));
     state.lineLevel = Math.max((state.lineLevel || 0) * 0.995, rms);
+    levelRing.push(rms); if (levelRing.length > 48) levelRing.shift();
     if (state.asrOn) {
       asr.push(input, rate);
       if (asr.talking !== state.asrTalking) { state.asrTalking = asr.talking; if (asr.talking) heardWords(); renderPrivateInterim(); }
@@ -1085,6 +1128,7 @@ async function startMusic() {
   close($('settings'));
   musicDet = new BeatDetector();
   $('musicBpm').textContent = 'Listening for a beat…';
+  $('musicLyrics').textContent = '';
   $('musicNote').textContent = canVibrate ? '' : 'This browser can\'t vibrate (iPhones don\'t allow it), so only the circle shows the beat.';
   open($('music'));
   state.music = true;
@@ -1412,7 +1456,7 @@ function openSettings() {
   $('uiLangSelect').value = uiLang();
   for (const [id, key] of [['optCaptions', 'captions'], ['optTags', 'soundTags'], ['optUnsure', 'showUnsure'], ['optBold', 'boldText'],
     ['optSound', 'soundAlerts'], ['optVibrate', 'vibrate'], ['optFlash', 'flash'], ['optTorch', 'torch'], ['optLoudAlarm', 'loudAlarm'], ['optChime', 'alertChime'],
-    ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optVoices', 'voices'],
+    ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optMoods', 'moods'], ['optPace', 'pace'], ['optVoices', 'voices'],
     ['optPlain', 'plainEnglish'], ['opt911', 'show911']]) $(id).checked = !!S[key];
   $('helpName').value = S.helpName;
   for (const [id, key] of [['optNotify', 'notify'], ['optDirection', 'direction'], ['optSwapSides', 'swapSides']]) $(id).checked = !!S[key];
@@ -1593,6 +1637,8 @@ function voiceSettingChanged() {
 }
 bindToggle('optVoiceFeel', 'voiceFeel', () => { voiceSettingChanged(); if (S.voiceFeel) tryVoiceFeel(); });
 bindToggle('optVoiceTone', 'voiceTone', () => { voiceSettingChanged(); rerenderLines(); });
+bindToggle('optMoods', 'moods', () => rerenderLines());
+bindToggle('optPace', 'pace', () => renderPace());
 bindToggle('optVoices', 'voices', () => { voiceSettingChanged(); rerenderLines(); });
 bindToggle('optNotify', 'notify', async () => {
   if (S.notify && !(await askNotify())) { S.notify = false; $('optNotify').checked = false; save(); }
@@ -1973,6 +2019,40 @@ function renderSoundLog() {
     box.appendChild(li);
   }
 }
+// Home map: a floor plan where each sound lights up the room it usually comes from.
+const ROOM_AREA = { Outside: 'out', 'Front door': 'door', 'Living room': 'living', Kitchen: 'kitchen', Hallway: 'hall', Bedroom: 'bed', "Baby's room": 'baby', Bathroom: 'bath' };
+function roomOf(type) { return (S.rooms && S.rooms[type]) || DEFAULT_ROOMS[type] || ''; }
+function renderHomeMap() {
+  const now = Date.now();
+  const log = (loadJSON(SOUND_LOG_KEY) || []).filter(e => now - e.at < 24 * 3600e3);
+  const plan = $('hmPlan');
+  plan.textContent = '';
+  for (const room of ROOMS) {
+    const here = log.filter(e => roomOf(e.type) === room);
+    const last = here.length ? Math.max(...here.map(e => e.until || e.at)) : 0;
+    const box = el('div', 'hm-room' + (last && now - last < 10 * 60e3 ? ' hot' : last ? ' had' : ''));
+    box.style.gridArea = ROOM_AREA[room];
+    box.dataset.room = room;
+    box.appendChild(el('b', '', room));
+    for (const e of here.slice(-3).reverse()) box.appendChild(el('small', '', `${timeLabel(e.until || e.at)} ${(SOUND_TYPES[e.type] || { title: e.type }).title}`));
+    plan.appendChild(box);
+  }
+  const rooms = $('hmRooms');
+  if (!rooms.children.length) {
+    for (const type of Object.keys(DEFAULT_ROOMS)) {
+      const lab = el('label', '', SOUND_TYPES[type].title);
+      const sel = el('select');
+      sel.dataset.type = type;
+      for (const r of ROOMS) sel.append(new Option(r, r));
+      sel.addEventListener('change', () => { S.rooms = { ...(S.rooms || {}), [type]: sel.value }; save(); renderHomeMap(); });
+      lab.appendChild(sel);
+      rooms.appendChild(lab);
+    }
+  }
+  for (const sel of rooms.querySelectorAll('select')) sel.value = roomOf(sel.dataset.type);
+}
+$('homeMapBtn').addEventListener('click', () => { close($('history')); renderHomeMap(); open($('homeMap')); });
+
 function renderHistory() {
   renderSoundLog();
   const list = $('historyList');
@@ -2298,7 +2378,7 @@ renderLink();
 renderHearing(); renderStrobe();
 
 window.__echo = {
-  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
+  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
   asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };
