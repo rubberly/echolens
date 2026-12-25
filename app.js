@@ -495,6 +495,13 @@ function setHearing(kind) {
   save(); applyLook(); renderHearing();
   if ($('optLoudAlarm')) { $('optLoudAlarm').checked = S.loudAlarm; $('optChime').checked = S.alertChime; }
 }
+// The phone asks whether you have a smoke alarm made for Deaf people (strobe light or bed shaker), and urges one if not.
+function setStrobe(v) { S.strobeAlarm = v; save(); renderStrobe(); }
+function renderStrobe() {
+  document.querySelectorAll('[data-strobe]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.strobe === S.strobeAlarm)));
+  document.querySelectorAll('[data-strobe-yes]').forEach(p => { p.hidden = S.strobeAlarm !== 'yes'; });
+  document.querySelectorAll('[data-strobe-no]').forEach(p => { p.hidden = S.strobeAlarm !== 'no'; });
+}
 function renderHearing() {
   document.querySelectorAll('[data-hearing]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.hearing === S.hearing)));
   document.querySelectorAll('[data-hearing-note]').forEach(p => { p.textContent = HEARING_NOTES[S.hearing] || ''; });
@@ -1065,6 +1072,7 @@ async function startNight() {
   state.night = true;
   $('nightAlarm').hidden = true;
   $('nightIdle').hidden = false;
+  $('nightStrobe').hidden = S.strobeAlarm === 'yes';
   document.body.classList.add('night-on');
   open($('night'));
   const tick = () => { $('nightClock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
@@ -1307,7 +1315,7 @@ function openSettings() {
   $('sizePreview').style.fontSize = S.textSize + 'px';
   $('sizePreview').style.fontWeight = S.boldText ? '700' : '400';
   document.querySelectorAll('[data-theme-pick]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.themePick === S.theme)));
-  renderHearing();
+  renderHearing(); renderStrobe();
   $('langSelect').value = S.language;
   $('transSelect').value = S.translateTo;
   $('uiLangSelect').value = uiLang();
@@ -1528,6 +1536,7 @@ bindToggle('optTorch', 'torch', () => { if (S.torch) blinkTorch(1); });
 bindToggle('optLoudAlarm', 'loudAlarm', () => { if (S.loudAlarm) loudAlarmCtx(); }); // unlock sound while we have a tap
 bindToggle('optChime', 'alertChime', () => { if (S.alertChime) playChime(); });
 document.querySelectorAll('[data-hearing]').forEach(b => b.addEventListener('click', () => setHearing(b.dataset.hearing)));
+document.querySelectorAll('[data-strobe]').forEach(b => b.addEventListener('click', () => setStrobe(b.dataset.strobe)));
 $('loudAlarmTry').addEventListener('click', () => {
   if (state.loud) { stopLoudAlarm(); $('loudAlarmTry').textContent = 'Try it'; return; }
   startLoudAlarm(4000); $('loudAlarmTry').textContent = 'Stop';
@@ -2169,10 +2178,10 @@ $('linkShare').addEventListener('click', async () => {
 }
 renderLink();
 
-renderHearing();
+renderHearing(); renderStrobe();
 
 window.__echo = {
-  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
+  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
   asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

@@ -141,6 +141,9 @@ async function openLab(page) {
   await page.click('#welcome [data-step="2"] [data-hearing="deaf"]');
   const deaf = await page.evaluate(() => { const S = window.__echo.S; return { hearing: S.hearing, loud: S.loudAlarm, chime: S.alertChime, size: S.textSize }; });
   check('"Deaf" keeps alerts silent (buzz and flash only)', deaf.hearing === 'deaf' && !deaf.loud && !deaf.chime && deaf.size === 30, JSON.stringify(deaf));
+  await page.click('#welcome [data-step="2"] [data-strobe="no"]');
+  const strobe = await page.evaluate(() => { const st = document.querySelector('#welcome [data-step="2"]'); return { v: window.__echo.S.strobeAlarm, urge: !st.querySelector('[data-strobe-no]').hidden, link: !!st.querySelector('[data-strobe-no] a[href*="redcross"]'), yes: !st.querySelector('[data-strobe-yes]').hidden }; });
+  check('setup asks about a strobe smoke alarm; "Not yet" urges getting one', strobe.v === 'no' && strobe.urge && strobe.link && !strobe.yes, JSON.stringify(strobe));
   await page.type('#welcomeName', 'Lucas, Luke');
   await page.click('#welcomeTestBuzz');
   check('test buzz explains what happened', (await text(page, '#welcomeBuzzNote')).length > 10);
@@ -428,6 +431,7 @@ async function openLab(page) {
   for (let i = 0; i < 30 && !(await page.evaluate(() => window.__echo.state.listening)); i++) await sleep(200);
   check('night guard opens full screen and listens with captions off', await page.$eval('#night', d => d.open) && await page.evaluate(() => window.__echo.state.listening && !window.__echo.state.recogWanted && window.__echo.state.night));
   await shot(page, '14-night');
+  check('night guard reminds you to get a strobe smoke alarm if you have none', await visible(page, '#nightStrobe'));
   const ignored = await page.evaluate(() => { window.__echo.raiseAlert('dog'); return document.getElementById('nightAlarm').hidden; });
   check('night guard ignores sounds not worth waking for (a dog)', ignored);
   const before = await page.evaluate(() => window.__echo.notified);

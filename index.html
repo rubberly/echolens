@@ -272,6 +272,14 @@
         </div>
       </div>
       <p class="hint" data-hearing-note></p>
+      <div class="field"><span>Do you have a smoke alarm with a strobe light or a bed shaker?</span>
+        <div class="segmented" role="radiogroup" aria-label="Do you have a smoke alarm with a strobe light or a bed shaker?">
+          <button type="button" role="radio" aria-checked="false" data-strobe="yes">Yes</button>
+          <button type="button" role="radio" aria-checked="false" data-strobe="no">Not yet</button>
+        </div>
+      </div>
+      <p class="hint" data-strobe-yes hidden>Good. Test it every month. Sightline is an extra on top of it.</p>
+      <p class="hint warn-box" data-strobe-no hidden><strong>Please get one.</strong> A smoke alarm with a strobe light and a bed shaker is the safest way to wake you in a fire, even when your phone is locked or off. In the US, the <a href="https://www.redcross.org/sound-the-alarm.html" target="_blank" rel="noopener">Red Cross</a> and many fire departments install them free.</p>
       <p class="lead">Your name: when someone says it, the phone taps you three times. Add nicknames too. You can skip this.</p>
       <label class="field">
         <span>Name and nicknames, separated by commas</span>
@@ -303,6 +311,7 @@
     <p class="night-sub">Listening only for the sounds worth waking up for: smoke or fire alarm, siren, glass breaking, a baby crying, the door. No captions.</p>
     <p class="night-sub">If you don't answer an alert, it gets stronger: after 30 seconds the screen strobes and the buzz doesn't stop; after a minute it asks for help.</p>
     <p class="night-sub night-warn">Keep Sightline open with the screen on and the phone charging: if the phone locks or another app opens, night guard can't listen. It's an extra, not your smoke alarm.</p>
+    <p class="night-sub night-warn" id="nightStrobe" hidden>No strobe smoke alarm yet? Please get one. Sightline can't wake you if the phone locks or the battery runs out.</p>
     <p class="night-sub" id="nightWatch"></p>
     <p class="night-sub" id="nightMicNote" role="status"></p>
     <button class="secondary" id="nightStop">Stop night guard</button>
@@ -633,6 +642,14 @@
     <div class="group">
     <p class="hint">For sleeping: the phone on the nightstand listens only for alarms, sirens, glass, a baby or the door, and keeps getting stronger until you wake up. Put it on a charger.</p>
     <p class="hint warn-box" id="smokeWarn"><strong>Sightline is an extra, not your smoke alarm.</strong> A web app stops listening when the phone locks, another app is opened or the battery runs out. For sleeping, use a smoke alarm made for Deaf people, with a strobe light and a bed shaker. In the US, the <a href="https://www.redcross.org/sound-the-alarm.html" target="_blank" rel="noopener">Red Cross</a> and many fire departments install them free. <a href="https://www.usfa.fema.gov/prevention/home-fires/prepare-for-fire/smoke-alarms/" target="_blank" rel="noopener">Smoke alarm advice (USFA)</a>.</p>
+    <div class="field"><span>Do you have a smoke alarm with a strobe light or a bed shaker?</span>
+      <div class="segmented" role="radiogroup" aria-label="Do you have a smoke alarm with a strobe light or a bed shaker?">
+        <button type="button" role="radio" aria-checked="false" data-strobe="yes">Yes</button>
+        <button type="button" role="radio" aria-checked="false" data-strobe="no">Not yet</button>
+      </div>
+    </div>
+    <p class="hint" data-strobe-yes hidden>Good. Test it every month. Sightline is an extra on top of it.</p>
+    <p class="hint warn-box" data-strobe-no hidden><strong>Please get one.</strong> A smoke alarm with a strobe light and a bed shaker is the safest way to wake you in a fire, even when your phone is locked or off. In the US, the <a href="https://www.redcross.org/sound-the-alarm.html" target="_blank" rel="noopener">Red Cross</a> and many fire departments install them free.</p>
     <button class="secondary" id="nightFromSettings">Start night guard</button>
     <button class="secondary" id="alarmTestBtn">Test with my smoke alarm</button>
     <p class="hint">Press your smoke alarm's test button and see if this phone catches it, where you'd really keep it.</p>

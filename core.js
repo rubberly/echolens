@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   torch: false,            // also blink the camera light (Android Chrome only)
   loudAlarm: false,        // for partial hearing: the phone also plays a loud low alarm on urgent alerts
   alertChime: false,       // for partial hearing: a soft low chime on the other alerts (doorbell, your name...)
+  strobeAlarm: '',         // has a smoke alarm with a strobe light or bed shaker: 'yes' | 'no' | '' (not asked yet)
   hearing: '',             // how you hear, from setup: 'deaf' | 'hoh' (hard of hearing) | '' (not asked yet)
   keepAwake: true,
   saveHistory: false,      // off by default: nothing is kept unless the user asks
