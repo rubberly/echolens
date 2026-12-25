@@ -441,6 +441,17 @@ async function openLab(page) {
     return { low, plugged, back: !p.hidden };
   });
   check('night guard warns when the phone is not charging or low, and clears when plugged in', pw.low && pw.plugged && pw.back, JSON.stringify(pw));
+  // wake-up alarm: set a time, then pretend it's past it
+  await page.evaluate(() => { const i = document.querySelector('#nightWake'); i.value = '06:30'; i.dispatchEvent(new Event('change', { bubbles: true })); });
+  const wake = await page.evaluate(() => {
+    const note = document.querySelector('#nightWakeNote').textContent;
+    const early = window.__echo.checkWake(Date.now() + 1000);
+    const fired = window.__echo.checkWake(Date.now() + 25 * 3600 * 1000);
+    return { saved: window.__echo.S.wakeAt, note: /Alarm set for/.test(note), early, fired, title: document.querySelector('#nightAlarmTitle').textContent, shown: !document.querySelector('#nightAlarm').hidden, no911: document.querySelector('#night911').hidden };
+  });
+  check('wake-up alarm: set a time, and at that time night guard\'s alarm goes off', wake.saved === '06:30' && wake.note && !wake.early && wake.fired && wake.title === 'Time to wake up' && wake.shown && wake.no911, JSON.stringify(wake));
+  await page.click('#nightAwake');
+  await page.evaluate(() => { const i = document.querySelector('#nightWake'); i.value = ''; i.dispatchEvent(new Event('change', { bubbles: true })); });
   const ignored = await page.evaluate(() => { window.__echo.raiseAlert('dog'); return document.getElementById('nightAlarm').hidden; });
   check('night guard ignores sounds not worth waking for (a dog)', ignored);
   const before = await page.evaluate(() => window.__echo.notified);
@@ -491,6 +502,25 @@ async function openLab(page) {
   const fb = await page.evaluate(() => ({ open: document.querySelector('#feedbackDlg').open, href: document.querySelector('#feedbackPost').href }));
   check('feedback writes a GitHub issue link with the note in it', fb.open && fb.href.startsWith('https://github.com/rubberly/echolens/issues/new?title=Idea') && fb.href.includes(encodeURIComponent('Add a bigger font')), fb.href.slice(0, 120));
   await page.click('#feedbackDlg [data-close]');
+  await page.click('#settingsBtn');
+  await sleep(300);
+  await page.$eval('#musicFromSettings', b => b.click());
+  await sleep(400);
+  const mus = await page.evaluate(async () => {
+    const e = window.__echo, RATE = 44100, BLOCK = 2048; let beats0 = 0;
+    const p = document.querySelector('#musicPulse');
+    for (let b = 0; b < 90; b++) {
+      const blk = new Float32Array(BLOCK);
+      for (let i = 0; i < BLOCK; i++) { const t = (b * BLOCK + i) / RATE, k = t % 0.5; blk[i] = 0.6 * Math.exp(-k / 0.06) * Math.sin(2 * Math.PI * 60 * k); }
+      e.musicBlock(blk, RATE);
+      await new Promise(r => setTimeout(r, 46));
+    }
+    return { open: document.querySelector('#music').open, on: e.state.music, bpm: document.querySelector('#musicBpm').textContent };
+  });
+  check('feel the music: taps with the beat and shows the tempo', mus.open && mus.on && /^1[01]\d|^12\d/.test(mus.bpm) && /beats a minute/.test(mus.bpm), JSON.stringify(mus));
+  await page.click('#musicStop');
+  await sleep(200);
+  check('stopping the music screen turns it off', !(await page.evaluate(() => window.__echo.state.music)));
   await page.click('#settingsBtn');
   await sleep(300);
   await page.$eval('#sizeRange', el => { el.value = '44'; el.dispatchEvent(new Event('input', { bubbles: true })); });

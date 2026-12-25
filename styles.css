@@ -1070,6 +1070,11 @@ body.in-app .lab-link[href="./"] { display: none; }
 .sign-links { margin: 8px 0 0; padding-left: 20px; color: var(--muted); line-height: 1.5; }
 .sign-links li { margin: 6px 0; }
 .night-warn { border: 1px solid currentColor; padding: 8px 10px; }
+.night-field span { color: #bdb7aa; }
+.night-field input { background: #0d0c0b; color: #e8e2d4; border: 1px solid #35332d; border-radius: 8px; min-height: 48px; font-size: 20px; padding: 0 12px; color-scheme: dark; }
+.music-in { text-align: center; justify-items: center; }
+.music-pulse { width: min(60vw, 260px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #f5c518 0 45%, #b8860b 70%, transparent 71%); opacity: .5; margin: 18px 0; }
+.music-bpm { font-size: 26px; font-weight: 700; color: #e8e2d4; }
 .alert-911 { background: transparent; color: var(--urgent-ink); border: 2px solid var(--urgent-ink); }
 #mediaBtn { width: 100%; margin-top: 12px; }
 #mediaDlg .sheet-body > button { width: 100%; }

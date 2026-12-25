@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   torch: false,            // also blink the camera light (Android Chrome only)
   loudAlarm: false,        // for partial hearing: the phone also plays a loud low alarm on urgent alerts
   alertChime: false,       // for partial hearing: a soft low chime on the other alerts (doorbell, your name...)
+  wakeAt: '',              // night guard's wake-up alarm, 'HH:MM', or '' for none
   strobeAlarm: '',         // has a smoke alarm with a strobe light or bed shaker: 'yes' | 'no' | '' (not asked yet)
   hearing: '',             // how you hear, from setup: 'deaf' | 'hoh' (hard of hearing) | '' (not asked yet)
   keepAwake: true,
@@ -119,6 +120,34 @@ for (const [type, def] of Object.entries(SOUND_TYPES)) {
 const LABEL_TO_AMBIENT = new Map();
 for (const [k, def] of Object.entries(AMBIENT)) {
   for (const l of def.labels) LABEL_TO_AMBIENT.set(l.toLowerCase(), k);
+}
+
+// Feel the music: finds the beat in the low end (kick drum, bass) of the microphone sound.
+// push() takes one block of samples and the time in ms, and returns 0, or the beat's strength from 0.3 to 1.
+export class BeatDetector {
+  constructor() { this.lp = 0; this.hist = []; this.prev = 0; this.last = -1e9; this.beats = []; }
+  push(block, rate, t) {
+    const a = 1 - Math.exp(-2 * Math.PI * 150 / rate); // keep only the low end, under about 150 Hz
+    let lp = this.lp, e = 0;
+    for (let i = 0; i < block.length; i++) { lp += a * (block[i] - lp); e += lp * lp; }
+    this.lp = lp;
+    e = Math.sqrt(e / block.length);
+    const h = this.hist, avg = h.length ? h.reduce((s, x) => s + x, 0) / h.length : e;
+    const prev = this.prev;
+    this.prev = e;
+    h.push(e); if (h.length > 24) h.shift();
+    if (h.length < 8 || e < 0.01 || e < avg * 1.4 || e < prev * 1.15 || t - this.last < 280) return 0;
+    this.last = t;
+    this.beats.push(t); if (this.beats.length > 9) this.beats.shift();
+    return Math.min(1, 0.3 + (e / avg - 1.4) / 2);
+  }
+  // beats a minute, from the middle gap of the last few beats (0 until there are enough)
+  get bpm() {
+    const b = this.beats;
+    if (b.length < 4) return 0;
+    const gaps = b.slice(1).map((x, i) => x - b[i]).sort((x, y) => x - y);
+    return Math.round(60000 / gaps[gaps.length >> 1]);
+  }
 }
 
 export function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }

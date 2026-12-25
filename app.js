@@ -2,7 +2,7 @@ import {
   mergeSettings, parseNames, findName, highlightParts, SoundAlerter, Tagger, UnclearWatch, LoudDetector,
   Transcript, SOUND_TYPES, speechScore, speechErrorMessage, QUICK_PHRASES, SHOW_CARDS, DEMO_SCRIPT,
   DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps, voicing, voiceBuzz,
-  SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise, parseModelFile,
+  BeatDetector, SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise, parseModelFile,
   VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink,
   soundDirection, directionWords, DirectionTrack, NIGHT_SOUNDS, nightStage,
   recap, recapText, makeRoomCode, parseRoomCode, roomLineAction, sameSpeech, capitalize,
@@ -717,7 +717,7 @@ function audioBlock(channels, rate) {
       asr.push(input, rate);
       if (asr.talking !== state.asrTalking) { state.asrTalking = asr.talking; if (asr.talking) heardWords(); renderPrivateInterim(); }
     }
-    feelVoice(rms, input, rate);
+    if (state.music) musicBlock(input, rate); else feelVoice(rms, input, rate);
     if (S.voices && !state.speaking) voicePrint.push(input, rate, rms, voice.floor);
     // where it came from: only for clear sounds, louder than the room
     if (S.direction && channels.length >= 2 && rms > Math.max(voice.floor * 3, 0.01)) {
@@ -1065,6 +1065,44 @@ async function askNotify() {
   return (await Notification.requestPermission()) === 'granted';
 }
 
+// ---------- feel the music ----------
+// The phone taps with the beat of the music it hears, and a circle pulses with it.
+let musicDet = null, musicStartedMic = false;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function musicBlock(input, rate) {
+  const s = musicDet && musicDet.push(input, rate, performance.now());
+  if (!s) return;
+  if (Date.now() > state.alertBuzzUntil) buzz(Math.round(30 + 60 * s)); // alerts' own buzz always wins
+  const p = $('musicPulse');
+  p.style.transition = 'none';
+  p.style.opacity = String(0.6 + 0.4 * s);
+  if (!calm.matches) p.style.transform = `scale(${(1 + 0.35 * s).toFixed(2)})`;
+  requestAnimationFrame(() => requestAnimationFrame(() => { p.style.transition = 'transform .28s ease-out, opacity .28s ease-out'; p.style.transform = 'scale(1)'; p.style.opacity = '0.5'; }));
+  const bpm = musicDet.bpm;
+  if (bpm >= 40 && bpm <= 220) $('musicBpm').textContent = `${bpm} beats a minute`;
+}
+async function startMusic() {
+  close($('settings'));
+  musicDet = new BeatDetector();
+  $('musicBpm').textContent = 'Listening for a beat…';
+  $('musicNote').textContent = canVibrate ? '' : 'This browser can\'t vibrate (iPhones don\'t allow it), so only the circle shows the beat.';
+  open($('music'));
+  state.music = true;
+  musicStartedMic = false;
+  if (!state.listening) { musicStartedMic = true; await startListening(); }
+  else if (!state.audio && state.micShared) await getMic().then(startAudio).catch(() => {});
+  keepAwake();
+}
+function musicEnded() {
+  if (!state.music) return;
+  state.music = false;
+  if (canVibrate) navigator.vibrate(0);
+  if (musicStartedMic) stopListening();
+}
+$('musicFromSettings').addEventListener('click', startMusic);
+$('musicStop').addEventListener('click', () => close($('music')));
+$('music').addEventListener('close', musicEnded);
+
 // ---------- night guard ----------
 // Night guard only works while the phone stays on, so it warns when the phone isn't charging
 // or the battery is low, and buzzes if it gets unplugged. (Chrome on Android and computers; iPhones don't say.)
@@ -1100,7 +1138,9 @@ async function startNight() {
   $('nightStrobe').hidden = S.strobeAlarm === 'yes';
   document.body.classList.add('night-on');
   open($('night'));
-  const tick = () => { $('nightClock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+  const tick = () => { $('nightClock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); checkWake(Date.now()); };
+  $('nightWake').value = S.wakeAt || '';
+  armWake(Date.now());
   tick(); clearInterval(nightClock); nightClock = setInterval(tick, 15000);
   const watch = await askNotify();
   $('nightWatch').textContent = watch ? 'Alerts also go to your watch as notifications.' : '';
@@ -1131,7 +1171,7 @@ function nightAlarm(type, def, dw) {
   for (const t of nightTimers) clearTimeout(t);
   nightTimers = [];
   const t0 = Date.now();
-  away.note({ kind: 'alert', title: def.title, level: 'urgent', at: t0 });
+  if (!def.wake) away.note({ kind: 'alert', title: def.title, level: 'urgent', at: t0 });
   $('nightIdle').hidden = true;
   $('nightAlarm').hidden = false;
   $('nightAlarmTitle').textContent = def.title;
@@ -1150,7 +1190,7 @@ function nightAlarm(type, def, dw) {
     if (st === 1) { buzz(def.vibrate); flashScreen('urgent'); $('nightStage').textContent = ''; }
     if (st === 2) { buzz([1200, 200, 1200, 200, 1200]); $('nightStage').textContent = 'Still going. Tap "I\'m awake".'; }
     if (st >= 2 && S.torch) blinkTorch(6);
-    if (st === 3) {
+    if (st === 3 && !def.wake) {
       $('nightHelp').hidden = !help;
       $('nightStage').textContent = help ? `Nobody has answered for a minute. Tap to text ${S.helpName || 'your help contact'}.` : 'Nobody has answered for a minute. Add a help contact in Settings so Sightline can offer to text them.';
       if (!state.nightAsked) { state.nightAsked = true; notifyWatch('Still not answered', `${def.title}: wake up and check`, 'urgent', [1500, 300, 1500], 'night-help'); }
@@ -1160,6 +1200,31 @@ function nightAlarm(type, def, dw) {
   state.nightAsked = false;
   stage();
 }
+// Wake-up alarm: at the time you set, night guard's alarm goes off (buzz, flash, stronger until "I'm awake").
+let wakeDue = 0;
+function nextWake(hhmm, now) {
+  const m = /^(\d\d):(\d\d)$/.exec(hhmm || '');
+  if (!m) return 0;
+  const d = new Date(now); d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+function armWake(now) {
+  wakeDue = nextWake(S.wakeAt, now);
+  $('nightWakeNote').textContent = wakeDue
+    ? `Alarm set for ${new Date(wakeDue).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. The phone buzzes and flashes, getting stronger until you tap "I'm awake".`
+    : 'At that time the phone buzzes and flashes, getting stronger until you tap "I\'m awake". Leave it empty for no alarm.';
+}
+const WAKE = { title: 'Time to wake up', detail: 'Your wake-up alarm', level: 'attention', vibrate: [600, 300, 600, 300, 600], wake: true };
+function checkWake(now) {
+  if (!state.night || !wakeDue || now < wakeDue) return false;
+  wakeDue = nextWake(S.wakeAt, now + 60000); // tomorrow
+  notifyWatch(WAKE.title, WAKE.detail, 'attention', WAKE.vibrate, 'wake');
+  nightAlarm('wake', WAKE, null);
+  return true;
+}
+$('nightWake').addEventListener('change', (e) => { S.wakeAt = e.target.value; save(); armWake(Date.now()); });
+
 function nightAwake() {
   stopLoudAlarm();
   for (const t of nightTimers) clearTimeout(t);
@@ -2233,7 +2298,7 @@ renderLink();
 renderHearing(); renderStrobe();
 
 window.__echo = {
-  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
+  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
   asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

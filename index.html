@@ -303,6 +303,17 @@
   </div>
 </dialog>
 
+<dialog id="music" class="night" aria-labelledby="musicTitle">
+  <div class="night-idle music-in">
+    <h2 id="musicTitle">Feel the music</h2>
+    <p class="night-sub">Put the phone near the speaker, or hold it. It taps with the beat and the circle pulses: stronger beats, stronger taps.</p>
+    <div class="music-pulse" id="musicPulse" aria-hidden="true"></div>
+    <p class="music-bpm" id="musicBpm" role="status">Listening for a beat…</p>
+    <p class="night-sub" id="musicNote"></p>
+    <button class="secondary" id="musicStop">Stop</button>
+  </div>
+</dialog>
+
 <!-- Settings -->
 <dialog id="night" class="night" aria-labelledby="nightTitle">
   <div id="nightIdle" class="night-idle">
@@ -315,6 +326,10 @@
     <p class="night-sub night-warn" id="nightPower" hidden role="status"></p>
     <p class="night-sub" id="nightWatch"></p>
     <p class="night-sub" id="nightMicNote" role="status"></p>
+    <label class="field night-field"><span>Wake me up at</span>
+      <input id="nightWake" type="time">
+    </label>
+    <p class="night-sub" id="nightWakeNote">At that time the phone buzzes and flashes, getting stronger until you tap "I'm awake". Leave it empty for no alarm.</p>
     <button class="secondary" id="nightStop">Stop night guard</button>
   </div>
   <div id="nightAlarm" class="night-alarm" hidden role="alert">
@@ -618,6 +633,7 @@
     </div>
     <div class="stack tight">
       <button class="secondary" id="voiceFeelTry">Feel a sample</button>
+      <button class="secondary" id="musicFromSettings">Feel the music</button>
       <button class="secondary" id="openLipFromSettings">Open lip-reading mode</button>
       <a class="secondary lab-link" href="speak.html">Practise speaking (camera and microphone)</a>
     </div>

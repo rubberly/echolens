@@ -269,3 +269,23 @@ test('beeping alarms: a low-tone (520 Hz) smoke alarm is caught, even in noise',
   assert.ok(fires(x));
   assert.ok(fires(x.map((v, i) => v + noise[i])));
 });
+
+test('feel the music: finds a 120 BPM kick drum, and nothing in quiet or steady sound', async () => {
+  const { BeatDetector } = await import('../core.js');
+  const RATE = 44100, BLOCK = 2048, secs = 8;
+  const run = (gen) => {
+    const d = new BeatDetector(); let beats = 0;
+    for (let b = 0; b * BLOCK < secs * RATE; b++) {
+      const blk = new Float32Array(BLOCK);
+      for (let i = 0; i < BLOCK; i++) { const n = b * BLOCK + i; blk[i] = gen(n / RATE, n); }
+      if (d.push(blk, RATE, (b * BLOCK / RATE) * 1000)) beats++;
+    }
+    return { beats, bpm: d.bpm };
+  };
+  const hiss = (n) => (Math.sin(n * 12.9898) * 43758.5453 % 1) * 0.004;
+  const kick = run((t, n) => { const k = t % 0.5; return 0.6 * Math.exp(-k / 0.06) * Math.sin(2 * Math.PI * 60 * k) + hiss(n); });
+  assert.ok(kick.beats >= 13 && kick.beats <= 17, `beats ${kick.beats}`);
+  assert.ok(kick.bpm >= 108 && kick.bpm <= 132, `bpm ${kick.bpm}`);
+  assert.equal(run((t, n) => hiss(n)).beats, 0);
+  assert.ok(run((t) => 0.3 * Math.sin(2 * Math.PI * 80 * t)).beats <= 1); // a steady hum is not a beat
+});
