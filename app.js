@@ -2034,7 +2034,17 @@ function renderHomeMap() {
     box.style.gridArea = ROOM_AREA[room];
     box.dataset.room = room;
     box.appendChild(el('b', '', room));
-    for (const e of here.slice(-3).reverse()) box.appendChild(el('small', '', `${timeLabel(e.until || e.at)} ${(SOUND_TYPES[e.type] || { title: e.type }).title}`));
+    for (const e of here.slice(-3).reverse()) {
+      const def = SOUND_TYPES[e.type] || { title: e.type, icon: 'i-loud' };
+      const row = el('small', 'hm-ev');
+      const ic = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      ic.setAttribute('aria-hidden', 'true');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#' + def.icon);
+      ic.appendChild(use);
+      row.append(ic, el('span', '', `${timeLabel(e.until || e.at)} ${def.title}`));
+      box.appendChild(row);
+    }
     plan.appendChild(box);
   }
   const rooms = $('hmRooms');
