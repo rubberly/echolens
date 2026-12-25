@@ -235,6 +235,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent-text); height: 32p
 .show-inner.flipped { transform: rotate(180deg); }
 .show-text { font-size: clamp(30px, 8.5vw, 68px); font-weight: 700; line-height: 1.22; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
 .show-text[contenteditable="true"] { outline: 2px dashed var(--accent-text); outline-offset: 10px; }
+.show-quick { padding: 0 12px 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.show-quick button { flex: none; }
 .show-actions { display: flex; gap: 8px; padding: 12px 12px calc(12px + var(--safe-b)); flex-wrap: wrap; }
 .show-actions button { flex: 1; min-width: 110px; }
 

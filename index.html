@@ -312,6 +312,7 @@
     <p class="night-sub">If you don't answer an alert, it gets stronger: after 30 seconds the screen strobes and the buzz doesn't stop; after a minute it asks for help.</p>
     <p class="night-sub night-warn">Keep Sightline open with the screen on and the phone charging: if the phone locks or another app opens, night guard can't listen. It's an extra, not your smoke alarm.</p>
     <p class="night-sub night-warn" id="nightStrobe" hidden>No strobe smoke alarm yet? Please get one. Sightline can't wake you if the phone locks or the battery runs out.</p>
+    <p class="night-sub night-warn" id="nightPower" hidden role="status"></p>
     <p class="night-sub" id="nightWatch"></p>
     <p class="night-sub" id="nightMicNote" role="status"></p>
     <button class="secondary" id="nightStop">Stop night guard</button>
@@ -343,6 +344,25 @@
       <button class="primary grow" data-close>Back to captions</button>
     </div>
     <p class="hint">Made on this phone from the captions: the questions, plans and lines that matter most. Check anything important with the person. Class notes save the recap and every line as a page you can keep or print.</p>
+  </div>
+</dialog>
+
+<dialog id="feedbackDlg" class="sheet" aria-labelledby="fbTitle">
+  <div class="sheet-head"><h2 id="fbTitle">Send feedback</h2><button class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body">
+    <p class="lead-small">What's missing, what's confusing, or what went wrong? Every note helps make Sightline better.</p>
+    <div class="segmented" role="radiogroup" aria-label="What kind of feedback?">
+      <button type="button" role="radio" aria-checked="true" data-fb-kind="Problem">Something's wrong</button>
+      <button type="button" role="radio" aria-checked="false" data-fb-kind="Idea">An idea</button>
+    </div>
+    <label class="field"><span>Your feedback</span>
+      <textarea id="feedbackText" rows="5" maxlength="1500" placeholder="For example: the doorbell alert didn't go off."></textarea>
+    </label>
+    <div class="row">
+      <a class="primary grow lab-link" id="feedbackPost" href="https://github.com/rubberly/echolens/issues/new" target="_blank" rel="noopener">Post it on GitHub</a>
+      <button class="secondary grow" id="feedbackCopy">Copy</button>
+    </div>
+    <p class="hint" id="feedbackNote">GitHub posts are public and need a free GitHub account. Don't include your name, address or anything private. Or tap Copy and send it to the Sightline team another way.</p>
   </div>
 </dialog>
 
@@ -685,6 +705,7 @@
     <p class="hint">Sightline can miss sounds and get words wrong. Keep your smoke alarms, flashing doorbell and other alerts working too.</p>
     <div class="stack">
       <button class="secondary" data-install>Install Sightline on this device</button>
+      <button class="secondary" id="feedbackBtn">Send feedback</button>
       <button class="secondary" id="replayWelcome">Open the home page</button>
       <a class="secondary lab-link" href="pitch.html">Project page (for judges and visitors)</a>
       <a class="secondary lab-link" href="test.html">Field test: measure how well it works</a>
@@ -705,6 +726,7 @@
     <label class="field"><span>Your message</span>
       <textarea id="replyText" rows="3" placeholder="Type here"></textarea>
     </label>
+    <p class="label">Quick replies: one tap shows it big</p>
     <div id="phrases" class="chips small-chips"></div>
     <div class="row">
       <button class="primary grow" id="bigBtn">Show it big</button>
@@ -719,6 +741,7 @@
   <div id="showInner" class="show-inner">
     <p id="showText" class="show-text"></p>
   </div>
+  <div id="showQuick" class="chips small-chips show-quick" aria-label="Quick replies"></div>
   <div class="show-actions">
     <button class="secondary" id="flipBtn">Turn it around</button>
     <button class="secondary" id="editShowBtn">Edit</button>

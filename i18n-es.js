@@ -437,6 +437,21 @@ export const ES = {
   'Yes': 'Sí',
   'No': 'No',
   'Thank you!': '¡Gracias!',
+  'Please write it down.': 'Por favor, escríbelo.',
+  'One moment, please.': 'Un momento, por favor.',
+  'Quick replies: one tap shows it big': 'Respuestas rápidas: un toque y se ve en grande',
+  'Quick replies': 'Respuestas rápidas',
+  'Send feedback': 'Enviar comentarios',
+  "What's missing, what's confusing, or what went wrong? Every note helps make Sightline better.": '¿Qué falta, qué confunde o qué salió mal? Cada comentario ayuda a mejorar Sightline.',
+  'What kind of feedback?': '¿Qué tipo de comentario?',
+  "Something's wrong": 'Algo falla',
+  'An idea': 'Una idea',
+  'Your feedback': 'Tu comentario',
+  "For example: the doorbell alert didn't go off.": 'Por ejemplo: la alerta del timbre no sonó.',
+  'Post it on GitHub': 'Publicarlo en GitHub',
+  'Copy': 'Copiar',
+  'Copied': 'Copiado',
+  "GitHub posts are public and need a free GitHub account. Don't include your name, address or anything private. Or tap Copy and send it to the Sightline team another way.": 'Lo que se publica en GitHub es público y necesita una cuenta gratis de GitHub. No pongas tu nombre, tu dirección ni nada privado. O toca Copiar y envíalo al equipo de Sightline de otra forma.',
 
   // ---------- core.js: directions ----------
   'behind you': 'detrás de ti',
@@ -672,6 +687,8 @@ export const ES = {
 };
 // Strings built from parts: {0}, {1}... stand for numbers or names that change.
 export const ES_PATTERNS = [
+  ["The phone isn't charging and the battery is at {0}%. Plug it in, or night guard stops when it runs out.", 'El teléfono no se está cargando y la batería está al {0}%. Conéctalo, o la guardia nocturna se detendrá cuando se acabe.'],
+  ["The phone isn't charging (battery {0}%). Plug it in so night guard can listen all night.", 'El teléfono no se está cargando (batería al {0}%). Conéctalo para que la guardia nocturna escuche toda la noche.'],
   ['Listening and learning… {0} left.', 'Escuchando y aprendiendo… quedan {0}.'],
   ['Record the quiet room ({0} of {1})', 'Grabar la casa en silencio ({0} de {1})'],
   ['Using your home training: {0}.', 'Usando el entrenamiento de tu casa: {0}.'],

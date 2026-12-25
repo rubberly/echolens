@@ -1066,12 +1066,37 @@ async function askNotify() {
 }
 
 // ---------- night guard ----------
+// Night guard only works while the phone stays on, so it warns when the phone isn't charging
+// or the battery is low, and buzzes if it gets unplugged. (Chrome on Android and computers; iPhones don't say.)
+let nightBattery = null;
+function renderNightPower() {
+  const b = nightBattery, p = $('nightPower');
+  if (!b || !state.night || b.charging) { p.hidden = true; p.textContent = ''; return; }
+  const pct = Math.round(b.level * 100);
+  p.textContent = pct <= 20
+    ? `The phone isn't charging and the battery is at ${pct}%. Plug it in, or night guard stops when it runs out.`
+    : `The phone isn't charging (battery ${pct}%). Plug it in so night guard can listen all night.`;
+  p.hidden = false;
+}
+async function watchNightPower() {
+  if (!nightBattery && typeof navigator.getBattery === 'function') {
+    try { nightBattery = await navigator.getBattery(); } catch { nightBattery = null; }
+  }
+  if (!nightBattery) return;
+  nightBattery.onchargingchange = () => {
+    renderNightPower();
+    if (state.night && !nightBattery.charging) buzz([300, 150, 300]); // unplugged during the night
+  };
+  nightBattery.onlevelchange = renderNightPower;
+  renderNightPower();
+}
 let nightTimers = [], nightStartedMic = false, nightClock = 0;
 async function startNight() {
   close($('settings'));
   state.night = true;
   $('nightAlarm').hidden = true;
   $('nightIdle').hidden = false;
+  watchNightPower();
   $('nightStrobe').hidden = S.strobeAlarm === 'yes';
   document.body.classList.add('night-on');
   open($('night'));
@@ -1094,6 +1119,7 @@ async function startNight() {
 function stopNight() {
   nightAwake();
   state.night = false;
+  renderNightPower();
   clearInterval(nightClock);
   document.body.classList.remove('night-on');
   close($('night'));
@@ -1666,11 +1692,37 @@ for (const c of SHOW_CARDS) {
   b.addEventListener('click', () => { close($('reply')); openShow(c.text, true); });
   $('cards').appendChild(b);
 }
+// Quick replies: one tap shows the reply big; on the big screen, the same replies swap it in a tap.
 for (const p of QUICK_PHRASES) {
   const b = el('button', '', p);
-  b.addEventListener('click', () => { $('replyText').value = p; $('replyText').focus(); });
+  b.addEventListener('click', () => { close($('reply')); openShow(p, false); });
   $('phrases').appendChild(b);
+  const q = el('button', '', p);
+  q.addEventListener('click', () => { $('showText').textContent = p; $('showText').contentEditable = 'false'; $('editShowBtn').hidden = true; });
+  $('showQuick').appendChild(q);
 }
+// Feedback: written here, then posted as a public GitHub issue or copied to send another way.
+let feedbackKind = 'Problem';
+function feedbackBody() {
+  return `${$('feedbackText').value.trim()}\n\n---\nSightline web app, ${matchMedia('(pointer: coarse)').matches ? 'phone or tablet' : 'computer'}`;
+}
+function renderFeedback() {
+  const text = $('feedbackText').value.trim();
+  const title = `${feedbackKind}: ${text.split('\n')[0].slice(0, 70) || 'feedback'}`;
+  $('feedbackPost').href = `https://github.com/rubberly/echolens/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(feedbackBody())}`;
+  document.querySelectorAll('[data-fb-kind]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.fbKind === feedbackKind)));
+}
+document.querySelectorAll('[data-fb-kind]').forEach(b => b.addEventListener('click', () => { feedbackKind = b.dataset.fbKind; renderFeedback(); }));
+$('feedbackText').addEventListener('input', renderFeedback);
+$('feedbackBtn').addEventListener('click', () => { close($('settings')); renderFeedback(); open($('feedbackDlg')); });
+$('feedbackPost').addEventListener('click', (e) => { if (!$('feedbackText').value.trim()) { e.preventDefault(); $('feedbackText').focus(); } });
+$('feedbackCopy').addEventListener('click', async () => {
+  if (!$('feedbackText').value.trim()) { $('feedbackText').focus(); return; }
+  try { await navigator.clipboard.writeText(`${feedbackKind}\n${feedbackBody()}`); $('feedbackCopy').textContent = 'Copied'; }
+  catch { $('feedbackCopy').textContent = 'Couldn\'t copy'; }
+  setTimeout(() => { $('feedbackCopy').textContent = 'Copy'; }, 2000);
+});
+
 $('replyBtn').addEventListener('click', () => {
   $('speakNote').textContent = 'speechSynthesis' in window ? '' : 'This browser can\'t speak out loud. Use "Show it big".';
   open($('reply'));

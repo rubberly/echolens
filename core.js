@@ -511,6 +511,8 @@ export const QUICK_PHRASES = [
   'A bit slower, please.',
   'Please face me so I can see your lips.',
   'Could you type it on my phone?',
+  'Please write it down.',
+  'One moment, please.',
   'Yes',
   'No',
   'Thank you!',

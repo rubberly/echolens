@@ -426,12 +426,21 @@ async function openLab(page) {
   check('"Alerts on my watch" turns on and sends a sample notification', (await page.$eval('#optNotify', c => c.checked)) && (await page.evaluate(() => window.__echo.notified)) >= 1,
     String(await page.evaluate(() => window.__echo.notified)));
 
-  // night guard
+  // night guard: a fake battery that isn't charging
+  await page.evaluate(() => { window.__fakeBat = { charging: false, level: 0.15, onchargingchange: null, onlevelchange: null }; navigator.getBattery = async () => window.__fakeBat; });
   await page.click('#nightFromSettings');
   for (let i = 0; i < 30 && !(await page.evaluate(() => window.__echo.state.listening)); i++) await sleep(200);
   check('night guard opens full screen and listens with captions off', await page.$eval('#night', d => d.open) && await page.evaluate(() => window.__echo.state.listening && !window.__echo.state.recogWanted && window.__echo.state.night));
   await shot(page, '14-night');
   check('night guard reminds you to get a strobe smoke alarm if you have none', await visible(page, '#nightStrobe'));
+  const pw = await page.evaluate(async () => {
+    const p = document.querySelector('#nightPower'); const low = !p.hidden && /15%/.test(p.textContent);
+    window.__fakeBat.charging = true; window.__fakeBat.onchargingchange();
+    const plugged = p.hidden;
+    window.__fakeBat.charging = false; window.__fakeBat.onchargingchange();
+    return { low, plugged, back: !p.hidden };
+  });
+  check('night guard warns when the phone is not charging or low, and clears when plugged in', pw.low && pw.plugged && pw.back, JSON.stringify(pw));
   const ignored = await page.evaluate(() => { window.__echo.raiseAlert('dog'); return document.getElementById('nightAlarm').hidden; });
   check('night guard ignores sounds not worth waking for (a dog)', ignored);
   const before = await page.evaluate(() => window.__echo.notified);
@@ -475,6 +484,15 @@ async function openLab(page) {
   await sleep(300);
   check('settings opens', await page.$eval('#settings', d => d.open));
   await shot(page, '10-settings');
+  await page.$eval('#feedbackBtn', b => b.click());
+  await sleep(200);
+  await page.click('[data-fb-kind="Idea"]');
+  await page.type('#feedbackText', 'Add a bigger font');
+  const fb = await page.evaluate(() => ({ open: document.querySelector('#feedbackDlg').open, href: document.querySelector('#feedbackPost').href }));
+  check('feedback writes a GitHub issue link with the note in it', fb.open && fb.href.startsWith('https://github.com/rubberly/echolens/issues/new?title=Idea') && fb.href.includes(encodeURIComponent('Add a bigger font')), fb.href.slice(0, 120));
+  await page.click('#feedbackDlg [data-close]');
+  await page.click('#settingsBtn');
+  await sleep(300);
   await page.$eval('#sizeRange', el => { el.value = '44'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.click('[data-theme-pick="contrast"]');
   await page.$eval('#namesInput', el => { el.value = 'Maya'; el.dispatchEvent(new Event('change', { bubbles: true })); });
@@ -503,9 +521,16 @@ async function openLab(page) {
   // reply + show big
   await page.click('#replyBtn');
   await sleep(200);
-  await page.click('#phrases button:nth-child(1)');
-  check('quick phrase fills the reply box', (await page.$eval('#replyText', t => t.value)) === 'Could you say that again?');
   await shot(page, '13-reply');
+  await page.click('#phrases button:nth-child(1)');
+  await sleep(300);
+  check('a quick reply shows big in one tap', await page.$eval('#show', d => d.open) && (await text(page, '#showText')) === 'Could you say that again?');
+  await page.click('#showQuick button:nth-child(2)');
+  check('quick replies on the big screen swap the text', (await text(page, '#showText')) === 'A bit slower, please.');
+  await page.click('#show [data-close]');
+  await page.click('#replyBtn');
+  await sleep(200);
+  await page.type('#replyText', 'Could you say that again?');
   await page.click('#bigBtn');
   await sleep(300);
   check('"Show it big" opens a full-screen card', await page.$eval('#show', d => d.open) && (await text(page, '#showText')) === 'Could you say that again?');
