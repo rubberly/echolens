@@ -1241,7 +1241,9 @@ function nightAlarm(type, def, dw) {
       $('nightStage').textContent = help ? `Nobody has answered for a minute. Tap to text ${S.helpName || 'your help contact'}.` : 'Nobody has answered for a minute. Add a help contact in Settings so Sightline can offer to text them.';
       if (!state.nightAsked) { state.nightAsked = true; notifyWatch('Still not answered', `${def.title}: wake up and check`, 'urgent', [1500, 300, 1500], 'night-help'); }
     }
-    nightTimers.push(setTimeout(stage, st >= 2 ? 2500 : 5000));
+    // check again soon, and exactly when the next stage is due (30 s, then 1 min), so it gets stronger on time
+    const el = Date.now() - t0, due = el < 30000 ? 30000 - el : el < 60000 ? 60000 - el : Infinity;
+    nightTimers.push(setTimeout(stage, Math.min(st >= 2 ? 2500 : 5000, due + 30)));
   };
   state.nightAsked = false;
   stage();
