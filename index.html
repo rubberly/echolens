@@ -38,6 +38,7 @@
   <p id="status" class="status" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="statusText">Paused</span></p>
   <nav class="top-actions" aria-label="Menu">
     <button id="nightBtn" class="icon-btn" aria-label="Night guard"><svg aria-hidden="true"><use href="#i-moon"/></svg></button>
+    <button id="voiceViewBtn" class="icon-btn" aria-label="Voice view: see and feel how people talk"><svg aria-hidden="true"><use href="#i-wave"/></svg></button>
     <button id="lipBtn" class="icon-btn" aria-label="Lip-reading mode"><svg aria-hidden="true"><use href="#i-lips"/></svg></button>
     <button id="historyBtn" class="icon-btn" aria-label="Saved conversations"><svg aria-hidden="true"><use href="#i-history"/></svg></button>
     <button id="settingsBtn" class="icon-btn" aria-label="Settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
@@ -315,6 +316,32 @@
     <p class="night-sub small-print">Sung words come from the captions, so they can be wrong. Louder singing makes bigger words.</p>
     <p class="night-sub" id="musicNote"></p>
     <button class="secondary" id="musicStop">Stop</button>
+  </div>
+</dialog>
+
+<dialog id="voiceView" class="night vv" aria-labelledby="vvTitle">
+  <div class="vv-in">
+    <header class="vv-head">
+      <h2 id="vvTitle">Voice view</h2>
+      <p class="vv-who" id="vvWho" role="status">Waiting for someone to talk…</p>
+    </header>
+    <div class="vv-stage">
+      <div class="vv-orb" id="vvOrb" aria-hidden="true"><span class="vv-orb-ring"></span><span class="vv-orb-face" id="vvFace"></span></div>
+      <canvas id="vvCanvas" aria-label="A moving line of the voice: higher means a higher voice, thicker means louder, and each dot on top is a tap you feel" role="img"></canvas>
+    </div>
+    <p class="vv-words" id="vvWords" aria-live="polite"></p>
+    <ul class="vv-key" aria-label="How to read it">
+      <li><i class="k-color"></i>Color: who is talking</li>
+      <li><i class="k-up"></i>Up: higher voice</li>
+      <li><i class="k-thick"></i>Thick: louder</li>
+      <li><i class="k-glow"></i>Glow: voice humming</li>
+      <li><i class="k-tap"></i>Dot: a tap you feel</li>
+      <li><i class="k-ask"></i>Line rises at the end: a question</li>
+    </ul>
+    <div class="vv-actions">
+      <button class="secondary" id="vvFeel" aria-pressed="true">Feel it: on</button>
+      <button class="secondary" id="vvClose">Done</button>
+    </div>
   </div>
 </dialog>
 
@@ -862,6 +889,7 @@
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h1.5M6.5 8v8M10 5v14M13.5 9v6M17 6.5v11M20.5 12H21"/></symbol>
     <symbol id="i-lips" viewBox="0 0 24 24"><path d="M2.5 12c2.5-3.5 5-5 7-4.2.9.4 1.6.4 2.5 0s1.6-.4 2.5 0c2 .8 4.5.7 7 4.2-2.7 3.8-6 5.8-9.5 5.8S5.2 15.8 2.5 12z"/><path d="M2.5 12c3 1.3 6.3 1.8 9.5 1.8s6.5-.5 9.5-1.8"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
     <symbol id="i-history" viewBox="0 0 24 24"><path d="M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3 4v4h4"/></symbol>

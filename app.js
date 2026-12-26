@@ -2,7 +2,7 @@ import {
   mergeSettings, parseNames, findName, highlightParts, SoundAlerter, Tagger, UnclearWatch, LoudDetector,
   Transcript, SOUND_TYPES, speechScore, speechErrorMessage, QUICK_PHRASES, SHOW_CARDS, DEMO_SCRIPT,
   DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps, voicing, voiceBuzz,
-  BeatDetector, moodOf, paceOf, ROOMS, DEFAULT_ROOMS, SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise, parseModelFile,
+  BeatDetector, moodOf, paceOf, pitchShape, VOICE_TAP_MS, ROOMS, DEFAULT_ROOMS, SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise, parseModelFile,
   VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink,
   soundDirection, directionWords, DirectionTrack, NIGHT_SOUNDS, nightStage,
   recap, recapText, makeRoomCode, parseRoomCode, roomLineAction, sameSpeech, capitalize,
@@ -911,6 +911,7 @@ function feelVoice(rms, samples, rate) {
   if (voiceModel && style === 'voice' && samples) return feelVoiceTrained(rms, samples, rate, now);
   const talking = voiceTalking(now) && !state.speaking;
   const tap = voice.push(rms, talking);
+  if (state.voiceView) vvFeed(rms, samples, rate, tap, talking);
   const free = now > state.alertBuzzUntil; // alerts' own buzz always wins
   if (tap) {
     if (style === 'taps' && free) buzz(tap.ms);
@@ -938,7 +939,8 @@ function feelVoice(rms, samples, rate) {
 // the voice itself decides the rhythm (each syllable, ~40 ms at a time).
 function feelVoiceTrained(rms, samples, rate, now) {
   const talk = state.mlTalk && !state.speaking;
-  voice.push(rms, talk);
+  const tap = voice.push(rms, talk);
+  if (state.voiceView) vvFeed(rms, samples, rate, tap, talk);
   const free = now > state.alertBuzzUntil;
   const ratio = rms / voice.base;
   const v = talk && rms > Math.max(voice.floor * 2, 0.008) ? voicing(samples, rate) : null;
@@ -1054,7 +1056,7 @@ async function startListening() {
     state.recogWanted = true;
     startRecognition();
   }
-  if (state.asrOn || S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone || S.voices || state.lipMode || state.night) await startAudio(stream);
+  if (state.asrOn || S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone || S.voices || state.lipMode || state.night || state.voiceView) await startAudio(stream);
   else stream.getTracks().forEach(t => t.stop());
   keepAwake();
   setStatus();
@@ -1148,6 +1150,192 @@ function musicEnded() {
 $('musicFromSettings').addEventListener('click', startMusic);
 $('musicStop').addEventListener('click', () => close($('music')));
 $('music').addEventListener('close', musicEnded);
+
+// ---------- Voice view: talking turned into colors, shapes and taps ----------
+// Color = who is talking, height = how high the voice is, thickness = how loud, glow = the voice
+// humming (vowels, m, n...), a dot on top = each tap the phone buzzes, and a line that rises at the
+// end of a phrase = probably a question. The words below take the speaker's color and grow when loud.
+const VV_COLORS = { A: '#8fc8ff', B: '#ffab3d', C: '#c9a6ff', D: '#7ee0b0' };
+const VV_NONE = '#f5c518', VV_SPAN = 6000;
+const VV_LABELS = uiLang() === 'es' ? ['toques que sientes', 'voz más aguda', 'voz más grave'] : ['taps you feel', 'higher voice', 'lower voice'];
+const vv = { pts: [], raf: 0, feel: true, words: '', phrase: [], marks: [], lvl: 0, hum: false, who: '' };
+function vvColor(id) { return VV_COLORS[id] || VV_NONE; }
+function vvLastLine() { return [...transcript.lines].reverse().find(l => !l.tag && !l.you && l.text); }
+function vvWhoNow() { const l = vvLastLine(); return (l && l.voice) || ''; }
+function vvPoint(p) {
+  const now = p.t;
+  vv.pts.push(p);
+  while (vv.pts.length && now - vv.pts[0].t > VV_SPAN + 500) vv.pts.shift();
+  // a phrase: voiced points close together. When it ends, mark whether it went up (a question?)
+  if (p.hz) vv.phrase.push({ t: p.t, hz: p.hz, who: p.who });
+  else if (vv.phrase.length && now - vv.phrase[vv.phrase.length - 1].t > 350) {
+    const sh = pitchShape(vv.phrase);
+    if (sh && sh.shape === 'rising') { const e = vv.phrase[vv.phrase.length - 1]; vv.marks.push({ t: e.t, hz: e.hz, who: e.who, kind: '?' }); }
+    vv.phrase = [];
+  }
+  if (p.tap) { const o = $('vvOrb'); o.classList.remove('tap'); void o.offsetWidth; o.classList.add('tap'); }
+}
+function vvFeed(rms, samples, rate, tap, talking) {
+  const loud = talking && rms > Math.max(voice.floor * 2, 0.008);
+  const v = loud && samples ? voicing(samples, rate) : null;
+  const lvl = talking ? Math.min(1, rms / Math.max(voice.base * 2.2, 0.02)) : 0;
+  vvPoint({ t: performance.now(), lvl, hz: v && v.voiced ? v.pitch : 0, tap: tap ? tap.level : '', who: vvWhoNow() });
+  // feel it too: a tap per syllable, unless "Feel how people talk" is already buzzing
+  if (tap && vv.feel && S.vibrate && !feelStyle() && Date.now() > state.alertBuzzUntil) buzz(tap.ms);
+}
+function vvWordsShow() {
+  const l = vvLastLine();
+  const text = (transcript.interim || (l && l.text) || '').trim();
+  const who = transcript.interim ? vvWhoNow() : (l && l.voice) || '';
+  const key = who + '|' + text;
+  if (key === vv.words) return;
+  vv.words = key;
+  const box = $('vvWords');
+  box.textContent = '';
+  if (!text) return;
+  box.style.setProperty('--vv-c', vvColor(who));
+  if (who) box.append(el('span', 'vv-name', voiceLabel(who)));
+  const words = text.split(/\s+/).slice(-12);
+  const L = levelRing.length;
+  words.forEach((w, i) => {
+    const lv = L ? levelRing[Math.floor(i * L / words.length)] : 0.05;
+    const s = el('span', 'vv-word', w);
+    s.style.fontSize = Math.round(clamp(18 + Math.sqrt(lv) * 60, 18, 44)) + 'px';
+    s.style.animationDelay = (i * 60) + 'ms';
+    box.append(s);
+  });
+  const tone = l && !transcript.interim ? l.tone : '';
+  const mood = l && !transcript.interim && S.moods ? l.mood : '';
+  const asks = /\?\s*$/.test(text);
+  for (const [on, cls, label] of [[asks, 'ask', '↗ asking'], [tone === 'loud', 'loud', 'LOUD'], [tone === 'quiet', 'quiet', 'quiet'], [!!mood, 'mood', mood && MOODS[mood] ? MOODS[mood].join(' ') : '']]) {
+    if (on) box.append(el('span', 'vv-chip ' + cls, label));
+  }
+  $('vvFace').textContent = mood && MOODS[mood] ? MOODS[mood][0] : '';
+  $('vvWho').textContent = who ? `${voiceLabel(who)} is talking` : 'Someone is talking';
+}
+function vvDraw() {
+  if (!state.voiceView) return;
+  vv.raf = requestAnimationFrame(vvDraw);
+  const c = $('vvCanvas');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = c.clientWidth, h = c.clientHeight;
+  if (!w || !h) return;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const now = performance.now(), pts = vv.pts;
+  const lane = 30, top = lane + 16, bot = h - 18;
+  const X = t => w - 8 - (now - t) / VV_SPAN * (w - 16);
+  const Y = hz => bot - Math.log2(clamp(hz, 75, 400) / 75) / Math.log2(400 / 75) * (bot - top);
+  // guides
+  g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 1;
+  for (const hz of [100, 180, 300]) { g.beginPath(); g.moveTo(0, Y(hz)); g.lineTo(w, Y(hz)); g.stroke(); }
+  g.beginPath(); g.setLineDash([2, 5]); g.moveTo(0, lane); g.lineTo(w, lane); g.stroke(); g.setLineDash([]);
+  g.fillStyle = 'rgba(255,255,255,.5)'; g.font = '600 12px system-ui, sans-serif';
+  g.fillText(VV_LABELS[0], 8, 12);
+  g.fillText(VV_LABELS[1], 8, top + 12);
+  g.fillText(VV_LABELS[2], 8, bot - 6);
+  // the voice: a glowing ribbon while it hums, sparks for hissy sounds (s, sh, t)
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  let smooth = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const x = X(b.t); if (x < -20) continue;
+    const fade = clamp(1 - (now - b.t) / VV_SPAN, 0, 1);
+    const col = vvColor(b.who);
+    if (a.hz && b.hz && b.t - a.t < 250) {
+      smooth = smooth ? smooth * 0.6 + b.hz * 0.4 : b.hz;
+      g.globalAlpha = 0.25 + 0.75 * fade;
+      g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 8 + b.lvl * 16;
+      g.lineWidth = 3 + b.lvl * 22;
+      g.beginPath(); g.moveTo(X(a.t), Y(a.sm || a.hz)); g.lineTo(x, Y(smooth)); g.stroke();
+      b.sm = smooth;
+    } else {
+      smooth = 0;
+      if (b.lvl > 0.12 && !b.hz) {
+        g.shadowBlur = 0; g.globalAlpha = 0.5 * fade; g.fillStyle = col;
+        for (let k = 0; k < 2; k++) { g.beginPath(); g.arc(x + (k * 3), bot - 8 - ((i * 7 + k * 11) % 22), 1.2 + b.lvl * 2.5, 0, 6.3); g.fill(); }
+      }
+    }
+  }
+  g.shadowBlur = 0;
+  // taps: one dot per buzz, bigger for louder
+  for (const p of pts) {
+    if (!p.tap) continue;
+    const x = X(p.t), age = now - p.t, col = vvColor(p.who);
+    const r = p.tap === 'loud' ? 10 : p.tap === 'quiet' ? 4.5 : 7;
+    g.globalAlpha = 0.35 + 0.65 * clamp(1 - age / VV_SPAN, 0, 1);
+    g.fillStyle = col; g.beginPath(); g.arc(x, lane / 2 + 2, r, 0, 6.3); g.fill();
+    if (age < 500) { g.globalAlpha = 1 - age / 500; g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.arc(x, lane / 2 + 2, r + age / 25, 0, 6.3); g.stroke(); }
+  }
+  // questions: the voice went up at the end
+  vv.marks = vv.marks.filter(m => now - m.t < VV_SPAN);
+  for (const m of vv.marks) {
+    const x = X(m.t), y = Y(m.hz) - 26;
+    g.globalAlpha = 1; g.fillStyle = vvColor(m.who);
+    g.beginPath(); g.arc(x, y, 13, 0, 6.3); g.fill();
+    g.fillStyle = '#000'; g.font = '800 17px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('?', x, y + 1); g.textAlign = 'start'; g.textBaseline = 'alphabetic';
+  }
+  g.globalAlpha = 1;
+  // the orb: color of who's talking, grows with loudness, glows while the voice hums
+  const last = pts[pts.length - 1];
+  const live = last && now - last.t < 300 ? last : null;
+  vv.lvl = vv.lvl * 0.8 + (live ? live.lvl : 0) * 0.2;
+  const o = $('vvOrb');
+  o.style.setProperty('--vv-c', vvColor(live ? live.who : vvWhoNow()));
+  o.style.setProperty('--vv-s', (0.75 + vv.lvl * 0.7).toFixed(3));
+  o.classList.toggle('hum', !!(live && live.hz));
+  if (now - (vv.wordsAt || 0) > 200) { vv.wordsAt = now; vvWordsShow(); }
+}
+async function openVoiceView() {
+  vv.pts = []; vv.marks = []; vv.phrase = []; vv.words = '';
+  $('vvWords').textContent = ''; $('vvFace').textContent = '';
+  $('vvWho').textContent = state.demo ? 'Demo: two made-up voices' : 'Waiting for someone to talk…';
+  state.voiceView = true;
+  open($('voiceView'));
+  cancelAnimationFrame(vv.raf); vvDraw();
+  vv.started = !state.demo && !state.listening;
+  if (vv.started) await startListening();
+  else if (!state.demo && !state.audio) getMic().then(startAudio).catch(() => {});
+}
+function closeVoiceView() { close($('voiceView')); }
+$('voiceView').addEventListener('close', () => {
+  state.voiceView = false; cancelAnimationFrame(vv.raf); clearInterval(state.demoVoice);
+  if (vv.started && state.listening) stopListening(); // it was only on for Voice view
+  vv.started = false;
+});
+$('voiceViewBtn').addEventListener('click', openVoiceView);
+$('vvClose').addEventListener('click', closeVoiceView);
+$('vvFeel').addEventListener('click', () => {
+  vv.feel = !vv.feel;
+  $('vvFeel').setAttribute('aria-pressed', String(vv.feel));
+  $('vvFeel').textContent = vv.feel ? 'Feel it: on' : 'Feel it: off';
+  if (!vv.feel && canVibrate) navigator.vibrate(0);
+});
+// the demo's made-up voices: a question that rises at the end, then a loud happy answer
+function demoVoices() {
+  const SYL = [
+    ['B', 150, 145, 180, .5], ['B', 160, 150, 160, .5], ['B', 140, 150, 140, .45], ['B', 155, 160, 200, .5], ['B', 165, 180, 180, .55], ['B', 200, 260, 320, .6], ['', 0, 0, 450, 0],
+    ['A', 230, 290, 260, .95], ['', 0, 0, 120, 0], ['A', 240, 220, 150, .8], ['A', 210, 200, 170, .75], ['A', 230, 210, 160, .8], ['A', 200, 180, 260, .7], ['', 0, 0, 500, 0],
+  ];
+  let i = 0, t0 = performance.now(), steps = [];
+  let at = 0;
+  for (const [who, h1, h2, ms, lvl] of SYL) { steps.push({ who, h1, h2, ms, lvl, at }); at += ms + (who ? 70 : 0); }
+  const total = at;
+  clearInterval(state.demoVoice);
+  state.demoVoice = setInterval(() => {
+    const now = performance.now(), e = (now - t0) % total;
+    const s = steps.find(x => e >= x.at && e < x.at + x.ms + (x.who ? 70 : 0)) || steps[steps.length - 1];
+    const k = (e - s.at) / s.ms;
+    const voiced = s.who && k <= 1;
+    const tap = voiced && k < 0.25 && (!vv.lastSyl || vv.lastSyl !== s) ? (s.lvl > .9 ? 'loud' : s.lvl < .4 ? 'quiet' : 'normal') : '';
+    if (tap) { vv.lastSyl = s; if (vv.feel && S.vibrate) buzz(VOICE_TAP_MS[tap] || 40); }
+    vvPoint({ t: now, lvl: voiced ? s.lvl * (0.75 + 0.25 * Math.sin(k * Math.PI)) : 0, hz: voiced ? s.h1 + (s.h2 - s.h1) * k : 0, tap, who: s.who || (steps.find(x => x.who && x.at > s.at) || {}).who || '' });
+    i++;
+  }, 40);
+}
 
 // ---------- night guard ----------
 // Night guard only works while the phone stays on, so it warns when the phone isn't charging
@@ -1440,13 +1628,15 @@ function demoAct(act) {
     state.demoTimers.push(setTimeout(() => flowLyrics(DEMO_LYRICS[0]), 1200), setTimeout(() => flowLyrics(DEMO_LYRICS[1]), 3400));
   }
   if (act === 'closeMusic') { clearInterval(state.demoBeat); close($('music')); }
+  if (act === 'voiceView') { openVoiceView(); demoVoices(); }
+  if (act === 'closeVoiceView') closeVoiceView();
 }
 
 function stopDemo(finished) {
   state.demoTimers.forEach(clearTimeout);
   state.demoTimers = [];
-  clearInterval(state.demoBeat);
-  if (state.demo) for (const id of ['show', 'recapDlg', 'homeMap', 'music']) close($(id));
+  clearInterval(state.demoBeat); clearInterval(state.demoVoice);
+  if (state.demo) for (const id of ['show', 'recapDlg', 'homeMap', 'music', 'voiceView']) close($(id));
   if (state.demo && !$('alert').hidden && $('alert').classList.contains('urgent')) $('alertClose').click();
   const was = state.demo;
   state.demo = false;
@@ -2451,7 +2641,7 @@ renderLink();
 renderHearing(); renderStrobe();
 
 window.__echo = {
-  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
+  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, vv, openVoiceView, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
   asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

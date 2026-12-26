@@ -315,14 +315,27 @@ async function openLab(page) {
   const dm = await page.evaluate(() => ({ open: document.querySelector('#homeMap').open, door: document.querySelector('#hmPlan [data-room="Front door"]').className, hall: document.querySelector('#hmPlan [data-room="Hallway"]').className }));
   check('demo opens the home map with the door and the alarm lit up', dm.open && /hot/.test(dm.door) && /hot/.test(dm.hall), JSON.stringify(dm));
   await shot(page, '08c-demo-map');
-  await until(38800);
+  await until(37600);
   const dmu = await page.evaluate(() => ({ open: document.querySelector('#music').open, bpm: document.querySelector('#musicBpm').textContent, words: document.querySelectorAll('#musicLyrics span').length }));
   check('demo shows Feel the music with the beat and flowing words', dmu.open && /beats a minute/.test(dmu.bpm) && dmu.words >= 5, JSON.stringify(dmu));
   check('the Stop button stays on screen under the lyrics', await page.$eval('#musicStop', b => b.getBoundingClientRect().bottom <= innerHeight));
   await shot(page, '08d-demo-music');
   await until(41500);
-  check('demo closes the music screen and mentions the rest', !(await page.$eval('#music', d => d.open)) && /7 of 7/.test(await text(page, '#noticeText')));
-  await until(46500);
+  check('demo closes the music screen and opens Voice view', !(await page.$eval('#music', d => d.open)) && /7 of 7/.test(await text(page, '#noticeText')) && await page.$eval('#voiceView', d => d.open));
+  await until(43200);
+  const vvs = await page.evaluate(() => {
+    const c = document.querySelector('#vvCanvas'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data;
+    let lit = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 40) lit++;
+    const e = window.__echo.vv;
+    return { lit, taps: e.pts.filter(p => p.tap).length, voiced: e.pts.filter(p => p.hz).length, who: new Set(e.pts.map(p => p.who).filter(Boolean)).size,
+      question: e.marks.some(m => m.kind === '?'), words: document.querySelector('#vvWords').textContent, orb: getComputedStyle(document.querySelector('#vvOrb')).getPropertyValue('--vv-c').trim() };
+  });
+  check('Voice view draws the voice: colored line, taps and two speakers', vvs.lit > 400 && vvs.taps >= 5 && vvs.voiced >= 20 && vvs.who === 2, JSON.stringify({ ...vvs, words: undefined }));
+  check('Voice view marks a question where the voice went up', vvs.question);
+  check('Voice view shows the words in the speaker\'s color, marked LOUD', /miss/.test(vvs.words) && /LOUD/.test(vvs.words) && /^#/.test(vvs.orb), vvs.words + ' ' + vvs.orb);
+  check('Voice view fits on the phone screen', await page.$eval('#vvClose', b => b.getBoundingClientRect().bottom <= innerHeight + 1) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await shot(page, '08e-demo-voice-view');
+  await until(47200);
   check('demo ends with an invitation to start', /demo/.test(await text(page, '#noticeText')) && await visible(page, '#noticeAction'));
   check('demo did not save "Alex" as your name', (await page.evaluate(() => JSON.stringify(window.__echo.S.names))) === '[]');
   check('demo never turned on the microphone', await page.evaluate(() => window.__echo.state.audio === null && !window.__echo.state.listening));
@@ -584,6 +597,20 @@ async function openLab(page) {
   await page.click('#musicStop');
   await sleep(200);
   check('stopping the music screen turns it off', !(await page.evaluate(() => window.__echo.state.music)));
+  // Voice view: the top-bar button opens it with the microphone on; a made-up rising voice gets a "?"
+  await page.click('#voiceViewBtn');
+  await sleep(1500);
+  const vl = await page.evaluate(() => {
+    const e = window.__echo;
+    return { open: document.querySelector('#voiceView').open, on: e.state.voiceView, mic: !!e.state.audio };
+  });
+  check('Voice view opens from the top bar and listens', vl.open && vl.on && vl.mic, JSON.stringify(vl));
+  await page.click('#vvFeel');
+  check('Voice view can turn its taps off', (await text(page, '#vvFeel')) === 'Feel it: off');
+  await page.click('#vvFeel');
+  await page.click('#vvClose');
+  await sleep(200);
+  check('Done closes Voice view', !(await page.$eval('#voiceView', d => d.open)) && !(await page.evaluate(() => window.__echo.state.voiceView)));
   // home map: a doorbell a minute ago lights up the front door
   await page.evaluate(() => { localStorage.setItem('echolens.soundLog', JSON.stringify([{ type: 'doorbell', at: Date.now() - 60000 }, { type: 'water', at: Date.now() - 5 * 3600e3 }])); window.__echo.renderHomeMap(); });
   const map = await page.evaluate(() => { const r = n => document.querySelector(`#hmPlan [data-room="${n}"]`); return { door: r('Front door').className, doorText: r('Front door').textContent, kitchen: r('Kitchen').className, bath: r('Bathroom').className }; });

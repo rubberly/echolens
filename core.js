@@ -613,9 +613,14 @@ export const DEMO_SCRIPT = [
   { at: 33400, act: 'closeMap' },
   { at: 33800, note: '6 of 7 · Feel the music: taps with the beat, words grow with the singing' },
   { at: 34000, act: 'music' },
-  { at: 40000, act: 'closeMusic' },
-  { at: 40300, note: '7 of 7 · Also in Settings: night guard with a wake-up alarm, lip-reading, face to face, and linked phones' },
-  { at: 45000, end: true },
+  { at: 38600, act: 'closeMusic' },
+  { at: 38800, note: '7 of 7 · Voice view: talking turned into colors you see and taps you feel' },
+  { at: 39000, act: 'voiceView' },
+  { at: 39600, final: 'Are you coming to the game tonight?', confidence: 0.92, voice: 'B' },
+  { at: 41500, final: 'Yes! I would not miss it!', confidence: 0.9, tone: 'loud', voice: 'A' },
+  { at: 44000, act: 'closeVoiceView' },
+  { at: 44200, note: '· Also in Settings: night guard with a wake-up alarm, lip-reading, face to face, and linked phones' },
+  { at: 46000, end: true },
 ];
 
 // ---------- training the lip-reading buzz (machine learning) ----------

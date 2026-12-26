@@ -425,7 +425,9 @@ dialog.night[data-stage="2"] .night-alarm, dialog.night[data-stage="3"] .night-a
 
 /* five things in the top bar: on narrow phones the logo stays and the word "echolens" goes */
 @media (max-width: 440px) { .topbar .wordmark { display: none; } }
-@media (max-width: 340px) { .top-actions .icon-btn { width: 40px; } }
+@media (max-width: 420px) { .topbar { gap: 6px; padding-left: 10px; padding-right: 6px; } .top-actions .icon-btn { width: 40px; } }
+@media (max-width: 420px) { .status { min-width: 0; } #statusText { overflow: hidden; text-overflow: ellipsis; } }
+@media (max-width: 345px) { #statusText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } .status .dot { width: 12px; height: 12px; } }
 
 /* speech practice */
 .speak-tabs { margin: 12px 0 4px; }
@@ -1227,3 +1229,41 @@ body.demo-on main, body.demo-on .controls, body.demo-on .topbar { cursor: defaul
 .install-done { font-weight: 700; color: var(--text); border-left: 4px solid var(--accent, #f5c518); padding: 8px 12px; }
 #installNow { width: 100%; margin: 4px 0 8px; }
 @media (max-width: 560px) { .home-install { display: none; } }
+
+/* Voice view: talking as colors, shapes and taps */
+.vv-in { min-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: calc(14px + var(--safe-t)) 16px 18px; color: #d8d2c4; max-width: 720px; margin: 0 auto; box-sizing: border-box; }
+.vv-head { display: flex; flex-direction: column; gap: 2px; padding-right: 130px; }
+.vv-head h2 { margin: 0; font-size: 22px; color: #f2eee5; }
+.vv-who { margin: 0; font-size: 15px; color: #bdb7aa; }
+.vv-stage { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; background: radial-gradient(120% 140% at 0% 50%, #17161a 0, #0b0b0c 70%); border: 1px solid #26252a; border-radius: 16px; padding: 10px; }
+.vv-orb { --vv-c: #f5c518; --vv-s: .75; position: relative; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #fff8 0, var(--vv-c) 30%, color-mix(in srgb, var(--vv-c) 45%, #000) 100%); transform: scale(var(--vv-s)); transition: transform .08s linear, background .3s; box-shadow: 0 0 0 0 transparent; }
+.vv-orb.hum { box-shadow: 0 0 26px 6px color-mix(in srgb, var(--vv-c) 55%, transparent); animation: vvHum .18s ease-in-out infinite alternate; }
+.vv-orb-ring { position: absolute; inset: -6px; border-radius: 50%; border: 3px solid var(--vv-c); opacity: 0; }
+.vv-orb.tap .vv-orb-ring { animation: vvTap .45s ease-out; }
+.vv-orb-face { font-size: 34px; line-height: 1; filter: drop-shadow(0 1px 2px #0008); }
+#vvCanvas { width: 100%; height: min(42vh, 280px); display: block; }
+.vv-words { --vv-c: #f5c518; margin: 0; min-height: 96px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 9px; font-weight: 700; line-height: 1.15; color: var(--vv-c); text-shadow: 0 0 14px color-mix(in srgb, var(--vv-c) 35%, transparent); }
+.vv-name { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #000; background: var(--vv-c); border-radius: 999px; padding: 3px 9px; align-self: center; text-shadow: none; }
+.vv-word { display: inline-block; animation: vvWord .35s ease-out both; }
+.vv-chip { align-self: center; font-size: 14px; font-weight: 800; border-radius: 999px; padding: 4px 10px; border: 2px solid currentColor; text-shadow: none; }
+.vv-chip.ask { color: #f2eee5; }
+.vv-chip.loud { color: #ff8a7a; }
+.vv-chip.quiet { color: #bdb7aa; border-style: dashed; }
+.vv-chip.mood { color: #f2eee5; border-color: #5a574f; }
+.vv-key { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 12px; font-size: 13px; color: #bdb7aa; }
+.vv-key li { display: flex; align-items: center; gap: 8px; }
+.vv-key i { flex: none; width: 26px; height: 14px; border-radius: 7px; }
+.vv-key .k-color { background: linear-gradient(90deg, #8fc8ff 0 50%, #ffab3d 50%); }
+.vv-key .k-up { background: linear-gradient(to top right, transparent 45%, #f2eee5 46% 56%, transparent 57%); }
+.vv-key .k-thick { background: linear-gradient(transparent 20%, #f5c518 20% 80%, transparent 80%); }
+.vv-key .k-glow { background: #8fc8ff; box-shadow: 0 0 10px 2px #8fc8ffaa; height: 6px; }
+.vv-key .k-tap { width: 14px; background: #f5c518; }
+.vv-key .k-ask { background: #f2eee5; width: 18px; height: 18px; border-radius: 50%; mask: none; position: relative; }
+.vv-key .k-ask::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; color: #000; font: 800 13px/1 system-ui, sans-serif; font-style: normal; }
+.vv-actions { display: flex; gap: 10px; justify-content: center; margin-top: auto; }
+@keyframes vvHum { from { transform: scale(var(--vv-s)); } to { transform: scale(calc(var(--vv-s) * 1.04)); } }
+@keyframes vvTap { from { opacity: .9; transform: scale(.9); } to { opacity: 0; transform: scale(1.5); } }
+@keyframes vvWord { from { opacity: 0; transform: translateY(8px) scale(.9); } to { opacity: 1; transform: none; } }
+@media (max-width: 420px) { .vv-stage { grid-template-columns: 1fr; justify-items: center; } .vv-orb { width: 70px; height: 70px; } #vvCanvas { height: min(34vh, 230px); } }
+@media (prefers-reduced-motion: reduce) { .vv-orb, .vv-orb.hum, .vv-word { animation: none; transition: none; } .vv-orb.tap .vv-orb-ring { animation: none; } }
+body.demo-on #vvFeel, body.demo-on #vvClose { visibility: hidden; }
