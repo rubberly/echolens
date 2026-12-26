@@ -1072,9 +1072,16 @@ body.in-app .lab-link[href="./"] { display: none; }
 .night-warn { border: 1px solid currentColor; padding: 8px 10px; }
 .night-field span { color: #bdb7aa; }
 .night-field input { background: #0d0c0b; color: #e8e2d4; border: 1px solid #35332d; border-radius: 8px; min-height: 48px; font-size: 20px; padding: 0 12px; color-scheme: dark; }
-.music-in { text-align: center; justify-items: center; padding: 24px 18px calc(16px + var(--safe-b, 0px)); gap: 10px; }
+.music-in { text-align: center; justify-items: center; padding: 64px 18px calc(16px + var(--safe-b, 0px)); gap: 10px; }
 .music-in .secondary { margin-top: 4px; }
 .music-pulse { width: min(42vw, 30vh, 190px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #f5c518 0 45%, #b8860b 70%, transparent 71%); opacity: .5; margin: 6px 0; }
+/* demo: watch only, with one way out */
+.demo-exit { position: fixed; inset: 10px 10px auto auto; margin: 0; z-index: 200; border: 2px solid #f5c518; background: #141311; color: #f5c518; border-radius: 999px; padding: 10px 16px; min-height: 44px; font: inherit; font-weight: 700; font-size: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.45); }
+.demo-exit[hidden] { display: none; }
+.demo-exit:popover-open { display: block; }
+body.demo-on #noticeClose { display: none; }
+body.demo-on #musicStop, body.demo-on .show-actions, body.demo-on #showQuick { visibility: hidden; }
+body.demo-on main, body.demo-on .controls, body.demo-on .topbar { cursor: default; }
 .lyrics { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%); mask-image: linear-gradient(to bottom, transparent, #000 40%); min-height: 110px; max-height: 140px; align-content: flex-end; width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 10px; color: #f5c518; font-weight: 700; line-height: 1.1; overflow: hidden; }
 .lyrics span { text-shadow: 0 0 18px rgba(245,197,24,.35); display: inline-block; animation: sing 2.6s ease-out both; }
 @keyframes sing { 0% { opacity: 0; transform: translateY(26px) scale(.7); } 18% { opacity: 1; transform: none; } 100% { opacity: .35; transform: translateY(-8px) scale(.92); } }

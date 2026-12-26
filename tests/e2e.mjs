@@ -283,6 +283,12 @@ async function openLab(page) {
   check('demo doorbell alert shows', /door/i.test(await text(page, '#alertTitle')));
   check('demo banner says which part of the tour it is', /2 of 7/.test(await text(page, '#noticeText')), await text(page, '#noticeText'));
   await shot(page, '08-demo-doorbell');
+  check('the demo shows a "Back to home" button', await visible(page, '#demoHome'));
+  await page.click('#mainBtn');
+  await page.click('#replyBtn');
+  await sleep(200);
+  const locked = await page.evaluate(() => ({ demo: window.__echo.state.demo, listening: window.__echo.state.listening, reply: document.querySelector('#reply').open }));
+  check('during the demo, taps do nothing (watch only)', locked.demo && !locked.listening && !locked.reply, JSON.stringify(locked));
   await until(11400);
   check('demo name alert uses "Alex" when no name is set', /Alex/.test(await text(page, '#alertTitle')), await text(page, '#alertTitle'));
   await until(14600);
@@ -321,6 +327,13 @@ async function openLab(page) {
   check('demo did not save "Alex" as your name', (await page.evaluate(() => JSON.stringify(window.__echo.S.names))) === '[]');
   check('demo never turned on the microphone', await page.evaluate(() => window.__echo.state.audio === null && !window.__echo.state.listening));
   await shot(page, '09-demo-end');
+  check('after the demo, "Back to home" goes away and taps work again', !(await visible(page, '#demoHome')));
+  await page.evaluate(() => window.__echo.startDemo());
+  await sleep(1500);
+  await page.click('#demoHome');
+  await sleep(400);
+  const home = await page.evaluate(() => ({ demo: window.__echo.state.demo, welcome: document.querySelector('#welcome').open, atHome: document.querySelector('#welcome').classList.contains('at-home') }));
+  check('"Back to home" stops the demo and opens the home page', !home.demo && home.welcome && home.atHome, JSON.stringify(home));
   check('no JavaScript errors (demo)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }

@@ -1361,10 +1361,32 @@ $('awayShow').addEventListener('click', () => {
 window.addEventListener('pagehide', () => { if (state.listening) saveSession(); });
 
 // ---------- demo ----------
+// While the demo plays it is watch-only: taps and keys do nothing, except "Back to home".
+function demoExitShow(on) {
+  const b = $('demoHome');
+  document.body.classList.toggle('demo-on', on);
+  b.hidden = !on;
+  try { if (b.showPopover) { if (b.matches(':popover-open')) b.hidePopover(); if (on) b.showPopover(); } } catch { /* no popover support: it stays a fixed button */ }
+}
+for (const type of ['click', 'pointerdown', 'mousedown', 'touchstart', 'keydown', 'submit', 'input', 'change', 'contextmenu']) {
+  window.addEventListener(type, (e) => {
+    if (!state.demo || !e.isTrusted) return; // the demo's own clicks still work
+    if (e.target && e.target.closest && e.target.closest('#demoHome')) return;
+    if (type === 'keydown' && (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') && document.activeElement === $('demoHome')) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+  }, { capture: true, passive: false });
+}
+$('demoHome').addEventListener('click', () => {
+  stopDemo(false);
+  showStep(0); open($('welcome'));
+  document.querySelector('#welcome .steps').scrollTop = 0;
+});
+
 function startDemo() {
   if (state.listening) stopListening();
   stopDemo(false);
   state.demo = true;
+  demoExitShow(true);
   forgetVoices();
   const name = activeNames()[0] || 'Alex';
   notice('Demo: the microphone is off. Watch the captions and alerts.', { tone: 'info', sticky: true });
@@ -1424,6 +1446,7 @@ function stopDemo(finished) {
   if (state.demo && !$('alert').hidden && $('alert').classList.contains('urgent')) $('alertClose').click();
   const was = state.demo;
   state.demo = false;
+  demoExitShow(false);
   alerter.lastFired = {};
   if (was) {
     $('interim').textContent = '';
@@ -1434,9 +1457,10 @@ function stopDemo(finished) {
 }
 
 // ---------- dialogs ----------
-function open(d) { if (!d.open) d.showModal(); }
+function open(d) { if (!d.open) d.showModal(); if (state.demo) demoExitShow(true); } // keep the demo's way out on top
 function close(d) { if (d.open) d.close(); }
 document.querySelectorAll('dialog').forEach(d => {
+  d.addEventListener('cancel', (e) => { if (state.demo) e.preventDefault(); }); // Esc can't close the demo's screens
   d.addEventListener('click', (e) => { if (e.target === d && d.id !== 'welcome') close(d); });
   d.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => close(d)));
 });
