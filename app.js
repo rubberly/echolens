@@ -1110,10 +1110,12 @@ async function askNotify() {
 
 // ---------- feel the music ----------
 // The phone taps with the beat of the music it hears, and a circle pulses with it.
-let musicDet = null, musicStartedMic = false;
+let musicDet = null, musicStartedMic = false, musicSamples = 0;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function musicBlock(input, rate) {
-  const s = musicDet && musicDet.push(input, rate, performance.now());
+  // time comes from the sound itself (samples heard so far), so blocks that arrive in bursts don't change the tempo
+  musicSamples += input.length;
+  const s = musicDet && musicDet.push(input, rate, musicSamples / rate * 1000);
   if (!s) return;
   if (Date.now() > state.alertBuzzUntil) buzz(Math.round(30 + 60 * s)); // alerts' own buzz always wins
   const p = $('musicPulse');
@@ -1126,7 +1128,7 @@ function musicBlock(input, rate) {
 }
 async function startMusic() {
   close($('settings'));
-  musicDet = new BeatDetector();
+  musicDet = new BeatDetector(); musicSamples = 0;
   $('musicBpm').textContent = 'Listening for a beat…';
   $('musicLyrics').textContent = '';
   $('musicNote').textContent = canVibrate ? '' : 'This browser can\'t vibrate (iPhones don\'t allow it), so only the circle shows the beat.';
@@ -1420,7 +1422,7 @@ function demoAct(act) {
   if (act === 'map') { renderHomeMap(); open($('homeMap')); }
   if (act === 'closeMap') close($('homeMap'));
   if (act === 'music') {
-    musicDet = new BeatDetector(); musicStartedMic = false;
+    musicDet = new BeatDetector(); musicSamples = 0; musicStartedMic = false;
     $('musicBpm').textContent = 'Listening for a beat…';
     $('musicLyrics').textContent = '';
     $('musicNote').textContent = 'Demo: a made-up beat at 120 beats a minute.';

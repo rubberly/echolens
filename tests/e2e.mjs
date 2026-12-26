@@ -570,6 +570,7 @@ async function openLab(page) {
   await sleep(400);
   const mus = await page.evaluate(async () => {
     const e = window.__echo, RATE = 44100, BLOCK = 2048; let beats0 = 0;
+    if (e.state.audio && e.state.audio.proc) e.state.audio.proc.onaudioprocess = null; // only our made-up beat, not the fake microphone
     const p = document.querySelector('#musicPulse');
     for (let b = 0; b < 90; b++) {
       const blk = new Float32Array(BLOCK);
@@ -579,7 +580,7 @@ async function openLab(page) {
     }
     return { open: document.querySelector('#music').open, on: e.state.music, bpm: document.querySelector('#musicBpm').textContent };
   });
-  check('feel the music: taps with the beat and shows the tempo', mus.open && mus.on && /^1[01]\d|^12\d/.test(mus.bpm) && /beats a minute/.test(mus.bpm), JSON.stringify(mus));
+  check('feel the music: taps with the beat and shows the tempo', mus.open && mus.on && /^1(1\d|2[0-6]) /.test(mus.bpm) && /beats a minute/.test(mus.bpm), JSON.stringify(mus));
   await page.click('#musicStop');
   await sleep(200);
   check('stopping the music screen turns it off', !(await page.evaluate(() => window.__echo.state.music)));
