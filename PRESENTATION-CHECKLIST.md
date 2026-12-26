@@ -6,7 +6,7 @@ Written December 12, 2026 after a walkthrough of the live site in Chrome. Claude
 
 | What | Where |
 |---|---|
-| 20-second demo (no microphone needed) | https://rubberly.github.io/echolens/?demo=1 |
+| 45-second demo (no microphone needed) | https://rubberly.github.io/echolens/?demo=1 |
 | Pitch page for judges | https://rubberly.github.io/echolens/pitch.html |
 | Slides with speaker notes (N for notes, F for full screen) | https://rubberly.github.io/echolens/slides.html |
 | PDF template (print, then "Save as PDF") | https://rubberly.github.io/echolens/report.html |

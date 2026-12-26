@@ -424,7 +424,7 @@ const paceEvents = [];
 const PACE_WORDS = { slow: 'Talking slowly', normal: 'Normal speed', fast: 'Talking fast', paused: 'Paused' };
 function renderPace() {
   const p = $('pace');
-  const on = S.pace && state.listening && !state.night;
+  const on = S.pace && (state.listening || state.demo) && !state.night;
   const r = on ? paceOf(paceEvents, Date.now()) : { label: '' };
   p.hidden = !r.label;
   if (!r.label) return;
@@ -442,11 +442,11 @@ function flowLyrics(text) {
   words.forEach((w, i) => {
     const lv = L ? levelRing[Math.floor(i * L / words.length)] : 0.05;
     const s = el('span', '', w);
-    s.style.fontSize = Math.round(20 + Math.min(1, Math.sqrt(lv) * 2.2) * 44) + 'px';
+    s.style.fontSize = Math.round(20 + Math.min(1, Math.sqrt(lv) * 2.2) * 32) + 'px';
     s.style.animationDelay = (i * 140) + 'ms';
     box.appendChild(s);
   });
-  while (box.children.length > 14) box.firstChild.remove();
+  while (box.children.length > 9) box.firstChild.remove();
 }
 
 function heardWords() {
@@ -1370,6 +1370,8 @@ function startDemo() {
   notice('Demo: the microphone is off. Watch the captions and alerts.', { tone: 'info', sticky: true });
   for (const step of DEMO_SCRIPT) {
     state.demoTimers.push(setTimeout(() => {
+      if (step.note) notice(`Demo ${step.note}`, { tone: 'info', sticky: true });
+      if (step.act) demoAct(step.act);
       if (step.interim) onInterim(step.interim.replace('{name}', name));
       if (step.final) {
         const words = step.final.replace('{name}', name);
@@ -1384,9 +1386,42 @@ function startDemo() {
   setStatus();
 }
 
+// The demo's tour of the other screens. Nothing here uses the microphone.
+const DEMO_LYRICS = ['Shine on through the night', 'we can sing until the light'];
+function demoAct(act) {
+  if (act === 'dismiss') $('alertClose').click();
+  if (act === 'card') openShow(SHOW_CARDS[0].text, false);
+  if (act === 'reply') { $('showText').textContent = QUICK_PHRASES[0]; $('editShowBtn').hidden = true; }
+  if (act === 'closeShow') close($('show'));
+  if (act === 'recap') openRecap();
+  if (act === 'closeRecap') close($('recapDlg'));
+  if (act === 'map') { renderHomeMap(); open($('homeMap')); }
+  if (act === 'closeMap') close($('homeMap'));
+  if (act === 'music') {
+    musicDet = new BeatDetector(); musicStartedMic = false;
+    $('musicBpm').textContent = 'Listening for a beat…';
+    $('musicLyrics').textContent = '';
+    $('musicNote').textContent = 'Demo: a made-up beat at 120 beats a minute.';
+    open($('music')); state.music = true;
+    const RATE = 44100, BLOCK = 2048; let n = 0;
+    clearInterval(state.demoBeat);
+    state.demoBeat = setInterval(() => {
+      const blk = new Float32Array(BLOCK);
+      for (let i = 0; i < BLOCK; i++) { const t = (n * BLOCK + i) / RATE, k = t % 0.5; blk[i] = 0.6 * Math.exp(-k / 0.06) * Math.sin(2 * Math.PI * 60 * k); }
+      levelRing.push(0.05 + 0.25 * Math.abs(Math.sin(n / 5))); if (levelRing.length > 48) levelRing.shift();
+      n++; musicBlock(blk, RATE);
+    }, BLOCK / RATE * 1000);
+    state.demoTimers.push(setTimeout(() => flowLyrics(DEMO_LYRICS[0]), 1200), setTimeout(() => flowLyrics(DEMO_LYRICS[1]), 3400));
+  }
+  if (act === 'closeMusic') { clearInterval(state.demoBeat); close($('music')); }
+}
+
 function stopDemo(finished) {
   state.demoTimers.forEach(clearTimeout);
   state.demoTimers = [];
+  clearInterval(state.demoBeat);
+  if (state.demo) for (const id of ['show', 'recapDlg', 'homeMap', 'music']) close($(id));
+  if (state.demo && !$('alert').hidden && $('alert').classList.contains('urgent')) $('alertClose').click();
   const was = state.demo;
   state.demo = false;
   alerter.lastFired = {};

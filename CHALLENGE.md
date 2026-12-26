@@ -69,11 +69,11 @@ This plan was written on December 12, 2026. Check it against the official rules 
 | Use of AI and validation | 15 | **Field test page** (test.html): words right per room, sounds caught and how fast, false alerts, tester ratings. Automated tests. The training lab reports accuracy on recordings it didn't learn from. | **Run the field test with real people.** Aim for at least 5 testers and 4 rooms, and include deaf or hard-of-hearing testers if you can (through a local Deaf organization or school program, with consent). Report the real numbers, including the bad ones. |
 | Originality and creativity | 10 | Linked phones (a phone near each speaker, lines arrive with names, typed replies go back), private on-phone captions, catch me up, direction arrows from glasses microphones, a night guard, camera speech practice | Say in one sentence what no other caption app does |
 | Supporting narrative (at least 500 words) | 10 | README.md and PROBLEM-STATEMENT.md as source material | Write it **yourselves**: purpose, how you built it, the AI used, community impact, next steps. Cite every tool, including AI assistants. |
-| Presentation and media quality | 10 | Judges can try the app and the 20-second demo in any browser with no hardware, and link two phones on the spot | Film the 4-minute video (shot list below). Put the live links in the PDF. |
+| Presentation and media quality | 10 | Judges can try the app and the 45-second demo in any browser with no hardware, and link two phones on the spot | Film the 4-minute video (shot list below). Put the live links in the PDF. |
 
 Links for the PDF:
 - App: https://rubberly.github.io/echolens/
-- 20-second demo: https://rubberly.github.io/echolens/?demo=1
+- 45-second demo: https://rubberly.github.io/echolens/?demo=1
 - Project page: https://rubberly.github.io/echolens/pitch.html
 - Field test: https://rubberly.github.io/echolens/test.html
 - Accuracy lab (words right, fairness across voices, alert catch rate): https://rubberly.github.io/echolens/accuracy.html
