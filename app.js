@@ -32,6 +32,8 @@ const canVibrate = typeof navigator.vibrate === 'function';
 function loadJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
 function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode or full */ } }
 let S = mergeSettings(loadJSON(KEY));
+// Test hook: most automated tests use a pretend online speech service.
+if (window.__echoOnlineCaptions && (loadJSON(KEY) || {}).engine !== 'phone') { S.engine = 'browser'; S.onlineOk = true; }
 function save() { saveJSON(KEY, S); }
 // The app's own screens in Spanish: picked in Settings, or the phone's language when it's Spanish
 function uiLang() { return S.uiLang || (/^es/i.test(navigator.language || '') ? 'es' : 'en'); }
@@ -2457,7 +2459,8 @@ if ('serviceWorker' in navigator && params.get('nosw') !== '1') {
 
 // Test hooks (used by the automated tests; harmless for users).
 // ---------- private captions (speech to text on the phone) ----------
-// Used when chosen in Settings, and always in browsers with no speech service (Firefox, some Androids).
+// The default since Dec 27: what people say stays on the phone. Online captions only if you pick them in Settings.
+// Only Link sends anything off the phone: the words (never the sound) go to the phones you linked.
 const asr = new PrivateASR({ onText: text => onFinal(text, 1), onChange: () => { renderEngineNote(); renderPrivateInterim(); renderPrivateNotice(); } });
 function usePrivate() { return S.engine === 'phone' || !SR; }
 // Whisper base is more accurate (93% vs 90% of words, 83% vs 75% with people talking, in the accuracy lab)
@@ -2467,10 +2470,10 @@ function mb(n) { return Math.round(n / 1e6); }
 function renderEngineNote() {
   const n = $('engineNote');
   if (!n) return;
-  if (!usePrivate()) { n.textContent = 'Fast. Your browser\'s speech service turns speech into words: Google in Chrome, Apple on iPhone. It needs the internet.'; return; }
+  if (!usePrivate()) { n.textContent = 'Online: the sound of what people say is sent to Google (in Chrome) or Apple (on iPhone), and words come back. A bit faster, but not private. Pick "Private, on this phone" to keep it on the phone.'; return; }
   const why = S.engine !== 'phone' ? 'This browser has no speech service, so captions are made on the phone. ' : '';
   if (asr.state === 'loading') n.textContent = why + (asr.progress ? `Downloading the speech AI, once: ${mb(asr.progress.loaded)} of ${mb(asr.progress.total)} MB.` : 'Getting the speech AI ready…');
-  else if (asr.state === 'failed') n.textContent = why + 'The speech AI couldn\'t load (it needs the internet the first time). ' + (SR ? 'Switch back to "Speech service" for now.' : '');
+  else if (asr.state === 'failed') n.textContent = why + 'The speech AI couldn\'t load (it needs the internet the first time). ' + (SR ? 'You can pick "Online" for now, but it sends audio to Google or Apple.' : '');
   else if (asr.state === 'ready') n.textContent = why + 'Ready. Whisper, a speech AI, runs on this phone: what people say is never sent anywhere, and it works offline. Words come a second or two after they are said.';
   else n.textContent = why + `Whisper, a speech AI, turns speech into words on this phone. Nothing is sent anywhere, and after a one-time download (about ${asrSize() === 'tiny' ? 40 : 80} MB) it works offline. Words come a second or two after they are said.`;
 }
@@ -2482,7 +2485,7 @@ function renderPrivateInterim() {
 function renderPrivateNotice() {
   if (!state.asrOn) return;
   if (asr.state === 'loading') notice(asr.progress ? `Getting private captions ready (one-time download): ${mb(asr.progress.loaded)} of ${mb(asr.progress.total)} MB` : 'Getting private captions ready…', { sticky: true, tone: 'info' });
-  else if (asr.state === 'failed') notice('Private captions couldn\'t load. The first time, the phone needs the internet to download the speech AI.', { sticky: true, action: SR ? 'Use the speech service' : undefined, onAction: () => { S.engine = 'browser'; save(); stopPrivate(); captionsOn(); } });
+  else if (asr.state === 'failed') notice('Private captions couldn\'t load. The first time, the phone needs the internet to download the speech AI.', { sticky: true, action: SR ? 'Use online captions (sends audio to Google or Apple)' : undefined, onAction: () => { S.engine = 'browser'; S.onlineOk = true; save(); syncEnginePick(); stopPrivate(); captionsOn(); } });
   else if (asr.state === 'ready' && state.asrNotice) { state.asrNotice = false; notice('Private captions are on. Speech stays on this phone.', { tone: 'info' }); }
 }
 function startPrivate() {
@@ -2513,7 +2516,7 @@ document.querySelectorAll('[data-asr-size]').forEach(b => b.addEventListener('cl
   if (state.asrOn) startPrivate(); else if (S.engine === 'phone') asr.load(S.language, asrSize()).catch(() => {});
 }));
 document.querySelectorAll('[data-engine-pick]').forEach(b => b.addEventListener('click', () => {
-  S.engine = b.dataset.enginePick; save(); syncEnginePick();
+  S.engine = b.dataset.enginePick; S.onlineOk = S.engine === 'browser'; save(); syncEnginePick();
   if (S.engine === 'phone') asr.load(S.language, asrSize()).catch(() => {}); // start the download right away
   if (state.listening && S.captions && !state.night) captionsOn();
 }));

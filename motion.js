@@ -102,7 +102,7 @@ function privacyFlow(box) {
     <div class="flow-stage" aria-hidden="true">
       <div class="flow-node phone"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg><span>Your phone</span></div>
       <div class="flow-path"><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="flow-node cloud"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/></svg><span>Speech service</span></div>
+      <div class="flow-node cloud"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/></svg><span>Online service</span></div>
     </div>
     <label class="flow-switch"><input type="checkbox" role="switch"><span>Private captions</span></label>
     <p class="flow-note" aria-live="polite"></p>`;
@@ -110,9 +110,10 @@ function privacyFlow(box) {
   const sync = () => {
     box.classList.toggle('private', input.checked);
     note.textContent = input.checked
-      ? 'Private: the speech model runs on the phone. Nothing you hear leaves it, and it works offline.'
-      : 'Normal: speech goes to your browser\'s speech service (Google in Chrome, Apple on iPhone) and words come back.';
+      ? 'Private (the default): the speech AI runs on the phone. Nothing you hear leaves it, and it works offline.'
+      : 'Online, only if you pick it: speech goes to Google (in Chrome) or Apple (on iPhone) and words come back.';
   };
+  input.checked = true; // private is the default
   input.addEventListener('change', sync);
   sync();
 }

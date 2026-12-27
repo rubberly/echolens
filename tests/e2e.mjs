@@ -41,6 +41,7 @@ async function phonePage(width = 390, height = 844, { clear = true } = {}) {
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   await ctx.overridePermissions(BASE, ['microphone']);
+  if (!phonePage.privateDefault) await page.evaluateOnNewDocument(() => { window.__echoOnlineCaptions = true; }); // most tests use a pretend online speech service
   page.errors = errors;
   page.ctx = ctx;
   // The product site's training file is pretend in every test (the real one changes when the lab sends),
@@ -131,7 +132,7 @@ async function openLab(page) {
   check('install steps change with the device', /Chrome or Edge/.test(await text(page, '#installSteps')));
   await page.click('#installDlg [data-close]');
   await page.click('#welcome [data-step="0"] [data-next]');
-  check('privacy step explains captions use a speech service', /speech service/.test(await text(page, '#welcome [data-step="1"]')));
+  check('privacy step explains captions stay on the phone (online only if picked)', /stay on the phone/.test(await text(page, '#welcome [data-step="1"]')));
   await shot(page, '02-privacy');
   await page.click('#welcome [data-step="1"] [data-next]');
   await page.click('#welcome [data-step="2"] [data-hearing="hoh"]');
@@ -312,6 +313,21 @@ async function openLab(page) {
   await page.click('#noticeClose');
 
   check('no JavaScript errors (welcome + listening)', page.errors.filter(e => !noise(e)).length === 0, page.errors.join(' | '));
+  await page.ctx.close();
+}
+
+// ---------- 1b. Privacy: a fresh visit keeps speech on the phone ----------
+{
+  phonePage.privateDefault = true;
+  const page = await phonePage();
+  phonePage.privateDefault = false;
+  await page.goto(BASE + 'index.html', { waitUntil: 'domcontentloaded' });
+  const p = await page.evaluate(() => ({ engine: window.__echo.S.engine, picked: document.querySelector('[data-engine-pick="phone"]').getAttribute('aria-checked'), note: document.getElementById('engineNote').textContent }));
+  check('privacy: a new visitor gets private captions (speech stays on the phone), not the online service', p.engine === 'phone', JSON.stringify(p));
+  await page.evaluate(() => localStorage.setItem('echolens.settings', JSON.stringify({ engine: 'browser', onboarded: true })));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const old = await page.evaluate(() => window.__echo.S.engine);
+  check('privacy: someone who had the old online default (never picked it) moves to private captions', old === 'phone', old);
   await page.ctx.close();
 }
 

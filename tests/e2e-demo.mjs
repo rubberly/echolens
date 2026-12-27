@@ -37,6 +37,7 @@ async function newPage(width, height, mobile) {
   page.on('pageerror', e => page.errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') page.errors.push('console: ' + m.text()); });
   await ctx.overridePermissions(BASE, ['microphone']);
+  await page.evaluateOnNewDocument(() => { window.__echoOnlineCaptions = true; }); // a pretend online speech service
   page.ctx = ctx;
   // a busy machine sometimes detaches the first navigation of a new context: try once more
   const goto = page.goto.bind(page);
@@ -122,8 +123,7 @@ const sample = [
     check('home page: a click near the headline shows up on the phone as a [sound]', /\[knock\]/.test(await text(hp, '#phone3d .p3-lines')));
     await hp.waitForSelector('#privFlow input', { timeout: 5000 }).catch(() => {});
     await hp.evaluate(() => document.getElementById('privFlow').scrollIntoView());
-    await hp.click('#privFlow input'); await sleep(200);
-    check('home page: the Private captions switch shows speech staying on the phone', await hp.$eval('#privFlow', e => e.classList.contains('private')) && /never|Nothing you hear leaves/.test(await text(hp, '#privFlow .flow-note')));
+    check('home page: the Private captions switch starts on, showing speech staying on the phone', await hp.$eval('#privFlow', e => e.classList.contains('private')) && /never|Nothing you hear leaves/.test(await text(hp, '#privFlow .flow-note')));
     await hp.close();
   }
   // Try it right here: who said it, sounds, catch me up

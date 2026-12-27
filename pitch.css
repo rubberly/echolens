@@ -108,3 +108,6 @@ footer.site-foot { margin-top: 56px; }
 .pitch footer.site-foot .foot-brand { font-size: 19px; }
 .pitch footer.site-foot .foot-about p:not(.foot-brand) { font-size: 16px; }
 .pitch footer.site-foot { margin-top: 56px; padding-top: 40px; }
+.compare th[scope="row"] { font-weight: 700; }
+.compare td:nth-child(2) { color: var(--accent-text); font-weight: 700; }
+.note { color: var(--muted, inherit); font-size: 15px; }

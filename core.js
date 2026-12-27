@@ -37,7 +37,8 @@ export const DEFAULT_SETTINGS = {
   helpName: '',            // someone to text when an urgent alert goes off (kept on this phone only)
   helpNumber: '',
   feelStyle: 'taps',       // taps: one tap per word | voice: buzz the whole time their voice hums
-  engine: 'browser',       // browser: the browser's speech service | phone: private captions (Whisper on the phone)
+  engine: 'phone',         // phone: private captions (Whisper on the phone, the default since Dec 27) | browser: online speech service, only if you pick it
+  onlineOk: false,         // you picked online captions yourself (audio then goes to Google or Apple)
   asrSize: 'auto',         // private captions model: auto (base with a graphics card, else tiny) | base (more accurate) | tiny (faster)
   myName: '',              // your name on linked phones
   translateTo: '',         // show captions in this language too ('' = off); translated on the device
@@ -270,7 +271,10 @@ export function mergeSettings(saved) {
   if (!['taps', 'voice'].includes(s.feelStyle)) s.feelStyle = 'taps';
   if (typeof s.helpName !== 'string') s.helpName = '';
   if (typeof s.helpNumber !== 'string') s.helpNumber = '';
-  if (!['browser', 'phone'].includes(s.engine)) s.engine = 'browser';
+  if (!['browser', 'phone'].includes(s.engine)) s.engine = 'phone';
+  // Dec 27: audio stays on the phone unless you choose otherwise. Before, online captions were the default, so a
+  // saved 'browser' that you never picked yourself becomes private captions.
+  if (s.engine === 'browser' && s.onlineOk !== true) s.engine = 'phone';
   if (typeof s.myName !== 'string') s.myName = '';
   if (!s.rooms || typeof s.rooms !== 'object' || Array.isArray(s.rooms)) s.rooms = {};
   return s;

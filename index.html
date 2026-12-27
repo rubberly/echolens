@@ -89,7 +89,7 @@
       <dl class="empty-tips">
         <div><dt>Link</dt><dd>Put a second phone near the teacher or a friend. Their lines arrive with their name.</dd></div>
         <div><dt>Catch up</dt><dd>Looked away? See what you were asked and what matters.</dd></div>
-        <div><dt>Private captions</dt><dd>Keep speech on this phone. Turn it on in Settings.</dd></div>
+        <div><dt>Private</dt><dd>What people say stays on this phone. Only Link sends words, to the phones you link.</dd></div>
         <div id="installTip"><dt>Install</dt><dd>Open Sightline from its own icon, full screen. <button class="text-btn" data-install>How to install</button></dd></div>
       </dl>
     </div>
@@ -164,7 +164,7 @@
         <div><b>93%</b><span>of words right in our accuracy lab, with captions made on the device</span></div>
         <div><b>90</b><span>speech languages, and captions translated into 77</span></div>
         <div><b>0</b><span>accounts, ads or fees. Nothing you hear has to leave the phone</span></div>
-        <div><b>Offline</b><span>after the first visit: alerts always, and captions with Private captions on</span></div>
+        <div><b>Offline</b><span>after the first visit and the one-time speech AI download: captions and alerts</span></div>
         <p class="home-proof-note">Measured on 50 test recordings of computer voices in three kinds of room. Field tests with deaf and hard-of-hearing people are under way. <a href="accuracy.html">How we measured</a></p>
       </section>
 
@@ -220,7 +220,7 @@
         <h2 id="homePrivT">Privacy</h2>
         <div class="home-two">
           <p>Conversations aren't recorded or kept unless you turn saving on, and then they stay on your device. Sound alerts are worked out on the phone itself.</p>
-          <p>Captions normally use your browser's speech service. Turn on <b>Private captions</b> and a speech model runs on your phone instead, so nothing you hear leaves it, even offline.</p>
+          <p>Captions are made by a speech AI on your phone, so what people say never leaves it, even offline. Nothing is shared unless you use <b>Link</b>, which sends the words (never the sound) to the phones you link. Online captions from Google or Apple are there only if you pick them in Settings.</p>
         </div>
         <div class="flow" id="privFlow"></div>
       </section>
@@ -230,7 +230,7 @@
         <div class="home-faq">
           <details><summary>Is it free?</summary><p>Yes. No account, no ads and nothing to buy. Sightline is a student project, and its code is open on GitHub.</p></details>
           <details><summary>Which phones and browsers does it work on?</summary><p>Chrome and Edge on Android phones and computers, and Safari on iPhone and iPad. Add it to your home screen to open it like an app.</p></details>
-          <details><summary>Does it record my conversations?</summary><p>No. Nothing is kept unless you turn on saving, and then it stays on your device. With Private captions on, the speech never leaves the phone at all.</p></details>
+          <details><summary>Does it record my conversations?</summary><p>No. Nothing is kept unless you turn on saving, and then it stays on your device. Captions are made on the phone, so speech never leaves it. Only Link shares the words, with phones you link yourself.</p></details>
           <details><summary>How accurate are the captions?</summary><p>In our accuracy lab, 93% of words came out right: 99% in a quiet room and 83% with other people talking. Lines it isn't sure of are marked. A linked phone close to the speaker helps most.</p></details>
           <details><summary>Can it replace my smoke alarm?</summary><p>No. A web app can't listen while the phone is locked. Keep a smoke alarm with a strobe light and a bed shaker; in the US many fire departments and the Red Cross install them free. Sightline is an extra.</p></details>
           <details><summary>Does it work with sign language?</summary><p>It doesn't turn speech into signing: computer signing isn't good enough yet, and a real interpreter is better. It explains English idioms under the captions, gives you an interpreter card to show, and links to interpreters and video relay calls.</p></details>
@@ -264,7 +264,7 @@
       <dl class="facts">
         <div><dt>Nothing is recorded.</dt><dd>Conversations aren't kept unless you switch on saving yourself. Saved ones stay on this phone.</dd></div>
         <div><dt>Sound alerts work on the phone.</dt><dd>The doorbell, alarm and other checks happen on your phone. That audio isn't sent anywhere.</dd></div>
-        <div><dt>Captions use your browser's speech service, or stay on the phone.</dt><dd>Normally Google (in Chrome) or Apple (on iPhone) turns speech into words. Switch on <strong>Private captions</strong> in Settings and an AI model on your phone does it instead: nothing is sent anywhere, and it works offline.</dd></div>
+        <div><dt>Captions stay on the phone.</dt><dd>A speech AI on your phone turns speech into words: nothing is sent anywhere, and after a one-time download it works offline. Only <strong>Link</strong> shares anything: the words, with phones you link. Online captions (Google or Apple) only if you pick them in Settings.</dd></div>
         <div><dt>One button stops it all.</dt><dd>Pause turns the microphone off.</dd></div>
       </dl>
       <div class="stack"><button class="primary" data-next>Next</button></div>
@@ -603,8 +603,8 @@
     <p class="hint" id="transNote" role="status" aria-live="polite"></p>
     <div class="field"><span>Where speech becomes words</span>
       <div class="segmented" role="radiogroup" aria-label="Where speech becomes words">
-        <button role="radio" aria-checked="false" data-engine-pick="browser">Speech service</button>
         <button role="radio" aria-checked="false" data-engine-pick="phone">Private, on this phone</button>
+        <button role="radio" aria-checked="false" data-engine-pick="browser">Online (Google or Apple)</button>
       </div>
     </div>
     <div class="field" id="asrSizeField" hidden><span>Private captions model</span>

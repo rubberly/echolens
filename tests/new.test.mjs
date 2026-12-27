@@ -1,3 +1,4 @@
+import { mergeSettings } from "../core.js";
 import fs from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -471,4 +472,9 @@ test('music without singing counts as music (guitar, piano, drums), but bells, t
   assert.ok(musicScore([c('Music', 0.7), c('Singing', 0.4)]) >= 0.7, 'a song');
   assert.ok(musicScore([c('Doorbell', 0.5), c('Bell', 0.3), c('Computer keyboard', 0.4), c('Typing', 0.3), c('Heart sounds, heartbeat', 0.2), c('Speech', 0.9)]) < 0.1, 'not music');
   assert.ok(musicScore([c('Music', 0.02), c('Piano', 0.03), c('Drum', 0.02)]) < 0.1, 'tiny scores do not add up');
+});
+test('privacy: captions stay on the phone by default; online only if you picked it yourself', () => {
+  assert.equal(mergeSettings(null).engine, 'phone');
+  assert.equal(mergeSettings({ engine: 'browser' }).engine, 'phone', 'the old default moves to private');
+  assert.equal(mergeSettings({ engine: 'browser', onlineOk: true }).engine, 'browser', 'a choice you made is kept');
 });
