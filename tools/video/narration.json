@@ -22,7 +22,7 @@
   {
     "id": "s04",
     "speaker": "Presenter",
-    "text": "Here's how it works. The phone hears the room. On the phone, Whisper turns speech into text, and YAMNet, a sound AI, recognizes 521 different kinds of sound, with a layer I trained for alerts. A beep check catches smoke alarms, and the glasses show you which direction a sound came from."
+    "text": "Here's how it works. The phone hears the room. On the phone, Whisper turns speech into text, and YAMNet, a sound AI, recognizes 521 different kinds of sound, with a layer I trained for alerts. A beep check catches smoke alarms."
   },
   {
     "id": "s05",
@@ -57,7 +57,12 @@
   {
     "id": "s11",
     "speaker": "Presenter",
-    "text": "Other apps caption on one phone, or on only one kind of device. Sightline works on any device, puts a phone near each speaker, shows where sounds come from, learns from your fixes, and tests your own smoke alarm."
+    "text": "Other apps caption on one phone, or on only one kind of device. Sightline works on any device, puts a phone near each speaker, learns from your fixes, and tests your own smoke alarm."
+  },
+  {
+    "id": "s11b",
+    "speaker": "Presenter",
+    "text": "One problem I hit: in my lab, the sound AI caught only 1 of 4 smoke alarms. I added a beep check, and then low-tone alarms, and now it catches 6 of 6. I learned to test with sounds the AI never trained on. I used Claude, an AI coding assistant, to help write the code. I chose what to build, tested every change, and decided what to fix."
   },
   {
     "id": "s12",

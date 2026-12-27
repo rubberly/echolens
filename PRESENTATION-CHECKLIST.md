@@ -9,8 +9,8 @@ Written December 12, 2026 after a walkthrough of the live site in Chrome. Claude
 | 45-second demo (no microphone needed) | https://rubberly.github.io/echolens/?demo=1 |
 | Pitch page for judges | https://rubberly.github.io/echolens/pitch.html |
 | Slides with speaker notes (N for notes, F for full screen) | https://rubberly.github.io/echolens/slides.html |
-| PDF template (print, then "Save as PDF") | https://rubberly.github.io/echolens/report.html |
-| Judge question practice (28 questions) | https://rubberly.github.io/echolens/qa.html |
+| PDF template (print, then "Save as PDF") | report.html (taken down Dec 26; a copy is in the kit folder, taken-down-pages) |
+| Judge question practice (28 questions) | qa.html (taken down Dec 26; a copy is in the kit folder, taken-down-pages) |
 | Diagram, QR codes, app screenshots | `media/` |
 | Sending field-test results to the pitch page | Field test page, under Results (needs the lab password) |
 

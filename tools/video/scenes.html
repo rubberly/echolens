@@ -72,7 +72,7 @@
   body.pro .scene { padding: 84px 150px 0; }
   body.pro .src { bottom: 170px; }
   /* with the sidebar, each content scene is scaled into the left 1520px */
-  body.pro.side #problem, body.pro.side #how, body.pro.side #accuracy, body.pro.side #safety, body.pro.side #different, body.pro.side #next { transform: scale(.78); transform-origin: 0 0; padding-top: 190px; }
+  body.pro.side #problem, body.pro.side #how, body.pro.side #accuracy, body.pro.side #safety, body.pro.side #different, body.pro.side #learned, body.pro.side #next { transform: scale(.78); transform-origin: 0 0; padding-top: 190px; }
   body.pro .end { height: 900px; }
   /* phone panel: everything is ink except a rounded phone screen, where the video shows through */
   html.hole, body.hole { background: transparent; }
@@ -204,17 +204,17 @@
   <p class="kicker in">How it works</p>
   <h2 class="in d1">Three steps, all on the phone.</h2>
   <div class="flow">
-    <div class="box in d2"><i data-icon="mic"></i><h3>1 · Hear</h3><ul><li>The phone's microphone</li><li>Or caption glasses with 4 microphones</li></ul></div>
+    <div class="box in d2"><i data-icon="mic"></i><h3>1 · Hear</h3><ul><li>The phone's microphone</li><li>Planned: caption glasses with 4 microphones</li></ul></div>
     <div class="arrow in d3">→</div>
-    <div class="box in d4"><i data-icon="chip"></i><h3>2 · Understand</h3><ul><li>Whisper: speech to text</li><li>YAMNet: 521 kinds of sound, plus a layer trained for alerts</li><li>Beep check for smoke alarms</li><li>GCC-PHAT: which direction</li></ul></div>
+    <div class="box in d4"><i data-icon="chip"></i><h3>2 · Understand</h3><ul><li>Whisper: speech to text</li><li>YAMNet: 521 kinds of sound, plus a layer trained for alerts</li><li>Beep check for smoke alarms</li></ul></div>
     <div class="arrow in d5">→</div>
-    <div class="box in d6"><i data-icon="vibrate"></i><h3>3 · Tell you</h3><ul><li>Captions: who said it, and where from</li><li>Alerts: buzz, flash, watch</li><li>Text 911 on urgent ones</li></ul></div>
+    <div class="box in d6"><i data-icon="vibrate"></i><h3>3 · Tell you</h3><ul><li>Captions: who said it, and how</li><li>Alerts: buzz, flash, watch</li><li>Text 911 on urgent ones</li></ul></div>
   </div>
 </section>
 
 <section class="scene" id="accuracy">
   <p class="kicker in">Measured, not guessed</p>
-  <h2 class="in d1">The accuracy lab tests every change.</h2>
+  <h2 class="in d1">I measured it in my accuracy lab.</h2>
   <div class="stats">
     <div class="stat in d2"><i data-icon="cc"></i><div class="n">93%</div><div class="t">of words right with private captions<small>50 recordings, 5 voices, 3 rooms: quiet, fan noise, other people talking</small></div></div>
     <div class="stat in d4"><i data-icon="bell"></i><div class="n">13 of 14</div><div class="t">test sounds caught: every alarm, siren and horn<small>Sounds the AI never trained on; false alerts: 1 of 6</small></div></div>
@@ -234,15 +234,15 @@
 
 <section class="scene" id="different">
   <p class="kicker in">What's different</p>
-  <h2 class="in d1">Not just another caption app.</h2>
+  <h2 class="in d1">Phones already caption. Sightline adds more.</h2>
   <div class="vs">
-    <div class="other in d2"><h4>Live Transcribe</h4><p class="good">Accurate captions</p><p class="no" data-icon="x">Android only</p><p class="no" data-icon="x">One phone</p><p class="no" data-icon="x">No sound direction</p></div>
-    <div class="other in d3"><h4>iPhone Live Captions</h4><p class="good">Built into iOS</p><p class="no" data-icon="x">iPhone only</p><p class="no" data-icon="x">One phone</p><p class="no" data-icon="x">No sound direction</p></div>
+    <div class="other in d2"><h4>Android</h4><p class="good">Live Transcribe captions</p><p class="good">Sound alerts, smoke alarms too</p><p class="no" data-icon="x">One phone, Android only</p></div>
+    <div class="other in d3"><h4>iPhone</h4><p class="good">Live Captions</p><p class="good">Sound and name alerts</p><p class="no" data-icon="x">One phone, iPhone only</p></div>
     <div class="other in d4"><h4>Ava</h4><p class="good">Group captions</p><p class="no" data-icon="x">Best accuracy costs money</p></div>
   </div>
-  <div class="us in d5"><h4>Sightline</h4><div class="yes">
-    <p data-icon="check">Any phone or computer</p><p data-icon="check">A phone near each speaker</p><p data-icon="check">Arrows show where sound comes from</p>
-    <p data-icon="check">Learns your fixes</p><p data-icon="check">Tests your own smoke alarm</p><p data-icon="check">Free, nothing to install</p></div></div>
+  <div class="us in d5"><h4>Sightline adds</h4><div class="yes">
+    <p data-icon="check">A phone near each speaker: clear words at a busy table</p><p data-icon="check">Learns your fixes: names and class words right</p>
+    <p data-icon="check">Tests your own smoke alarm: know it really works</p><p data-icon="check">Any phone or computer, free</p></div></div>
 </section>
 
 <section class="scene" id="next">
@@ -252,6 +252,18 @@
     <li class="in d2" data-icon="users">Field tests with deaf and hard-of-hearing people<small>Words right, sounds caught, and a Send feedback button in the app</small></li>
     <li class="in d3" data-icon="siren">Real smoke alarms at home and at school<small>With the built-in "Test with my smoke alarm"</small></li>
     <li class="in d4" data-icon="hand">Help videos signed by a Deaf signer</li>
+    <li class="in d5" data-icon="mic">Caption glasses that show where a sound came from<small>Being designed: 4 microphones</small></li>
+  </ul>
+</section>
+
+<section class="scene" id="learned">
+  <p class="kicker in">How I built it</p>
+  <h2 class="in d1">Problems I hit, and what I learned.</h2>
+  <ul class="list">
+    <li class="in d2" data-icon="siren">The sound AI missed smoke alarms<small>Only 1 of 4 in my lab. I added a beep check, then low-tone alarms: now 6 of 6. Lesson: test with sounds the AI never trained on.</small></li>
+    <li class="in d3" data-icon="cc">Names and class words came out wrong<small>I added Words to Know and tap-to-fix, and it learns each fix. Lesson: let people correct the AI.</small></li>
+    <li class="in d4" data-icon="users">Other voices hurt the captions<small>99% of words right in a quiet room, 83% with other people talking. A phone near each speaker should help; testing that is next.</small></li>
+    <li class="in d5" data-icon="chip">AI help: Claude, an AI coding assistant<small>It helped write the code, research and this video. I chose the problem and the features, tested every change, and decided what to fix.</small></li>
   </ul>
 </section>
 
@@ -261,8 +273,7 @@
       <p class="kicker in">Try it now, on any phone or computer</p>
       <h1 class="in d1">Sightline</h1>
       <p class="url in d2"><span class="linkbox"><i data-icon="link"></i>https://getsightline.onrender.com</span></p>
-      <p class="url2 in d3">Also at rubberly.github.io/echolens</p>
-    </div>
+          </div>
     <img class="in d2" src="../../media/qr-render.svg" alt="QR code to getsightline.onrender.com">
   </div>
 </section>
@@ -319,7 +330,7 @@
   }
 
   const PAPER = '#f5f2ea', MID = '#0d1321';
-  const COLORS = { title: MID, team: MID, problem: PAPER, how: PAPER, accuracy: PAPER, safety: PAPER, different: PAPER, next: PAPER, end: MID, panel: MID };
+  const COLORS = { title: MID, team: MID, problem: PAPER, how: PAPER, accuracy: PAPER, safety: PAPER, different: PAPER, learned: PAPER, next: PAPER, end: MID, panel: MID };
   if (q.get('pro') && COLORS[s]) {
     document.body.classList.add(COLORS[s] === PAPER ? 'light' : 'dark');
     if (s !== 'panel') { document.documentElement.style.background = COLORS[s]; document.body.style.background = COLORS[s]; }
@@ -329,7 +340,7 @@
     document.documentElement.classList.add('hole'); document.body.classList.add('hole');
     document.getElementById('cb').textContent = 'Your camera';
     const l = document.getElementById('cbl'); l.textContent = 'Lucas Maillet'; const sp = document.createElement('span'); sp.textContent = 'Sightline'; l.appendChild(sp);
-    const CH = ['The problem', 'Live demo', 'How it works', 'Words to know', 'Sound alerts', 'Any phone', 'Accuracy', 'Safety', 'What\'s different', 'Next steps'];
+    const CH = ['The problem', 'Live demo', 'How it works', 'Words to know', 'Sound alerts', 'Any phone', 'Accuracy', 'Safety', 'What\'s different', 'How I built it', 'Next steps'];
     CH.forEach((c, i) => { const li = document.createElement('li'); li.textContent = c; if (i === Number(q.get('ch'))) li.className = 'on'; document.getElementById('ch').appendChild(li); });
   }
 
@@ -355,6 +366,7 @@
   document.querySelectorAll('i[data-icon]').forEach(e => { e.outerHTML = svgOf(e.dataset.icon); });
   document.querySelectorAll('[data-icon]:not(i)').forEach(e => e.insertAdjacentHTML('afterbegin', svgOf(e.dataset.icon)));
   if (s === 'cam' && q.get('light')) document.getElementById('cam').classList.add('light');
+  if (s === 'cam' && q.get('nobub')) document.getElementById('cb').style.visibility = 'hidden';
 </script>
 </body>
 </html>

@@ -127,8 +127,8 @@ Links for the PDF:
 
 - Project page for judges: https://rubberly.github.io/echolens/pitch.html
 - Slides (N for speaker notes, F for full screen): https://rubberly.github.io/echolens/slides.html
-- PDF template, with dashed boxes the team writes itself: https://rubberly.github.io/echolens/report.html
-- Judge question practice: https://rubberly.github.io/echolens/qa.html
+- PDF template, with dashed boxes the team writes itself: report.html (taken down Dec 26; a copy is in the kit folder, taken-down-pages)
+- Judge question practice: qa.html (taken down Dec 26; a copy is in the kit folder, taken-down-pages)
 - App screenshots for the PDF and slides: `media/screen-link.jpg`, `media/screen-recap.jpg`, `media/screen-private.jpg`.
 - Field-test results reach the pitch page and the report through "Send results to the site" on the field test page.
 

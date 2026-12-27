@@ -158,39 +158,6 @@ const sample = [
   check('no JavaScript errors (slides)', page.errors.filter(e => !noise(e) && !/split-demo|404/.test(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();
 }
-{
-  const page = await newPage(1100, 900, false);
-  await page.goto(BASE + 'report.html', { waitUntil: 'networkidle0' });
-  const visiblePages = () => page.$$eval('.page', ps => ps.filter(p => !p.hidden).length);
-  check('report: a title page plus 10 pages, in the 2027 sections, with a space to write in each', await visiblePages() === 11 && (await page.$$('.write')).length >= 10
-    && await page.evaluate(() => ['Summary', 'The Objective', 'The Solution', 'Safety', 'Learning Achievements', 'Next Steps', 'References and Acknowledgements'].every(t => [...document.querySelectorAll('.page:not([hidden]) h2')].some(h => h.textContent.includes(t)))));
-  await page.select('#trackSel', 'trailblazer'); await sleep(100);
-  check('report: the Trailblazer switch adds "Research Supporting the Novel Approach" and still prints 11 pages', await visiblePages() === 11 && await page.$eval('.novel-page', e => !e.hidden) && /Trailblazer/.test(await text(page, '.track-name')));
-  await page.select('#trackSel', 'standard'); await sleep(100);
-  await page.emulateMediaType('print');
-  const small = await page.evaluate(() => [...document.querySelectorAll('.page p, .page li, .page td, .page th')].filter(e => e.offsetParent && parseFloat(getComputedStyle(e).fontSize) < 16).length);
-  check('report: no text under 12 point when printed', small === 0, `${small} small`);
-  // each section is one printed page: it must fit inside a letter page's printable area (8.5 x 11 in, 0.7 in margins)
-  await page.setViewport({ width: Math.round(7.1 * 96), height: 900 });
-  const tall = await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].map(el => Math.round(el.getBoundingClientRect().height)));
-  check('report: every section fits on one printed page, so the PDF is 11 pages (title + 10)', tall.length === 11 && tall.every(h => h <= 9.6 * 96), tall.join(', '));
-  check('no JavaScript errors (report)', page.errors.filter(e => !noise(e) && !/404/.test(e)).length === 0, page.errors.join(' | '));
-  await page.ctx.close();
-}
-{
-  const page = await newPage(390, 844, true);
-  await page.goto(BASE + 'qa.html', { waitUntil: 'networkidle0' });
-  check('judge practice: 32 questions', await page.evaluate(() => window.__qa.count) === 32 && (await page.$$('#qaList li')).length === 32);
-  await page.click('#qaShow');
-  check('…the answer shows when asked, with where to look', await visible(page, '#qaA') && /Where to look/.test(await text(page, '#qaA')));
-  await page.click('#qaKnew');
-  check('…and "I knew it" counts and moves on', /Question 2 of 32/.test(await text(page, '#qaNum')) && /1 of 32/.test(await text(page, '#qaScore')));
-  await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
-  const ax = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => `${v.id}: ${v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
-  check('no WCAG AA problems in judge practice', ax.length === 0, ax.join(' | '));
-  await page.ctx.close();
-}
-
 // ---------- 3. Field test results go to the site with the lab password ----------
 if (!process.env.BASE_URL) {
   const page = await newPage(390, 844, true);

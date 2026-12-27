@@ -41,6 +41,7 @@ const SCENES = [
   { id: 's09', kind: 'desk', clip: 'raw-lab.mp4', fromPhone: true, start: 0, where: 'Accuracy lab' },
   { id: 's10', kind: 'scene', scene: 'safety', where: 'Safety and privacy' },
   { id: 's11', kind: 'scene', scene: 'different', where: 'What\'s different' },
+  { id: 's11b', kind: 'scene', scene: 'learned', where: 'How I built it', silent: 17 }, // no voice yet: record cam/s11b.mp4 to add one
   { id: 's12', kind: 'scene', scene: 'next', where: 'Next steps' },
   { id: 's13', kind: 'scene', scene: 'end', where: 'Try it', extra: 3 },
 ];
@@ -50,9 +51,9 @@ const SCENES = [
 //   cam/sNN.mp4                                  you saying line sNN: its sound becomes the voice, its picture fills the camera bubble
 // Without footage, the spots show where the camera goes.
 const CAM = join(HERE, 'cam'), BUB = { x: 1570, y: 50, size: 300 };
-const CHAPTER = { s02: 0, s03: 1, s04: 2, s05: 3, s06: 4, s07: 5, s08: 6, s09: 6, s10: 7, s11: 8, s12: 9 };
+const CHAPTER = { s02: 0, s03: 1, s04: 2, s05: 3, s06: 4, s07: 5, s08: 6, s09: 6, s10: 7, s11: 8, s11b: 9, s12: 10 };
 const NO_BUBBLE = new Set(['s01', 's00', 's13']);
-const LIGHT = new Set(['s02', 's04', 's08', 's10', 's11', 's12']); // paper pages: faded, see-through sidebar
+const LIGHT = new Set(['s02', 's04', 's08', 's10', 's11', 's11b', 's12']); // paper pages: faded, see-through sidebar
 const browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--hide-scrollbars'] });
 const MASK = join(SEG, 'mask.png');
 execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=black:s=${BUB.size - 12}x${BUB.size - 12}`, '-vf', `format=gray,geq=lum='255*lte(hypot(X-${(BUB.size - 12) / 2},Y-${(BUB.size - 12) / 2}),${(BUB.size - 12) / 2 - 1})'`, '-frames:v', '1', MASK]);
@@ -122,12 +123,14 @@ for (const sc of SCENES) {
   const camLine = join(CAM, sc.id + '.mp4');
   let vo = join(HERE, 'vo', sc.id + '.wav');
   if (existsSync(camLine)) { vo = join(SEG, sc.id + '-camvoice.wav'); ff(['-i', camLine, '-vn', '-ar', '48000', '-ac', '1', vo]); }
+  else if (sc.silent) { vo = join(SEG, sc.id + '-silent.wav'); ff(['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t', String(sc.silent), vo]); }
+  const quiet = !existsSync(camLine) && !!sc.silent; // a picture-only scene: no captions
   const voDur = dur(vo);
   const D = Math.max(5, LEAD + voDur + TAIL + (sc.extra || 0));
   const capped0 = join(SEG, sc.id + '-c.mp4'), a0 = join(SEG, sc.id + '-a.wav');
   if (existsSync(capped0) && existsSync(a0) && !process.env.REDO) {
     // already built: only the caption timings are needed again
-    const cs = chunks(line.cap || line.text), total = cs.reduce((x, c) => x + c.length, 0);
+    const cs = quiet ? [] : chunks(line.cap || line.text), total = cs.reduce((x, c) => x + c.length, 0);
     let t = LEAD;
     cs.forEach((c, i) => { const len = voDur * c.length / total; srt.push({ a: clock + t, b: clock + (i === cs.length - 1 ? LEAD + voDur + 0.6 : t + len), t: c }); t += len; });
     segs.push(capped0); auds.push(a0); clock += D; console.log(sc.id, 'kept'); continue;
@@ -168,13 +171,13 @@ for (const sc of SCENES) {
     ff(['-ss', String(sc.start || 0), '-i', src, '-t', D.toFixed(3), '-vf', 'fps=30,scale=1500:844,pad=1520:1080:10:118:color=0x0d1321,pad=1920:1080:0:0:color=0x0d1321,tpad=stop_mode=clone:stop_duration=30,format=yuv420p', '-t', D.toFixed(3), '-c:v', 'libx264', '-crf', '18', '-an', base]);
   }
   // 2. captions on top
-  const cs = chunks(line.cap || line.text), total = cs.reduce((a, c) => a + c.length, 0);
+  const cs = quiet ? [] : chunks(line.cap || line.text), total = cs.reduce((a, c) => a + c.length, 0);
   let t = LEAD, fc = '[0:v]null[c0]';
   const extra = []; // camera layers, added after the wipe input
   const nIn = () => cs.length + 2 + extra.filter(x => x === '-i').length; // count inputs, not arguments
   let camChain = '';
   if (!NO_BUBBLE.has(sc.id)) {
-    const png = await shot(`${BASE}tools/video/scenes.html?s=cam&pro=1${LIGHT.has(sc.id) ? '&light=1' : ''}&ch=${CHAPTER[sc.id]}`, join(SEG, `${sc.id}-cam.png`));
+    const png = await shot(`${BASE}tools/video/scenes.html?s=cam&pro=1${LIGHT.has(sc.id) ? '&light=1' : ''}${quiet ? '&nobub=1' : ''}&ch=${CHAPTER[sc.id]}`, join(SEG, `${sc.id}-cam.png`));
     let k = nIn(); extra.push('-loop', '1', '-t', D.toFixed(3), '-i', png);
     camChain += `;[c0]null[k0];[k0][${k}:v]overlay=0:0[k1]`;
     if (existsSync(camLine)) {
@@ -207,8 +210,9 @@ for (const sc of SCENES) {
   for (let i = 0; i < cs.length; i++) await shot(`${BASE}tools/video/scenes.html?s=cap&pro=1${NO_BUBBLE.has(sc.id) ? '' : '&side=1'}&who=${encodeURIComponent(line.speaker)}&where=${encodeURIComponent(sc.where)}&t=${encodeURIComponent(cs[i])}`, join(SEG, `${sc.id}-cap${i}.png`));
   inputs.push('-loop', '1', '-t', D.toFixed(3), '-i', WIPE, ...extra);
   fc = fc.replace('[0:v]null[c0]', '[0:v]null[c0]' + camChain);
+  if (!cs.length) fc += ';[k2]null[cS]';
   const capped = join(SEG, sc.id + '-c.mp4');
-  ff([...inputs, '-filter_complex', fc + wipe(cs.length + 1, cs.length, D, sc === SCENES[0], sc === SCENES[SCENES.length - 1]), '-map', '[v]', '-t', D.toFixed(3), '-r', '30', '-video_track_timescale', '15360', '-c:v', 'libx264', '-crf', '18', capped]);
+  ff([...inputs, '-filter_complex', fc + wipe(cs.length + 1, cs.length ? cs.length : 'S', D, sc === SCENES[0], sc === SCENES[SCENES.length - 1]), '-map', '[v]', '-t', D.toFixed(3), '-r', '30', '-video_track_timescale', '15360', '-c:v', 'libx264', '-crf', '18', capped]);
   segs.push(capped);
   // 3. the voice, placed after the lead-in
   const a = join(SEG, sc.id + '-a.wav');
