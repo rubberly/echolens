@@ -158,6 +158,19 @@ async function openLab(page) {
   check('status says Listening', (await text(page, '#statusText')) === 'Listening', await text(page, '#statusText'));
   check('main button turns into Pause', (await text(page, '#mainLabel')) === 'Pause');
 
+  // already set up: "Set it up" on the home page still asks the setup questions; "Open the app" goes straight in
+  {
+    const p2 = await page.ctx.newPage();
+    await p2.goto(BASE + '?nosw=1&home=1', { waitUntil: 'networkidle0' });
+    await p2.click('#welcome .home-hero .home-ctas [data-next]');
+    const again = await p2.evaluate(() => ({ open: document.getElementById('welcome').open, step1: !document.querySelector('#welcome [data-step="1"]').hidden }));
+    check('"Set it up" asks the setup questions even after setup was done once', again.open && again.step1, JSON.stringify(again));
+    await p2.goto(BASE + '?nosw=1&home=1', { waitUntil: 'networkidle0' });
+    await p2.click('#welcome [data-open]');
+    check('"Open the app" goes straight to captions once set up', !(await p2.$eval('#welcome', d => d.open)));
+    await p2.close();
+  }
+
   // fake microphone plays a tone: the level meter should move
   let meter = 0;
   for (let i = 0; i < 80 && !meter; i++) { await sleep(100); meter = Math.max(meter, await page.$eval('#meterFill', el => parseFloat(el.style.width) || 0)); } // up to 8 s: a slow computer starts the fake mic late

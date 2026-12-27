@@ -1713,7 +1713,8 @@ function showStep(i) {
   if (first) { first.tabIndex = -1; first.focus(); }
 }
 document.querySelectorAll('#welcome [data-next]').forEach(b => b.addEventListener('click', () => {
-  if (step === 0 && S.onboarded) { close($('welcome')); return; } // already set up: the home page just opens the app
+  // already set up: "Open the app" goes straight in, but "Set it up" always asks the setup questions again
+  if (step === 0 && S.onboarded && b.hasAttribute('data-open')) { close($('welcome')); return; }
   if (step === 2) { S.names = parseNames($('welcomeName').value); save(); renderWatch(); }
   showStep(step + 1);
 }));
