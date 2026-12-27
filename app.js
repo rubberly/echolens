@@ -655,7 +655,7 @@ function startRecognition() {
   try {
     const P = window.SpeechRecognitionPhrase;
     const names = [...activeNames(), ...transcript.lines.filter(l => l.from).map(l => l.from)].filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 20);
-    if (P && 'phrases' in r && names.length) r.phrases = names.map(n => new P(n, 5));
+    if (P && 'phrases' in r && names.length && !state.noPhrases) r.phrases = names.map(n => new P(n, 5));
   } catch { /* not supported: it still works without hints */ }
   r.onresult = (e) => {
     let interim = '';
@@ -690,6 +690,9 @@ function stopRecognition() {
 }
 
 function handleSpeechError(code) {
+  // Chrome knows name hints, but its online speech service refuses them (only on-device speech takes them).
+  // Start again without hints, quietly: before this, every page open said "Captions stopped for a moment".
+  if (code === 'phrases-not-supported') { state.noPhrases = true; return; }
   if (code === 'audio-capture' && state.audio) {
     // Some phones can't give the microphone to captions and sound alerts at once.
     state.micShared = false;

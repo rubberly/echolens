@@ -600,6 +600,8 @@ export function speechErrorMessage(code) {
     case 'no-speech':
     case 'aborted':
       return null; // normal: a quiet room, or we stopped it ourselves
+    case 'phrases-not-supported':
+      return null; // the browser's speech service can't take name hints: the app starts again without them
     default:
       return { fatal: false, text: 'Captions stopped for a moment. Trying again…' };
   }

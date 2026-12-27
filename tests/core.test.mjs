@@ -137,6 +137,7 @@ test('loud detector fires once per burst', () => {
 test('speech errors map to plain, actionable messages', () => {
   assert.equal(speechErrorMessage('no-speech'), null);
   assert.equal(speechErrorMessage('aborted'), null);
+  assert.equal(speechErrorMessage('phrases-not-supported'), null, 'name hints refused: start again quietly');
   assert.equal(speechErrorMessage('not-allowed').fatal, true);
   assert.match(speechErrorMessage('not-allowed').text, /microphone is blocked/);
   assert.equal(speechErrorMessage('network').fatal, false);

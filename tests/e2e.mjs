@@ -291,6 +291,8 @@ async function openLab(page) {
   check('status says Paused', (await text(page, '#statusText')) === 'Paused');
 
   // speech errors give friendly text
+  const phr = await page.evaluate(() => { const n = document.querySelector('#noticeText'); n.textContent = ''; window.__echo.handleSpeechError('phrases-not-supported'); return { text: n.textContent, off: window.__echo.state.noPhrases }; });
+  check('when the speech service refuses name hints, captions restart quietly without them (no "Captions stopped")', phr.text === '' && phr.off === true, JSON.stringify(phr));
   await page.evaluate(() => window.__echo.handleSpeechError('not-allowed'));
   check('mic-blocked error explains what to do', /microphone is blocked/.test(await text(page, '#noticeText')));
   await page.click('#noticeClose');
@@ -579,6 +581,8 @@ async function openLab(page) {
   await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
   const ax = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(x => `${x.id}: ${x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')}`));
   check('no WCAG AA problems in night guard', ax.length === 0, ax.join(' | '));
+  // the fake test microphone beeps; if night guard heard it as an alarm meanwhile, answer it first
+  if (await visible(page, '#nightAlarm')) await page.click('#nightAwake');
   await page.click('#nightStop');
   await sleep(300);
   check('stopping night guard turns the microphone it started back off', !(await page.$eval('#night', d => d.open)) && !(await page.evaluate(() => window.__echo.state.listening)));
