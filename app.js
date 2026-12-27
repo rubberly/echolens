@@ -915,7 +915,6 @@ function feelVoice(rms, samples, rate) {
   if (voiceModel && style === 'voice' && samples) return feelVoiceTrained(rms, samples, rate, now);
   const talking = voiceTalking(now) && !state.speaking;
   const tap = voice.push(rms, talking);
-  if (state.voiceView) vvFeed(rms, samples, rate, tap, talking);
   const free = now > state.alertBuzzUntil; // alerts' own buzz always wins
   if (tap) {
     if (style === 'taps' && free) buzz(tap.ms);
@@ -944,7 +943,6 @@ function feelVoice(rms, samples, rate) {
 function feelVoiceTrained(rms, samples, rate, now) {
   const talk = state.mlTalk && !state.speaking;
   const tap = voice.push(rms, talk);
-  if (state.voiceView) vvFeed(rms, samples, rate, tap, talk);
   const free = now > state.alertBuzzUntil;
   const ratio = rms / voice.base;
   const v = talk && rms > Math.max(voice.floor * 2, 0.008) ? voicing(samples, rate) : null;
@@ -1082,7 +1080,7 @@ async function startListening() {
     state.recogWanted = true;
     startRecognition();
   }
-  if (state.asrOn || S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone || S.voices || state.lipMode || state.night || state.voiceView) await startAudio(stream);
+  if (state.asrOn || S.soundAlerts || S.soundTags || S.voiceFeel || S.voiceTone || S.voices || state.lipMode || state.night) await startAudio(stream);
   else stream.getTracks().forEach(t => t.stop());
   keepAwake();
   setStatus();
@@ -1145,6 +1143,7 @@ function musicBlock(input, rate) {
   // time comes from the sound itself (samples heard so far), so blocks that arrive in bursts don't change the tempo
   musicSamples += input.length;
   const s = musicDet && musicDet.push(input, rate, musicSamples / rate * 1000);
+  mgFeed(input, rate, s);
   if (!s) return;
   if (Date.now() > state.alertBuzzUntil) buzz(Math.round(30 + 60 * s)); // alerts' own buzz always wins
   const p = $('musicPulse');
@@ -1155,6 +1154,81 @@ function musicBlock(input, rate) {
   const bpm = musicDet.bpm;
   if (bpm >= 40 && bpm <= 220) $('musicBpm').textContent = `${bpm} beats a minute`;
 }
+// The music in colors: every block of sound becomes a point. Height and color = how low or high the
+// notes are (the middle of the sound's spectrum: bass is low and red, high notes high and blue),
+// thickness = how loud, and a yellow line = each beat the phone taps. Height and color say the same
+// thing, so it reads without telling colors apart.
+const MG_SPAN = 6000, MG_LO = 100, MG_HI = 2000;
+const mg = { pts: [], raf: 0, peak: 0.05 };
+function mgCentroid(x, rate) {
+  // a small FFT of the newest 1024 samples, then the spectrum's center of mass
+  const N = 1024; if (x.length < N) return 0;
+  const re = new Float32Array(N), im = new Float32Array(N), off = x.length - N;
+  for (let i = 0; i < N; i++) re[i] = x[off + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+  for (let i = 1, j = 0; i < N; i++) { let b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; } }
+  for (let len = 2; len <= N; len <<= 1) {
+    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < N; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const p = i + k, q = p + len / 2, tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr;
+        re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti;
+        const n = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = n;
+      }
+    }
+  }
+  let sum = 0, wsum = 0;
+  const lo = Math.ceil(60 * N / rate), hi = Math.min(N / 2, Math.floor(8000 * N / rate));
+  for (let k = lo; k < hi; k++) { const m = Math.hypot(re[k], im[k]); sum += m; wsum += m * k * rate / N; }
+  return sum > 1e-6 ? wsum / sum : 0;
+}
+function mgFeed(input, rate, beat) {
+  let e = 0; for (let i = 0; i < input.length; i++) e += input[i] * input[i];
+  const rms = Math.sqrt(e / input.length);
+  mg.peak = Math.max(rms, mg.peak * 0.995, 0.02);
+  const lvl = clamp(rms / mg.peak, 0, 1);
+  // smoothed over about a quarter second, so the line follows the tune instead of jumping at every drum hit
+  const hz = lvl > 0.08 ? mgCentroid(input, rate) : 0;
+  if (hz) mg.pos = mg.pos == null ? mgPos(hz) : mg.pos * 0.8 + mgPos(hz) * 0.2; else mg.pos = null;
+  mg.lvl = (mg.lvl || 0) * 0.7 + lvl * 0.3;
+  mg.pts.push({ t: performance.now(), lvl: mg.lvl, hz, pos: mg.pos, beat: beat || 0 });
+  const now = performance.now();
+  while (mg.pts.length && now - mg.pts[0].t > MG_SPAN + 300) mg.pts.shift();
+}
+// 0 = bass, 1 = high notes
+function mgPos(hz) { return clamp(Math.log(Math.max(hz, MG_LO) / MG_LO) / Math.log(MG_HI / MG_LO), 0, 1); }
+// red (bass) through orange, yellow-green and teal to blue (high notes)
+function mgColor(p) { const k = Math.min(1, p * 1.25); return `hsl(${Math.round(8 + k * 210)}, 90%, ${Math.round(62 + k * 6)}%)`; }
+function mgDraw() {
+  if (!state.music) return;
+  mg.raf = requestAnimationFrame(mgDraw);
+  const c = $('musicGraph'), dpr = Math.min(2, devicePixelRatio || 1);
+  const w = c.clientWidth, h = c.clientHeight;
+  if (!w || !h) return;
+  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const now = performance.now(), top = 14, bot = h - 14;
+  const X = t => w - 6 - (now - t) / MG_SPAN * (w - 12);
+  const Y = p => bot - p * (bot - top);
+  g.font = '600 11px system-ui, sans-serif'; g.fillStyle = '#8a857a';
+  g.fillText(uiLang() === 'es' ? 'agudos' : 'high notes', 8, top + 4);
+  g.fillText(uiLang() === 'es' ? 'graves' : 'bass', 8, bot);
+  for (const p of mg.pts) if (p.beat) { // beats: full-height yellow lines, brighter for stronger beats
+    g.globalAlpha = (0.25 + 0.6 * p.beat) * clamp(1 - (now - p.t) / MG_SPAN, 0.2, 1);
+    g.fillStyle = '#f5c518'; g.fillRect(X(p.t) - 1.5, 4, 3, h - 8);
+  }
+  g.globalAlpha = 1; g.lineCap = 'round';
+  let prev = null;
+  for (const p of mg.pts) {
+    if (p.pos == null) { prev = null; continue; }
+    const pos = p.pos, x = X(p.t), y = Y(pos);
+    g.strokeStyle = mgColor(pos); g.lineWidth = 3 + p.lvl * 11;
+    g.beginPath(); g.moveTo(prev ? prev.x : x - 0.5, prev ? prev.y : y); g.lineTo(x, y); g.stroke();
+    prev = { x, y };
+  }
+}
 async function startMusic() {
   close($('settings'));
   musicDet = new BeatDetector(); musicSamples = 0;
@@ -1163,6 +1237,7 @@ async function startMusic() {
   $('musicNote').textContent = canVibrate ? '' : 'This browser can\'t vibrate (iPhones don\'t allow it), so only the circle shows the beat.';
   open($('music'));
   state.music = true;
+  mg.pts = []; cancelAnimationFrame(mg.raf); mgDraw();
   musicStartedMic = false;
   if (!state.listening) { musicStartedMic = true; await startListening(); }
   else if (!state.audio && state.micShared) await getMic().then(startAudio).catch(() => {});
@@ -1171,6 +1246,7 @@ async function startMusic() {
 function musicEnded() {
   if (!state.music) return;
   state.music = false;
+  cancelAnimationFrame(mg.raf);
   if (canVibrate) navigator.vibrate(0);
   if (musicStartedMic) stopListening();
 }
@@ -1212,192 +1288,6 @@ function showAmbient(kind, level) {
   $('ambWarn').hidden = !affecting;
   $('ambWarn').textContent = affecting ? t.warn : '';
   box.classList.toggle('loud', affecting);
-}
-
-// ---------- Voice view: talking turned into colors, shapes and taps ----------
-// Color = who is talking, height = how high the voice is, thickness = how loud, glow = the voice
-// humming (vowels, m, n...), a dot on top = each tap the phone buzzes, and a line that rises at the
-// end of a phrase = probably a question. The words below take the speaker's color and grow when loud.
-const VV_COLORS = { A: '#8fc8ff', B: '#ffab3d', C: '#c9a6ff', D: '#7ee0b0' };
-const VV_NONE = '#f5c518', VV_SPAN = 6000;
-const VV_LABELS = uiLang() === 'es' ? ['toques que sientes', 'voz más aguda', 'voz más grave'] : ['taps you feel', 'higher voice', 'lower voice'];
-const vv = { pts: [], raf: 0, feel: true, words: '', phrase: [], marks: [], lvl: 0, hum: false, who: '' };
-function vvColor(id) { return VV_COLORS[id] || VV_NONE; }
-function vvLastLine() { return [...transcript.lines].reverse().find(l => !l.tag && !l.you && l.text); }
-function vvWhoNow() { const l = vvLastLine(); return (l && l.voice) || ''; }
-function vvPoint(p) {
-  const now = p.t;
-  vv.pts.push(p);
-  while (vv.pts.length && now - vv.pts[0].t > VV_SPAN + 500) vv.pts.shift();
-  // a phrase: voiced points close together. When it ends, mark whether it went up (a question?)
-  if (p.hz) vv.phrase.push({ t: p.t, hz: p.hz, who: p.who });
-  else if (vv.phrase.length && now - vv.phrase[vv.phrase.length - 1].t > 350) {
-    const sh = pitchShape(vv.phrase);
-    if (sh && sh.shape === 'rising') { const e = vv.phrase[vv.phrase.length - 1]; vv.marks.push({ t: e.t, hz: e.hz, who: e.who, kind: '?' }); }
-    vv.phrase = [];
-  }
-  if (p.tap) { const o = $('vvOrb'); o.classList.remove('tap'); void o.offsetWidth; o.classList.add('tap'); }
-}
-function vvFeed(rms, samples, rate, tap, talking) {
-  const loud = talking && rms > Math.max(voice.floor * 2, 0.008);
-  const v = loud && samples ? voicing(samples, rate) : null;
-  const lvl = talking ? Math.min(1, rms / Math.max(voice.base * 2.2, 0.02)) : 0;
-  vvPoint({ t: performance.now(), lvl, hz: v && v.voiced ? v.pitch : 0, tap: tap ? tap.level : '', who: vvWhoNow() });
-  // feel it too: a tap per syllable, unless "Feel how people talk" is already buzzing
-  if (tap && vv.feel && S.vibrate && !feelStyle() && Date.now() > state.alertBuzzUntil) buzz(tap.ms);
-}
-function vvWordsShow() {
-  const l = vvLastLine();
-  const text = (transcript.interim || (l && l.text) || '').trim();
-  const who = transcript.interim ? vvWhoNow() : (l && l.voice) || '';
-  const key = who + '|' + text;
-  if (key === vv.words) return;
-  vv.words = key;
-  const box = $('vvWords');
-  box.textContent = '';
-  if (!text) return;
-  box.style.setProperty('--vv-c', vvColor(who));
-  if (who) box.append(el('span', 'vv-name', voiceLabel(who)));
-  const words = text.split(/\s+/).slice(-12);
-  const L = levelRing.length;
-  words.forEach((w, i) => {
-    const lv = L ? levelRing[Math.floor(i * L / words.length)] : 0.05;
-    const s = el('span', 'vv-word', w);
-    s.style.fontSize = Math.round(clamp(18 + Math.sqrt(lv) * 60, 18, 44)) + 'px';
-    s.style.animationDelay = (i * 60) + 'ms';
-    box.append(s);
-  });
-  const tone = l && !transcript.interim ? l.tone : '';
-  const mood = l && !transcript.interim && S.moods ? l.mood : '';
-  const asks = /\?\s*$/.test(text);
-  for (const [on, cls, label] of [[asks, 'ask', '↗ asking'], [tone === 'loud', 'loud', 'LOUD'], [tone === 'quiet', 'quiet', 'quiet'], [!!mood, 'mood', mood && MOODS[mood] ? MOODS[mood].join(' ') : '']]) {
-    if (on) box.append(el('span', 'vv-chip ' + cls, label));
-  }
-  $('vvFace').textContent = mood && MOODS[mood] ? MOODS[mood][0] : '';
-  $('vvWho').textContent = who ? `${voiceLabel(who)} is talking` : 'Someone is talking';
-}
-function vvDraw() {
-  if (!state.voiceView) return;
-  vv.raf = requestAnimationFrame(vvDraw);
-  const c = $('vvCanvas');
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const w = c.clientWidth, h = c.clientHeight;
-  if (!w || !h) return;
-  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-  const g = c.getContext('2d');
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, w, h);
-  const now = performance.now(), pts = vv.pts;
-  const lane = 30, top = lane + 16, bot = h - 18;
-  const X = t => w - 8 - (now - t) / VV_SPAN * (w - 16);
-  const Y = hz => bot - Math.log2(clamp(hz, 75, 400) / 75) / Math.log2(400 / 75) * (bot - top);
-  // guides
-  g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 1;
-  for (const hz of [100, 180, 300]) { g.beginPath(); g.moveTo(0, Y(hz)); g.lineTo(w, Y(hz)); g.stroke(); }
-  g.beginPath(); g.setLineDash([2, 5]); g.moveTo(0, lane); g.lineTo(w, lane); g.stroke(); g.setLineDash([]);
-  g.fillStyle = 'rgba(255,255,255,.5)'; g.font = '600 12px system-ui, sans-serif';
-  g.fillText(VV_LABELS[0], 8, 12);
-  g.fillText(VV_LABELS[1], 8, top + 12);
-  g.fillText(VV_LABELS[2], 8, bot - 6);
-  // the voice: a glowing ribbon while it hums, sparks for hissy sounds (s, sh, t)
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  let smooth = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i];
-    const x = X(b.t); if (x < -20) continue;
-    const fade = clamp(1 - (now - b.t) / VV_SPAN, 0, 1);
-    const col = vvColor(b.who);
-    if (a.hz && b.hz && b.t - a.t < 250) {
-      smooth = smooth ? smooth * 0.6 + b.hz * 0.4 : b.hz;
-      g.globalAlpha = 0.25 + 0.75 * fade;
-      g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 8 + b.lvl * 16;
-      g.lineWidth = 3 + b.lvl * 22;
-      g.beginPath(); g.moveTo(X(a.t), Y(a.sm || a.hz)); g.lineTo(x, Y(smooth)); g.stroke();
-      b.sm = smooth;
-    } else {
-      smooth = 0;
-      if (b.lvl > 0.12 && !b.hz) {
-        g.shadowBlur = 0; g.globalAlpha = 0.5 * fade; g.fillStyle = col;
-        for (let k = 0; k < 2; k++) { g.beginPath(); g.arc(x + (k * 3), bot - 8 - ((i * 7 + k * 11) % 22), 1.2 + b.lvl * 2.5, 0, 6.3); g.fill(); }
-      }
-    }
-  }
-  g.shadowBlur = 0;
-  // taps: one dot per buzz, bigger for louder
-  for (const p of pts) {
-    if (!p.tap) continue;
-    const x = X(p.t), age = now - p.t, col = vvColor(p.who);
-    const r = p.tap === 'loud' ? 10 : p.tap === 'quiet' ? 4.5 : 7;
-    g.globalAlpha = 0.35 + 0.65 * clamp(1 - age / VV_SPAN, 0, 1);
-    g.fillStyle = col; g.beginPath(); g.arc(x, lane / 2 + 2, r, 0, 6.3); g.fill();
-    if (age < 500) { g.globalAlpha = 1 - age / 500; g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.arc(x, lane / 2 + 2, r + age / 25, 0, 6.3); g.stroke(); }
-  }
-  // questions: the voice went up at the end
-  vv.marks = vv.marks.filter(m => now - m.t < VV_SPAN);
-  for (const m of vv.marks) {
-    const x = X(m.t), y = Y(m.hz) - 26;
-    g.globalAlpha = 1; g.fillStyle = vvColor(m.who);
-    g.beginPath(); g.arc(x, y, 13, 0, 6.3); g.fill();
-    g.fillStyle = '#000'; g.font = '800 17px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('?', x, y + 1); g.textAlign = 'start'; g.textBaseline = 'alphabetic';
-  }
-  g.globalAlpha = 1;
-  // the orb: color of who's talking, grows with loudness, glows while the voice hums
-  const last = pts[pts.length - 1];
-  const live = last && now - last.t < 300 ? last : null;
-  vv.lvl = vv.lvl * 0.8 + (live ? live.lvl : 0) * 0.2;
-  const o = $('vvOrb');
-  o.style.setProperty('--vv-c', vvColor(live ? live.who : vvWhoNow()));
-  o.style.setProperty('--vv-s', (0.75 + vv.lvl * 0.7).toFixed(3));
-  o.classList.toggle('hum', !!(live && live.hz));
-  if (now - (vv.wordsAt || 0) > 200) { vv.wordsAt = now; vvWordsShow(); }
-}
-async function openVoiceView() {
-  vv.pts = []; vv.marks = []; vv.phrase = []; vv.words = '';
-  $('vvWords').textContent = ''; $('vvFace').textContent = '';
-  $('vvWho').textContent = state.demo ? 'Demo: two made-up voices' : 'Waiting for someone to talk…';
-  state.voiceView = true;
-  open($('voiceView'));
-  cancelAnimationFrame(vv.raf); vvDraw();
-  vv.started = !state.demo && !state.listening;
-  if (vv.started) await startListening();
-  else if (!state.demo && !state.audio) getMic().then(startAudio).catch(() => {});
-}
-function closeVoiceView() { close($('voiceView')); }
-$('voiceView').addEventListener('close', () => {
-  state.voiceView = false; cancelAnimationFrame(vv.raf); clearInterval(state.demoVoice);
-  if (vv.started && state.listening) stopListening(); // it was only on for Voice view
-  vv.started = false;
-});
-$('voiceViewBtn').addEventListener('click', openVoiceView);
-$('vvClose').addEventListener('click', closeVoiceView);
-$('vvFeel').addEventListener('click', () => {
-  vv.feel = !vv.feel;
-  $('vvFeel').setAttribute('aria-pressed', String(vv.feel));
-  $('vvFeel').textContent = vv.feel ? 'Feel it: on' : 'Feel it: off';
-  if (!vv.feel && canVibrate) navigator.vibrate(0);
-});
-// the demo's made-up voices: a question that rises at the end, then a loud happy answer
-function demoVoices() {
-  const SYL = [
-    ['B', 150, 145, 180, .5], ['B', 160, 150, 160, .5], ['B', 140, 150, 140, .45], ['B', 155, 160, 200, .5], ['B', 165, 180, 180, .55], ['B', 200, 260, 320, .6], ['', 0, 0, 450, 0],
-    ['A', 230, 290, 260, .95], ['', 0, 0, 120, 0], ['A', 240, 220, 150, .8], ['A', 210, 200, 170, .75], ['A', 230, 210, 160, .8], ['A', 200, 180, 260, .7], ['', 0, 0, 500, 0],
-  ];
-  let i = 0, t0 = performance.now(), steps = [];
-  let at = 0;
-  for (const [who, h1, h2, ms, lvl] of SYL) { steps.push({ who, h1, h2, ms, lvl, at }); at += ms + (who ? 70 : 0); }
-  const total = at;
-  clearInterval(state.demoVoice);
-  state.demoVoice = setInterval(() => {
-    const now = performance.now(), e = (now - t0) % total;
-    const s = steps.find(x => e >= x.at && e < x.at + x.ms + (x.who ? 70 : 0)) || steps[steps.length - 1];
-    const k = (e - s.at) / s.ms;
-    const voiced = s.who && k <= 1;
-    const tap = voiced && k < 0.25 && (!vv.lastSyl || vv.lastSyl !== s) ? (s.lvl > .9 ? 'loud' : s.lvl < .4 ? 'quiet' : 'normal') : '';
-    if (tap) { vv.lastSyl = s; if (vv.feel && S.vibrate) buzz(VOICE_TAP_MS[tap] || 40); }
-    vvPoint({ t: now, lvl: voiced ? s.lvl * (0.75 + 0.25 * Math.sin(k * Math.PI)) : 0, hz: voiced ? s.h1 + (s.h2 - s.h1) * k : 0, tap, who: s.who || (steps.find(x => x.who && x.at > s.at) || {}).who || '' });
-    i++;
-  }, 40);
 }
 
 // ---------- night guard ----------
@@ -1688,26 +1578,31 @@ function demoAct(act) {
     $('musicLyrics').textContent = '';
     $('musicNote').textContent = 'Demo: a made-up beat at 120 beats a minute.';
     open($('music')); state.music = true;
+    mg.pts = []; cancelAnimationFrame(mg.raf); mgDraw();
     const RATE = 44100, BLOCK = 2048; let n = 0;
+    const TUNE = [1047, 1319, 1568, 1760, 1568, 1319, 98, 110, 131, 147, 131, 110]; // a made-up tune: high notes, then a bass line
     clearInterval(state.demoBeat);
     state.demoBeat = setInterval(() => {
       const blk = new Float32Array(BLOCK);
-      for (let i = 0; i < BLOCK; i++) { const t = (n * BLOCK + i) / RATE, k = t % 0.5; blk[i] = 0.6 * Math.exp(-k / 0.06) * Math.sin(2 * Math.PI * 60 * k); }
+      for (let i = 0; i < BLOCK; i++) {
+        const t = (n * BLOCK + i) / RATE, k = t % 0.5, f = TUNE[Math.floor(t / 0.5) % TUNE.length];
+        const kick = 0.6 * Math.exp(-k / 0.06) * Math.sin(2 * Math.PI * 60 * k);
+        const tune = k > 0.12 ? 0.35 * Math.sin(2 * Math.PI * f * t) * Math.min(1, (k - 0.12) / 0.03) : 0; // the tune comes in between the kicks
+        blk[i] = kick + tune;
+      }
       levelRing.push(0.05 + 0.25 * Math.abs(Math.sin(n / 5))); if (levelRing.length > 48) levelRing.shift();
       n++; musicBlock(blk, RATE);
     }, BLOCK / RATE * 1000);
     state.demoTimers.push(setTimeout(() => flowLyrics(DEMO_LYRICS[0]), 1200), setTimeout(() => flowLyrics(DEMO_LYRICS[1]), 3400));
   }
   if (act === 'closeMusic') { clearInterval(state.demoBeat); close($('music')); }
-  if (act === 'voiceView') { openVoiceView(); demoVoices(); }
-  if (act === 'closeVoiceView') closeVoiceView();
 }
 
 function stopDemo(finished) {
   state.demoTimers.forEach(clearTimeout);
   state.demoTimers = [];
   clearInterval(state.demoBeat); clearInterval(state.demoVoice);
-  if (state.demo) for (const id of ['show', 'recapDlg', 'homeMap', 'music', 'voiceView']) close($(id));
+  if (state.demo) for (const id of ['show', 'recapDlg', 'homeMap', 'music']) close($(id));
   if (state.demo && !$('alert').hidden && $('alert').classList.contains('urgent')) $('alertClose').click();
   const was = state.demo;
   state.demo = false;
@@ -2714,7 +2609,7 @@ renderLink();
 renderHearing(); renderStrobe();
 
 window.__echo = {
-  get S() { return S; }, get nightNow() { return nightNow; }, knocks, knockHeard, aiRecent, doorEvidence, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, vv, openVoiceView, ambient, ambientUpdate, showAmbient, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
+  get S() { return S; }, get nightNow() { return nightNow; }, mg, mgPos, mgCentroid, knocks, knockHeard, aiRecent, doorEvidence, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, ambient, ambientUpdate, showAmbient, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
   asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

@@ -309,7 +309,7 @@ async function openLab(page) {
   await until(7600);
   check('demo shows captions without a microphone', (await page.$$('#lines .line')).length >= 2);
   check('demo doorbell alert shows', /door/i.test(await text(page, '#alertTitle')));
-  check('demo banner says which part of the tour it is', /2 of 7/.test(await text(page, '#noticeText')), await text(page, '#noticeText'));
+  check('demo banner says which part of the tour it is', /2 of 6/.test(await text(page, '#noticeText')), await text(page, '#noticeText'));
   await shot(page, '08-demo-doorbell');
   check('the demo shows a "Back to home" button', await visible(page, '#demoHome'));
   await page.click('#mainBtn');
@@ -347,23 +347,20 @@ async function openLab(page) {
   const dmu = await page.evaluate(() => ({ open: document.querySelector('#music').open, bpm: document.querySelector('#musicBpm').textContent, words: document.querySelectorAll('#musicLyrics span').length }));
   check('demo shows Feel the music with the beat and flowing words', dmu.open && /beats a minute/.test(dmu.bpm) && dmu.words >= 5, JSON.stringify(dmu));
   check('the Stop button stays on screen under the lyrics', await page.$eval('#musicStop', b => b.getBoundingClientRect().bottom <= innerHeight));
+  await sleep(1200);
   await shot(page, '08d-demo-music');
-  await until(41500);
-  check('demo closes the music screen and opens Voice view', !(await page.$eval('#music', d => d.open)) && /7 of 7/.test(await text(page, '#noticeText')) && await page.$eval('#voiceView', d => d.open));
-  await until(43200);
-  const vvs = await page.evaluate(() => {
-    const c = document.querySelector('#vvCanvas'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data;
-    let lit = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 40) lit++;
-    const e = window.__echo.vv;
-    return { lit, taps: e.pts.filter(p => p.tap).length, voiced: e.pts.filter(p => p.hz).length, who: new Set(e.pts.map(p => p.who).filter(Boolean)).size,
-      question: e.marks.some(m => m.kind === '?'), words: document.querySelector('#vvWords').textContent, orb: getComputedStyle(document.querySelector('#vvOrb')).getPropertyValue('--vv-c').trim() };
+  const dmg = await page.evaluate(() => {
+    const c = document.querySelector('#musicGraph'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data;
+    let lit = 0, warm = 0, cool = 0;
+    for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 40) { lit++; if (d[i] > d[i + 2] + 40) warm++; if (d[i + 2] > d[i] + 40) cool++; }
+    return { lit, warm, cool, beats: window.__echo.mg.pts.filter(p => p.beat).length };
   });
-  check('Voice view draws the voice: colored line, taps and two speakers', vvs.lit > 400 && vvs.taps >= 5 && vvs.voiced >= 20 && vvs.who === 2, JSON.stringify({ ...vvs, words: undefined }));
-  check('Voice view marks a question where the voice went up', vvs.question);
-  check('Voice view shows the words in the speaker\'s color, marked LOUD', /miss/.test(vvs.words) && /LOUD/.test(vvs.words) && /^#/.test(vvs.orb), vvs.words + ' ' + vvs.orb);
-  check('Voice view fits on the phone screen', await page.$eval('#vvClose', b => b.getBoundingClientRect().bottom <= innerHeight + 1) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await shot(page, '08e-demo-voice-view');
-  await until(47200);
+  check('demo music shows the song in colors: low notes red, high notes blue, a line for each beat', dmg.lit > 300 && dmg.warm > 20 && dmg.cool > 20 && dmg.beats >= 3, JSON.stringify(dmg));
+  check('the music picture and its key fit on the phone screen', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await until(42600);
+  check('demo closes the music screen and says what else is in Settings', !(await page.$eval('#music', d => d.open)) && /Also in Settings/.test(await text(page, '#noticeText')), await text(page, '#noticeText'));
+  check('there is no Voice view any more: the colored picture is only for music', !(await page.$('#voiceViewBtn')) && !(await page.$('#voiceView')));
+  await until(45600);
   check('demo ends with an invitation to start', /demo/.test(await text(page, '#noticeText')) && await visible(page, '#noticeAction'));
   check('demo did not save "Alex" as your name', (await page.evaluate(() => JSON.stringify(window.__echo.S.names))) === '[]');
   check('demo never turned on the microphone', await page.evaluate(() => window.__echo.state.audio === null && !window.__echo.state.listening));
@@ -621,25 +618,16 @@ async function openLab(page) {
       e.musicBlock(blk, RATE);
       await new Promise(r => setTimeout(r, 46));
     }
-    return { open: document.querySelector('#music').open, on: e.state.music, bpm: document.querySelector('#musicBpm').textContent };
+    // the picture: a low hum, then a high whistle, sits low and red, then high and blue
+    const tone = (hz, n) => { for (let b = 0; b < n; b++) { const blk = new Float32Array(BLOCK); for (let i = 0; i < BLOCK; i++) blk[i] = 0.3 * Math.sin(2 * Math.PI * hz * (b * BLOCK + i) / RATE); e.musicBlock(blk, RATE); } return e.mg.pts[e.mg.pts.length - 1]; };
+    const low = tone(150, 4), high = tone(2500, 4);
+    return { open: document.querySelector('#music').open, on: e.state.music, bpm: document.querySelector('#musicBpm').textContent, low: e.mgPos(low.hz), high: e.mgPos(high.hz) };
   });
+  check('the music picture puts a low hum low and a high whistle high', mus.low < 0.25 && mus.high > 0.75, JSON.stringify(mus));
   check('feel the music: taps with the beat and shows the tempo', mus.open && mus.on && /^1(1\d|2[0-6]) /.test(mus.bpm) && /beats a minute/.test(mus.bpm), JSON.stringify(mus));
   await page.click('#musicStop');
   await sleep(200);
   check('stopping the music screen turns it off', !(await page.evaluate(() => window.__echo.state.music)));
-  // Voice view: the top-bar button opens it with the microphone on; a made-up rising voice gets a "?"
-  await page.click('#voiceViewBtn');
-  await sleep(1500);
-  const vl = await page.evaluate(() => {
-    const e = window.__echo;
-    return { open: document.querySelector('#voiceView').open, on: e.state.voiceView, mic: !!e.state.audio };
-  });
-  check('Voice view opens from the top bar and listens', vl.open && vl.on && vl.mic, JSON.stringify(vl));
-  await page.click('#vvFeel');
-  check('Voice view can turn its taps off', (await text(page, '#vvFeel')) === 'Feel it: off');
-  await page.click('#vvFeel');
-  await page.click('#vvClose');
-  await sleep(200);
   // background noise: notes for music, speech bubbles for other voices, bigger when louder, a warning while someone talks
   const ambs = await page.evaluate(async () => {
     const e = window.__echo, box = document.querySelector('#ambient'), cat = (n, s) => [{ categoryName: n, score: s }];
@@ -662,7 +650,6 @@ async function openLab(page) {
   check('louder music grows the notes and warns it may affect the captions, above the captions not over them', ambs.loud.level > ambs.quiet.level + 0.3 && /Music may be affecting captions/.test(ambs.loud.warn) && ambs.above, JSON.stringify(ambs.loud) + ' above:' + ambs.above);
   check('other people talking shows speech bubbles labeled "Other voices"', ambs.chat.label === 'Other voices' && ambs.chat.bubbles >= 5, JSON.stringify(ambs.chat));
   check('a siren is never shown as background noise', ambs.sirenHidden);
-  check('Done closes Voice view', !(await page.$eval('#voiceView', d => d.open)) && !(await page.evaluate(() => window.__echo.state.voiceView)));
   // home map: a doorbell a minute ago lights up the front door
   await page.evaluate(() => { localStorage.setItem('echolens.soundLog', JSON.stringify([{ type: 'doorbell', at: Date.now() - 60000 }, { type: 'water', at: Date.now() - 5 * 3600e3 }])); window.__echo.renderHomeMap(); });
   const map = await page.evaluate(() => { const r = n => document.querySelector(`#hmPlan [data-room="${n}"]`); return { door: r('Front door').className, doorText: r('Front door').textContent, kitchen: r('Kitchen').className, bath: r('Bathroom').className }; });

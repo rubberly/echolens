@@ -38,7 +38,6 @@
   <p id="status" class="status" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="statusText">Paused</span></p>
   <nav class="top-actions" aria-label="Menu">
     <button id="nightBtn" class="icon-btn" aria-label="Night guard"><svg aria-hidden="true"><use href="#i-moon"/></svg></button>
-    <button id="voiceViewBtn" class="icon-btn" aria-label="Voice view: see and feel how people talk"><svg aria-hidden="true"><use href="#i-wave"/></svg></button>
     <button id="lipBtn" class="icon-btn" aria-label="Lip-reading mode"><svg aria-hidden="true"><use href="#i-lips"/></svg></button>
     <button id="historyBtn" class="icon-btn" aria-label="Saved conversations"><svg aria-hidden="true"><use href="#i-history"/></svg></button>
     <button id="settingsBtn" class="icon-btn" aria-label="Settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
@@ -315,39 +314,20 @@
 <dialog id="music" class="night" aria-labelledby="musicTitle">
   <div class="night-idle music-in">
     <h2 id="musicTitle">Feel the music</h2>
-    <p class="night-sub">Put the phone near the speaker, or hold it. It taps with the beat and the circle pulses: stronger beats, stronger taps.</p>
+    <p class="night-sub">Hold the phone or put it near the speaker. It taps with the beat, and the picture shows the music: low notes red, high notes blue.</p>
     <div class="music-pulse" id="musicPulse" aria-hidden="true"></div>
     <p class="music-bpm" id="musicBpm" role="status">Listening for a beat…</p>
+    <canvas id="musicGraph" class="music-graph" role="img" aria-label="The music as a moving picture: higher and bluer means higher notes, lower and redder means bass, thicker means louder, and a yellow line is each beat you feel"></canvas>
+    <ul class="music-key" aria-label="How to read the picture">
+      <li><i class="k-low"></i>Low and red: bass</li>
+      <li><i class="k-high"></i>High and blue: high notes</li>
+      <li><i class="k-thick"></i>Thick: louder</li>
+      <li><i class="k-beat"></i>Yellow line: a beat you feel</li>
+    </ul>
     <div id="musicLyrics" class="lyrics" aria-live="off"></div>
     <p class="night-sub small-print">Sung words come from the captions, so they can be wrong. Louder singing makes bigger words.</p>
     <p class="night-sub" id="musicNote"></p>
     <button class="secondary" id="musicStop">Stop</button>
-  </div>
-</dialog>
-
-<dialog id="voiceView" class="night vv" aria-labelledby="vvTitle">
-  <div class="vv-in">
-    <header class="vv-head">
-      <h2 id="vvTitle">Voice view</h2>
-      <p class="vv-who" id="vvWho" role="status">Waiting for someone to talk…</p>
-    </header>
-    <div class="vv-stage">
-      <div class="vv-orb" id="vvOrb" aria-hidden="true"><span class="vv-orb-ring"></span><span class="vv-orb-face" id="vvFace"></span></div>
-      <canvas id="vvCanvas" aria-label="A moving line of the voice: higher means a higher voice, thicker means louder, and each dot on top is a tap you feel" role="img"></canvas>
-    </div>
-    <p class="vv-words" id="vvWords" aria-live="polite"></p>
-    <ul class="vv-key" aria-label="How to read it">
-      <li><i class="k-color"></i>Color: who is talking</li>
-      <li><i class="k-up"></i>Up: higher voice</li>
-      <li><i class="k-thick"></i>Thick: louder</li>
-      <li><i class="k-glow"></i>Glow: voice humming</li>
-      <li><i class="k-tap"></i>Dot: a tap you feel</li>
-      <li><i class="k-ask"></i>Line rises at the end: a question</li>
-    </ul>
-    <div class="vv-actions">
-      <button class="secondary" id="vvFeel" aria-pressed="true">Feel it: on</button>
-      <button class="secondary" id="vvClose">Done</button>
-    </div>
   </div>
 </dialog>
 
