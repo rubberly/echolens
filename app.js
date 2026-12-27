@@ -716,8 +716,11 @@ function handleSpeechError(code) {
 // ---------- microphone + sound model ----------
 async function getMic() {
   return navigator.mediaDevices.getUserMedia({
-    // automatic gain would even out loud and quiet voices, so it's off when the app needs to tell them apart
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: !(S.voiceFeel || S.voiceTone || S.voices || state.lipMode),
+    // Automatic gain is always off. In a quiet room (nobody talking) it turns the microphone far up, so a sudden
+    // doorbell, phone or alarm comes in squashed and distorted until it turns back down: sounds were missed most
+    // when nobody was talking. It also evens out loud and quiet voices. The sound AI works at any level, and
+    // private captions make quiet speech louder themselves (normalizeSpeech).
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false,
       // the Sightline glasses give 2 or 4 microphones (left and right arm), which tell where a sound came from
       channelCount: S.direction ? { ideal: 4 } : 1 },
   });
