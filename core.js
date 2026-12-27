@@ -1931,6 +1931,83 @@ export class BeepDetector {
   reset() { this.hist = []; this.low = []; }
 }
 
+// ---------- Knocking ----------
+// The sound AI is weak at knocks: a knock is short, so it rarely scores "Knock" high in two windows
+// in a row. This check listens for the pattern itself: 2 to 6 sharp taps (a jump in loudness that dies
+// away fast), 0.1 to 0.7 s apart, as one short burst with quiet before and after. Footsteps and typing
+// keep going, so they don't make a burst. The app also checks the sound AI doesn't hear talking.
+const KNOCK = { frameMs: 10, rise: 3.5, jump: 2, decay: 0.4, decayMs: 80, settle: 0.5, settleMs: 90, gapMin: 0.1, gapMax: 0.7, quietBefore: 0.8, quietAfter: 0.6, minLevel: 0.004 };
+export class KnockDetector {
+  constructor() { this.reset(); }
+  reset() { this.t = 0; this.acc = 0; this.n = 0; this.env = []; this.onsets = []; this.pending = null; this.used = -1; }
+  // samples: one block from the microphone. Returns { knocks, strength } when a burst of knocks just ended, else null.
+  push(samples, rate) {
+    const fl = Math.max(1, Math.round(rate * KNOCK.frameMs / 1000));
+    let out = null;
+    for (let i = 0; i < samples.length; i++) {
+      this.acc += samples[i] * samples[i]; this.n++;
+      if (this.n < fl) continue;
+      const e = Math.sqrt(this.acc / this.n); this.acc = 0; this.n = 0;
+      this.t += KNOCK.frameMs / 1000;
+      this.frame(e);
+      const r = this.check();
+      if (r) out = r;
+    }
+    return out;
+  }
+  frame(e) {
+    const env = this.env;
+    // waiting to see if the last jump dies away fast (a tap) or keeps going (a voice, music, a bang that rings)
+    if (this.pending) {
+      const p = this.pending, age = this.t - p.t;
+      if (!p.fell) {
+        if (e <= p.peak * KNOCK.decay) p.fell = true;
+        else if (age > KNOCK.decayMs / 1000) this.pending = null; // kept going: a voice or music, not a tap
+        else p.peak = Math.max(p.peak, e);
+      } else if (e > p.peak * KNOCK.settle) this.pending = null; // came back up: a word, not a knock
+      else if (age >= KNOCK.settleMs / 1000) { this.onsets.push({ t: p.t, s: p.peak / p.floor }); this.pending = null; }
+    } else if (env.length >= 12) {
+      const before = env.slice(-12, -2).slice().sort((a, b) => a - b);
+      const floor = Math.max(before[Math.floor(before.length / 2)], 1e-5);
+      const prev = Math.min(env[env.length - 1], env[env.length - 2]); // a tap can start part-way through a frame
+      if (e >= KNOCK.minLevel && e >= floor * KNOCK.rise && e >= prev * KNOCK.jump) this.pending = { t: this.t, peak: e, floor, min: e };
+    }
+    env.push(e);
+    if (env.length > 40) env.shift();
+    while (this.onsets.length && this.t - this.onsets[0].t > 6) this.onsets.shift();
+  }
+  check() {
+    const o = this.onsets;
+    if (o.length < 2) return null;
+    const last = o[o.length - 1];
+    if (this.t - last.t < KNOCK.quietAfter || last.t <= this.used) return null; // still going, or already reported
+    // walk back from the last tap while the gaps look like knocking
+    let i = o.length - 1;
+    while (i > 0) { const g = o[i].t - o[i - 1].t; if (g < KNOCK.gapMin || g > KNOCK.gapMax) break; i--; }
+    const burst = o.slice(i);
+    this.used = last.t;
+    const quietBefore = i === 0 ? true : burst[0].t - o[i - 1].t >= KNOCK.quietBefore;
+    if (burst.length < 2 || burst.length > 6 || !quietBefore) return null;
+    return { knocks: burst.length, strength: Math.min(...burst.map(b => b.s)) };
+  }
+}
+// What the sound AI says about a moment, for deciding if a tap pattern is knocking.
+const KNOCKISH = ['knock', 'door', 'tap', 'wood', 'thump, thud', 'doorbell', 'ding-dong', 'slam'];
+export function knockScore(categories) {
+  let k = 0;
+  for (const c of categories || []) if (KNOCKISH.includes(String(c.categoryName).toLowerCase())) k = Math.max(k, c.score);
+  return k;
+}
+// A burst of taps counts as knocking when the sound AI doesn't hear talking or music over it,
+// and either it hears something like a knock or there were 3 or more clear taps.
+export function isKnocking(burst, ai) {
+  if (!burst) return false;
+  const { knock = 0, speech = 0, music = 0 } = ai || {};
+  // words and music have sharp starts too: over them, only count it if the sound AI hears a knock
+  if (speech >= 0.3 || music >= 0.3) return knock >= 0.15;
+  return knock >= 0.05 || burst.knocks >= 3;
+}
+
 // When the sound AI is sure it hears dishes or clinking glass, a beep pattern is probably that, not an alarm.
 const CLINK_LABELS = ['dishes, pots, and pans', 'cutlery, silverware', 'chink, clink', 'glass', 'wind chime', 'bell', 'jingle bell', 'tuning fork', 'music', 'musical instrument', 'telephone bell ringing', 'ringtone', 'telephone'];
 export function clinkNotAlarm(categories) {

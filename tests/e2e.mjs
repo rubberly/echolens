@@ -197,6 +197,21 @@ async function openLab(page) {
   const vib = await page.evaluate(() => [window.__echo.S.alertTypes.alarm, typeof navigator.vibrate]);
   check('vibration API present for alert buzzes', vib[1] === 'function', JSON.stringify(vib));
 
+  // knocking: the knock check raises the door alert when the sound AI agrees, and not over talking
+  const knock = await page.evaluate(() => {
+    const E = window.__echo; E.alerter.lastFired = {}; E.aiRecent.length = 0; E.state.knockAt = 0;
+    E.aiRecent.push({ at: Date.now(), knock: 0, speech: 0.9, music: 0 });
+    E.knockHeard({ knocks: 3, strength: 8 });
+    const overTalk = /door/i.test(document.getElementById('alertTitle').textContent) && !document.getElementById('alert').hidden;
+    const evidenceBefore = E.doorEvidence();
+    E.aiRecent.length = 0; E.aiRecent.push({ at: Date.now(), knock: 0.12, speech: 0, music: 0 });
+    E.knockHeard({ knocks: 2, strength: 8 });
+    return { overTalk, evidenceBefore, shown: !document.getElementById('alert').hidden, title: document.getElementById('alertTitle').textContent, evidenceAfter: E.doorEvidence() };
+  });
+  check('knocking raises "Someone at the door", but taps over talking do not', !knock.overTalk && knock.shown && /door/i.test(knock.title), JSON.stringify(knock));
+  check('the trained layer\'s "doorbell" needs door-like sound first (no random door alerts)', !knock.evidenceBefore && knock.evidenceAfter, JSON.stringify(knock));
+  await page.click('#alertClose');
+
   // ambient sounds become caption tags
   await page.evaluate(() => {
     const f = [{ categoryName: 'Laughter', score: 0.8 }];

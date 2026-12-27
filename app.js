@@ -7,7 +7,7 @@ import {
   soundDirection, directionWords, DirectionTrack, NIGHT_SOUNDS, nightStage,
   recap, recapText, makeRoomCode, parseRoomCode, roomLineAction, sameSpeech, capitalize,
   baseLang, needsTranslation, plainEnglish, emergencyTextLink,
-  BeepDetector, clinkNotAlarm, fixWords, wordsToKnowList, newWordsIn,
+  BeepDetector, KnockDetector, knockScore, isKnocking, clinkNotAlarm, fixWords, wordsToKnowList, newWordsIn,
   learnFixes, rememberFixes, applyFixes, searchHistory, logSound } from './core.js';
 import { classNotesHTML, classNotesText, notesFileName } from './notes.js';
 import { SPEECH_LANGS, TRANSLATE_LANGS } from './languages.js';
@@ -42,6 +42,7 @@ const transcript = new Transcript();
 const alerter = new SoundAlerter();
 const tagger = new Tagger();
 const beeps = new BeepDetector();
+const knocks = new KnockDetector(); // knocking: the sound AI often misses it, so a check of its own
 const voice = new VoiceFeel();
 const unclear = new UnclearWatch();
 const loud = new LoudDetector();
@@ -750,6 +751,7 @@ function audioBlock(channels, rate) {
     const input = channels[0];
     if (!audioWin.win || audioWin.rate !== rate) { audioWin.win = new Float32Array(Math.round(rate * 0.975)); audioWin.filled = 0; audioWin.since = 0; audioWin.rate = rate; }
     const win = audioWin.win;
+    if (S.soundAlerts && !(Date.now() < (state.selfSoundUntil || 0))) { const kb = knocks.push(input, rate); if (kb) knockHeard(kb); }
     let sum = 0;
     for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
     const rms = Math.sqrt(sum / input.length);
@@ -814,6 +816,7 @@ function stopAudio() {
   alerter.reset();
   tagger.reset();
   beeps.reset();
+  knocks.reset();
 }
 
 function alarmWanted() { return S.soundAlerts && (state.night ? NIGHT_SOUNDS.includes('alarm') : S.alertTypes.alarm !== false); }
@@ -958,7 +961,27 @@ function feelVoiceTrained(rms, samples, rate, now) {
   }
 }
 
+// What the sound AI heard in the last few seconds, to tell knocking from words, music and footsteps.
+const aiRecent = [];
+function recentAI(ms = 3000) {
+  const t = Date.now(), out = { knock: 0, speech: 0, music: 0 };
+  for (const r of aiRecent) if (t - r.at <= ms) for (const k of Object.keys(out)) out[k] = Math.max(out[k], r[k]);
+  return out;
+}
+const MUSIC_LABELS = ['music', 'musical instrument', 'singing', 'song'];
+function knockHeard(burst) {
+  const ai = state.classifier ? recentAI() : {};
+  if (!isKnocking(burst, ai)) return;
+  state.knockAt = Date.now();
+  const on = state.night ? NIGHT_SOUNDS.includes('doorbell') : S.alertTypes.doorbell !== false;
+  if (on && alerter.fire('doorbell')) raiseAlert('doorbell');
+}
+// The team's trained layer (not your own training) sometimes calls random noise "Doorbell or knock".
+// Only believe it when the sound AI also hears something door-like, or the knock check just heard knocking.
+function doorEvidence() { return Date.now() - (state.knockAt || 0) < 4000 || recentAI(2500).knock >= 0.1; }
 function handleCategories(categories, vec, beep = false) {
+  aiRecent.push({ at: Date.now(), knock: knockScore(categories), speech: speechScore(categories), music: Math.max(0, ...categories.filter(c => MUSIC_LABELS.includes(String(c.categoryName).toLowerCase())).map(c => c.score)) });
+  if (aiRecent.length > 8) aiRecent.shift();
   const probs = classifyType(vec);
   const hp = homeModel && vec ? soundTypeProbs(homeModel, vec) : null;
   const home = hp ? homeEvents.push(homeModel, hp) : { alerts: [], tags: [] };
@@ -969,6 +992,7 @@ function handleCategories(categories, vec, beep = false) {
   // when it's sure a sound is noise it was taught to leave alone, only urgent alerts (alarm, siren,
   // glass) still come from the built-in rules. Urgent sounds are never held back.
   const trained = probs ? trainedEvents.push(voiceModel, probs) : { alerts: [], tags: [] };
+  if (voiceModelSource === 'product' && trained.alerts.includes('doorbell') && !doorEvidence()) trained.alerts = trained.alerts.filter(t => t !== 'doorbell');
   const noise = (probs ? isIgnoredNoise(voiceModel, probs) : false) || (hp ? isIgnoredNoise(homeModel, hp) : false);
   for (const t of home.alerts) if (!trained.alerts.includes(t)) trained.alerts.push(t);
   for (const t of home.tags) if (!trained.tags.includes(t)) trained.tags.push(t);
@@ -2690,7 +2714,7 @@ renderLink();
 renderHearing(); renderStrobe();
 
 window.__echo = {
-  get S() { return S; }, get nightNow() { return nightNow; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, vv, openVoiceView, ambient, ambientUpdate, showAmbient, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
+  get S() { return S; }, get nightNow() { return nightNow; }, knocks, knockHeard, aiRecent, doorEvidence, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, vv, openVoiceView, ambient, ambientUpdate, showAmbient, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
   asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

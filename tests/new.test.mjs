@@ -354,3 +354,41 @@ test('ambient: a warning only when it is loud and someone is talking or captions
   assert.equal(ambientAffecting(0.8, { talking: true }), true);
   assert.equal(ambientAffecting(0.8, { unsure: true }), true);
 });
+
+// ---------- Knocking ----------
+import { KnockDetector, isKnocking, knockScore } from '../core.js';
+const KR = 48000;
+function knockAudio(sec, times, { bg = 0.003, amp = 0.25, tau = 0.012, long = false } = {}) {
+  let x = 7; const r = () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296 * 2 - 1; };
+  const a = new Float32Array(Math.round(sec * KR));
+  for (let i = 0; i < a.length; i++) a[i] = r() * bg;
+  for (const t of times) {
+    const s0 = Math.round(t * KR), len = Math.round((long ? 0.5 : 0.06) * KR);
+    for (let i = 0; i < len && s0 + i < a.length; i++) a[s0 + i] += amp * (long ? 1 : Math.exp(-i / KR / tau)) * (0.6 * r() + 0.4 * Math.sin(2 * Math.PI * 180 * i / KR));
+  }
+  return a;
+}
+function knockRun(a) { const d = new KnockDetector(), out = []; for (let i = 0; i < a.length; i += 2048) { const r = d.push(a.subarray(i, i + 2048), KR); if (r) out.push(r); } return out; }
+
+test('knocking: a burst of 2 to 4 knocks is heard, once, even quiet or in a noisy room', () => {
+  assert.equal(knockRun(knockAudio(4, [1, 1.3, 1.6])).map(r => r.knocks).join(), '3');
+  assert.equal(knockRun(knockAudio(4, [1, 1.35])).map(r => r.knocks).join(), '2', '"knock knock"');
+  assert.equal(knockRun(knockAudio(4, [1, 1.3, 1.6], { amp: 0.03 })).length, 1, 'quiet knocks');
+  assert.equal(knockRun(knockAudio(4, [1, 1.25, 1.5, 1.75], { bg: 0.03 })).length, 1, 'noisy room');
+});
+test('knocking: one bang, footsteps, typing and long sounds are not knocking', () => {
+  assert.equal(knockRun(knockAudio(4, [1])).length, 0, 'one bang');
+  assert.equal(knockRun(knockAudio(8, Array.from({ length: 12 }, (_, i) => 0.5 + i * 0.5), { amp: 0.15, tau: 0.02 })).length, 0, 'footsteps keep going');
+  assert.equal(knockRun(knockAudio(6, Array.from({ length: 30 }, (_, i) => 0.5 + i * 0.17 + ((i * 7) % 5) * 0.02), { amp: 0.05, tau: 0.004 })).length, 0, 'typing');
+  assert.equal(knockRun(knockAudio(4, [1, 1.8], { long: true })).length, 0, 'long sounds');
+});
+test('knocking: over talking or music it needs the sound AI to hear a knock too', () => {
+  assert.equal(isKnocking({ knocks: 3 }, {}), true, 'three clear knocks in a quiet room');
+  assert.equal(isKnocking({ knocks: 2 }, {}), false, 'two taps alone could be anything');
+  assert.equal(isKnocking({ knocks: 2 }, { knock: 0.06 }), true);
+  assert.equal(isKnocking({ knocks: 4 }, { speech: 0.8 }), false, 'sharp sounds in words');
+  assert.equal(isKnocking({ knocks: 4 }, { speech: 0.8, knock: 0.2 }), true);
+  assert.equal(isKnocking({ knocks: 3 }, { music: 0.6 }), false);
+  assert.equal(isKnocking(null, { knock: 0.9 }), false);
+  assert.equal(knockScore([{ categoryName: 'Knock', score: 0.12 }, { categoryName: 'Speech', score: 0.9 }]), 0.12);
+});
