@@ -2,7 +2,7 @@
 // turn each one into words, on the phone. One run at a time. Whisper always works on a 30-second window,
 // so a short utterance costs nearly as much as a long one: when several are waiting, they go in one run
 // (with a short pause between), which lets a slow phone catch up instead of falling further behind.
-import { SpeechSegmenter, cleanAsrText, asrModelFor } from './core.js';
+import { SpeechSegmenter, cleanAsrText, asrModelFor, normalizeSpeech } from './core.js';
 
 export class PrivateASR {
   constructor({ onText, onChange } = {}) {
@@ -53,7 +53,7 @@ export class PrivateASR {
   push(block, rate) {
     if (this.state === 'off' || this.state === 'failed') return;
     const u = this.segmenter.push(block, rate);
-    if (u) this.enqueue(u.samples);
+    if (u) this.enqueue(normalizeSpeech(u.samples)); // a far-away voice, made louder for Whisper
   }
   enqueue(samples) {
     this.queue.push(samples);

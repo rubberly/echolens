@@ -1356,7 +1356,10 @@ export function resampleTo16k(input, rate) {
   return out;
 }
 export class SpeechSegmenter {
-  constructor({ startRatio = 3, minLevel = 0.012, endSilence = 0.7, maxSeconds = 12, minSpeech = 0.35, preRoll = 0.5 } = {}) {
+  // startRatio 2 and minLevel 0.004 (were 3 and 0.012): a voice across the room was too quiet to count as talking,
+  // so private captions wrote nothing. In the accuracy lab's clips at 1/5 volume this hears 20 of 20 (was 15), at
+  // 1/16 volume 12 of 20 (was 0), and steady fan noise still starts nothing.
+  constructor({ startRatio = 2, minLevel = 0.004, endSilence = 0.7, maxSeconds = 12, minSpeech = 0.35, preRoll = 0.5 } = {}) {
     Object.assign(this, { startRatio, minLevel, endSilence, maxSeconds, minSpeech, preRoll });
     this.floor = 0.004; this.reset();
   }
@@ -1394,6 +1397,18 @@ export class SpeechSegmenter {
     return enough ? { samples: out, seconds: out.length / ASR_RATE } : null;
   }
   flush() { return this.talking ? this.cut() : null; }
+}
+// A quiet or far-away voice is made louder before Whisper hears it (up to 20 times), without clipping.
+export function normalizeSpeech(x, { target = 0.08, maxGain = 20, peak = 0.95 } = {}) {
+  let e = 0, pk = 0;
+  for (let i = 0; i < x.length; i++) { e += x[i] * x[i]; pk = Math.max(pk, Math.abs(x[i])); }
+  const rms = Math.sqrt(e / (x.length || 1));
+  if (!rms || !pk) return x;
+  const g = Math.min(maxGain, target / rms, peak / pk);
+  if (g <= 1.05) return x;
+  const out = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) out[i] = x[i] * g;
+  return out;
 }
 // Whisper sometimes writes things nobody said, mostly on noise or silence. Those never become captions.
 const ASR_JUNK = /^(thank you\.?|thanks for watching!?|you|bye\.?|\.+|subtitles by.*|please subscribe.*)$/i;

@@ -392,3 +392,28 @@ test('knocking: over talking or music it needs the sound AI to hear a knock too'
   assert.equal(isKnocking(null, { knock: 0.9 }), false);
   assert.equal(knockScore([{ categoryName: 'Knock', score: 0.12 }, { categoryName: 'Speech', score: 0.9 }]), 0.12);
 });
+
+// ---------- Picking up quiet voices ----------
+import { SpeechSegmenter, normalizeSpeech } from '../core.js';
+test('private captions hear a quiet voice across the room, but not a steady fan', () => {
+  let s = 11; const r = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296 * 2 - 1; };
+  const rate = 16000, y = new Float32Array(rate * 6);
+  for (let i = 0; i < y.length; i++) y[i] = r() * 0.0015; // the microphone's own hiss
+  for (let i = rate * 2; i < rate * 4; i++) y[i] += 0.009 * Math.sin(2 * Math.PI * 180 * i / rate) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 4 * i / rate)); // a quiet voice, 2 s
+  const seg = new SpeechSegmenter(); let heard = 0;
+  for (let i = 0; i < y.length; i += 1024) { const u = seg.push(y.subarray(i, i + 1024), rate); if (u) heard += u.seconds; }
+  assert.ok(heard >= 1.5, 'heard ' + heard);
+  const fan = new SpeechSegmenter(); let lp = 0, n = 0;
+  for (let k = 0; k < 30 * rate; k += 1024) { const b = new Float32Array(1024); for (let i = 0; i < 1024; i++) { lp = lp * 0.9 + r() * 0.1; b[i] = lp * 0.04; } if (fan.push(b, rate)) n++; }
+  assert.equal(n, 0, 'a steady fan starts nothing');
+});
+test('a quiet voice is made louder for Whisper, up to 20 times, without clipping', () => {
+  const q = Float32Array.from({ length: 1600 }, (_, i) => 0.005 * Math.sin(i / 5));
+  const out = normalizeSpeech(q);
+  const pk = Math.max(...out.map(Math.abs));
+  assert.ok(pk > 0.09 && pk <= 0.95, 'peak ' + pk);
+  const loud = Float32Array.from({ length: 1600 }, (_, i) => 0.5 * Math.sin(i / 5));
+  assert.equal(normalizeSpeech(loud), loud, 'already loud: left alone');
+  const spike = Float32Array.from({ length: 1600 }, (_, i) => (i === 10 ? 0.9 : 0.003 * Math.sin(i / 5)));
+  assert.ok(Math.max(...normalizeSpeech(spike).map(Math.abs)) <= 0.95, 'never clips');
+});
