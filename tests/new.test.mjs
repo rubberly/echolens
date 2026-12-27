@@ -448,3 +448,9 @@ test('alerts: a phone split over "Telephone" and "Ringtone" counts as one, and a
   for (let i = 0; i < 8; i++) { t += 500; fired = fired.concat(al4.push([{ categoryName: 'Doorbell', score: 0.2 }], { doorbell: true })); }
   assert.equal(fired.length, 0, 'the long rule is only for sounds that keep going');
 });
+test('knocking is said at the third knock, without waiting for the knocking to stop', () => {
+  const a = knockAudio(5, [1, 1.3, 1.6, 1.9, 2.2]);
+  const d = new KnockDetector(); let at = -1;
+  for (let i = 0; i < a.length && at < 0; i += 2048) if (d.push(a.subarray(i, i + 2048), KR)) at = (i + 2048) / KR;
+  assert.ok(at > 1.6 && at < 1.9, 'said at ' + at + ' s (third knock at 1.6 s)');
+});

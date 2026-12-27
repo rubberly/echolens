@@ -992,9 +992,14 @@ function recentAI(ms = 3000) {
   return out;
 }
 const MUSIC_LABELS = ['music', 'musical instrument', 'singing', 'song'];
+let knockWait = null; // knocks heard over talking or music: wait up to 1.5 s for the sound AI to say "knock"
 function knockHeard(burst) {
   const ai = state.classifier ? recentAI() : {};
-  if (!isKnocking(burst, ai)) return;
+  if (!isKnocking(burst, ai)) {
+    if (state.classifier && (ai.speech >= 0.3 || ai.music >= 0.3)) knockWait = { burst, until: Date.now() + 1500 };
+    return;
+  }
+  knockWait = null;
   state.knockAt = Date.now();
   const on = state.night ? NIGHT_SOUNDS.includes('doorbell') : S.alertTypes.doorbell !== false;
   if (on && alerter.fire('doorbell')) raiseAlert('doorbell');
@@ -1005,6 +1010,7 @@ function doorEvidence() { return Date.now() - (state.knockAt || 0) < 4000 || rec
 function handleCategories(categories, vec, beep = false) {
   aiRecent.push({ at: Date.now(), knock: knockScore(categories), speech: speechScore(categories), music: Math.max(0, ...categories.filter(c => MUSIC_LABELS.includes(String(c.categoryName).toLowerCase())).map(c => c.score)) });
   if (aiRecent.length > 8) aiRecent.shift();
+  if (knockWait) { const w = knockWait; if (Date.now() > w.until) knockWait = null; else if (isKnocking(w.burst, recentAI(1500))) knockHeard(w.burst); }
   const probs = classifyType(vec);
   const hp = homeModel && vec ? soundTypeProbs(homeModel, vec) : null;
   const home = hp ? homeEvents.push(homeModel, hp) : { alerts: [], tags: [] };
