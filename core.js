@@ -1394,9 +1394,9 @@ export class SpeechSegmenter {
   // 1/16 volume 12 of 20 (was 0), and steady fan noise still starts nothing.
   constructor({ startRatio = 2, minLevel = 0.004, endSilence = 0.7, maxSeconds = 12, minSpeech = 0.35, preRoll = 0.5 } = {}) {
     Object.assign(this, { startRatio, minLevel, endSilence, maxSeconds, minSpeech, preRoll });
-    this.floor = 0.004; this.reset();
+    this.floor = 0.004; this.levels = []; this.reset();
   }
-  reset() { this.chunks = []; this.len = 0; this.pre = []; this.preLen = 0; this.talking = false; this.speech = 0; this.quiet = 0; }
+  reset() { this.chunks = []; this.len = 0; this.pre = []; this.preLen = 0; this.talking = false; this.speech = 0; this.quiet = 0; this.peak = 0; }
   get threshold() { return Math.max(this.minLevel, this.floor * this.startRatio); }
   // block: one channel of microphone samples at `rate`. Returns a finished utterance or null.
   push(block, rate) {
@@ -1405,9 +1405,19 @@ export class SpeechSegmenter {
     let sum = 0;
     for (let i = 0; i < x.length; i++) sum += x[i] * x[i];
     const rms = Math.sqrt(sum / x.length), secs = x.length / ASR_RATE;
+    // The last 3 seconds of loudness. Talking always dips between words; if "talking" has gone 3 seconds
+    // without a single dip, it's a steady noise (a fridge, traffic, a fan close by), so that becomes the room's
+    // level. Before Dec 27 such a noise could start "talking" and hold it on for good: private captions then
+    // wrote nothing, or wrote it seconds late.
+    const lv = this.levels; lv.push({ rms: Math.max(rms, 0.0005), secs });
+    let span = 0; for (let i = lv.length - 1; i >= 0; i--) { span += lv[i].secs; if (span > 3) { lv.splice(0, i); break; } }
+    if (this.talking && span > 3) {
+      const low = lv.map(v => v.rms).sort((p, q) => p - q)[Math.floor(lv.length * 0.2)]; // the quietest fifth of it
+      if (low > this.threshold) this.floor = low;
+    }
     const loud = rms > this.threshold;
     if (!this.talking) {
-      // the room's quiet level drifts slowly, and only while nobody is talking
+      // the room's quiet level drifts slowly while nobody is talking
       this.floor = loud ? this.floor : this.floor * 0.95 + Math.max(rms, 0.0005) * 0.05;
       this.pre.push(x); this.preLen += x.length;
       while (this.preLen - this.pre[0].length > this.preRoll * ASR_RATE) this.preLen -= this.pre.shift().length;
@@ -1417,7 +1427,9 @@ export class SpeechSegmenter {
       return null;
     }
     this.chunks.push(x); this.len += x.length;
-    if (loud) { this.speech += secs; this.quiet = 0; } else this.quiet += secs;
+    // talking is over once it drops well under how loud this voice was, even if loud noise goes on
+    this.peak = Math.max(this.peak || 0, rms);
+    if (loud && rms > this.peak * 0.2) { this.speech += secs; this.quiet = 0; } else this.quiet += secs;
     if (this.quiet >= this.endSilence || this.len >= this.maxSeconds * ASR_RATE) return this.cut();
     return null;
   }

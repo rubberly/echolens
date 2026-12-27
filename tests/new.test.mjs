@@ -454,3 +454,12 @@ test('knocking is said at the third knock, without waiting for the knocking to s
   for (let i = 0; i < a.length && at < 0; i += 2048) if (d.push(a.subarray(i, i + 2048), KR)) at = (i + 2048) / KR;
   assert.ok(at > 1.6 && at < 1.9, 'said at ' + at + ' s (third knock at 1.6 s)');
 });
+test('private captions: a steady loud noise (fridge, traffic) never holds "talking" on, so speech over it is written quickly', () => {
+  let s = 5; const r = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296 * 2 - 1; };
+  const rate = 16000, y = new Float32Array(rate * 10); let lp = 0;
+  for (let i = 0; i < y.length; i++) { lp = lp * 0.8 + r() * 0.2; y[i] = lp * 0.08; } // a loud hum from the start
+  for (let i = rate * 4; i < rate * 6; i++) y[i] += 0.12 * Math.sin(2 * Math.PI * 200 * i / rate) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 4 * i / rate)); // 2 s of voice
+  const seg = new SpeechSegmenter(); const cuts = [];
+  for (let i = 0; i < y.length; i += 1024) { const u = seg.push(y.subarray(i, i + 1024), rate); if (u) cuts.push({ at: (i + 1024) / rate, secs: u.seconds }); }
+  assert.ok(cuts.some(c => c.at > 6 && c.at < 7.2 && c.secs < 4), 'the speech comes out within about a second: ' + JSON.stringify(cuts));
+});
