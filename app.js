@@ -750,6 +750,24 @@ async function startAudio(stream) {
 
 // One block of sound (~40 ms) from the microphone: every channel, if there are several.
 const audioWin = { win: null, filled: 0, since: 0 };
+// A real microphone always hears a little hiss. Pure silence for 4 seconds means something else took it:
+// on many phones, captions do, and sound alerts (knocks, alarms, phones, music) then hear nothing at all.
+// Before this, alerts just stopped without saying so.
+let silentSince = 0;
+function micSilence(rms) {
+  if (state.demo || rms > 1e-6) { silentSince = 0; return; }
+  if (!silentSince) { silentSince = Date.now(); return; }
+  if (Date.now() - silentSince < 4000 || state.micSilent) return;
+  state.micSilent = true;
+  if (state.recog && !state.music) {
+    state.micShared = false;
+    stopAudio();
+    notice('This phone gives the microphone to captions only, so sound alerts can\'t hear knocks, alarms or phones right now. To get sound alerts, turn captions off in Settings.', { sticky: true });
+    setStatus();
+  } else {
+    notice('The microphone is sending silence. Another app may be using it: close it, then tap Pause and Start.', { sticky: true });
+  }
+}
 function audioBlock(channels, rate) {
     const input = channels[0];
     if (!audioWin.win || audioWin.rate !== rate) { audioWin.win = new Float32Array(Math.round(rate * 0.975)); audioWin.filled = 0; audioWin.since = 0; audioWin.rate = rate; }
@@ -758,6 +776,7 @@ function audioBlock(channels, rate) {
     let sum = 0;
     for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
     const rms = Math.sqrt(sum / input.length);
+    micSilence(rms);
     $('meterFill').style.width = Math.min(100, Math.round(Math.sqrt(rms) * 220)) + '%';
     document.documentElement.style.setProperty('--lvl', Math.min(1, Math.sqrt(rms) * 2.2).toFixed(2));
     state.lineLevel = Math.max((state.lineLevel || 0) * 0.995, rms);
@@ -1073,7 +1092,7 @@ async function startListening() {
   }
   state.listening = true;
   state.sessionStart = Date.now();
-  state.micShared = true;
+  state.micShared = true; state.micSilent = false; silentSince = 0;
   notice(null);
   heardWords();
 
@@ -1140,7 +1159,7 @@ async function askNotify() {
 
 // ---------- feel the music ----------
 // The phone taps with the beat of the music it hears, and a circle pulses with it.
-let musicDet = null, musicStartedMic = false, musicSamples = 0;
+let musicDet = null, musicStartedMic = false, musicSamples = 0, musicPausedCaptions = false;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function musicBlock(input, rate) {
   // time comes from the sound itself (samples heard so far), so blocks that arrive in bursts don't change the tempo
@@ -1242,8 +1261,13 @@ async function startMusic() {
   state.music = true;
   mg.pts = []; cancelAnimationFrame(mg.raf); mgDraw();
   musicStartedMic = false;
+  musicPausedCaptions = false;
   if (!state.listening) { musicStartedMic = true; await startListening(); }
-  else if (!state.audio && state.micShared) await getMic().then(startAudio).catch(() => {});
+  else if (!state.audio) {
+    // this phone gives the microphone to captions only: pause captions while the music screen is open
+    if (!state.micShared && state.recog) { stopRecognition(); musicPausedCaptions = true; state.micShared = true; state.micSilent = false; silentSince = 0; }
+    if (state.micShared) await getMic().then(startAudio).catch(() => {});
+  }
   keepAwake();
 }
 function musicEnded() {
@@ -1252,6 +1276,11 @@ function musicEnded() {
   cancelAnimationFrame(mg.raf);
   if (canVibrate) navigator.vibrate(0);
   if (musicStartedMic) stopListening();
+  else if (musicPausedCaptions && state.listening) {
+    musicPausedCaptions = false;
+    stopAudio(); state.micShared = false;
+    state.recogWanted = true; startRecognition();
+  }
 }
 $('musicFromSettings').addEventListener('click', startMusic);
 $('musicStop').addEventListener('click', () => close($('music')));
@@ -2612,7 +2641,7 @@ renderLink();
 renderHearing(); renderStrobe();
 
 window.__echo = {
-  get S() { return S; }, get nightNow() { return nightNow; }, mg, mgPos, mgCentroid, knocks, knockHeard, aiRecent, doorEvidence, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, ambient, ambientUpdate, showAmbient, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
+  get S() { return S; }, micSilence, get silentSince() { return silentSince; }, set silentSince(v) { silentSince = v; }, get nightNow() { return nightNow; }, mg, mgPos, mgCentroid, knocks, knockHeard, aiRecent, doorEvidence, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, ambient, ambientUpdate, showAmbient, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
   asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

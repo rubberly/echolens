@@ -293,6 +293,9 @@ async function openLab(page) {
   // speech errors give friendly text
   const phr = await page.evaluate(() => { const n = document.querySelector('#noticeText'); n.textContent = ''; window.__echo.handleSpeechError('phrases-not-supported'); return { text: n.textContent, off: window.__echo.state.noPhrases }; });
   check('when the speech service refuses name hints, captions restart quietly without them (no "Captions stopped")', phr.text === '' && phr.off === true, JSON.stringify(phr));
+  const sil = await page.evaluate(() => { const E = window.__echo, n = document.querySelector('#noticeText'); n.textContent = ''; E.state.micSilent = false;
+    E.silentSince = Date.now() - 5000; E.micSilence(0); const said = n.textContent; E.state.micSilent = false; E.silentSince = 0; E.micSilence(0.01); document.getElementById('notice').hidden = true; return { said, reset: E.silentSince === 0 }; });
+  check('a microphone that goes completely silent says so (sound alerts no longer stop without a word)', /silence|captions only/.test(sil.said) && sil.reset, JSON.stringify(sil));
   await page.evaluate(() => window.__echo.handleSpeechError('not-allowed'));
   check('mic-blocked error explains what to do', /microphone is blocked/.test(await text(page, '#noticeText')));
   await page.click('#noticeClose');

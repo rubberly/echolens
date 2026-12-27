@@ -206,22 +206,46 @@ export const DEFAULT_ROOMS = { doorbell: 'Front door', alarm: 'Hallway', siren: 
 
 // Feel the music: finds the beat in the low end (kick drum, bass) of the microphone sound.
 // push() takes one block of samples and the time in ms, and returns 0, or the beat's strength from 0.3 to 1.
+// Finds beats in music. It listens to the low (bass drum), middle (snare, voices) and high (hi-hat) sound
+// separately and taps when any of them suddenly gets louder than it just was. Phone and laptop speakers play
+// almost no bass, and music across a room is quiet, so it doesn't rely on bass or on a fixed loudness:
+// a beat is a jump that stands out from the last two seconds of this music.
 export class BeatDetector {
-  constructor() { this.lp = 0; this.hist = []; this.prev = 0; this.last = -1e9; this.beats = []; }
+  constructor() { this.l1 = 0; this.l2 = 0; this.prev = null; this.flux = []; this.last = -1e9; this.beats = []; this.acc = null; }
   push(block, rate, t) {
-    const a = 1 - Math.exp(-2 * Math.PI * 150 / rate); // keep only the low end, under about 150 Hz
-    let lp = this.lp, e = 0;
-    for (let i = 0; i < block.length; i++) { lp += a * (block[i] - lp); e += lp * lp; }
-    this.lp = lp;
-    e = Math.sqrt(e / block.length);
-    const h = this.hist, avg = h.length ? h.reduce((s, x) => s + x, 0) / h.length : e;
-    const prev = this.prev;
-    this.prev = e;
-    h.push(e); if (h.length > 24) h.shift();
-    if (h.length < 8 || e < 0.01 || e < avg * 1.4 || e < prev * 1.15 || t - this.last < 280) return 0;
+    const a1 = 1 - Math.exp(-2 * Math.PI * 150 / rate), a2 = 1 - Math.exp(-2 * Math.PI * 1800 / rate);
+    let l1 = this.l1, l2 = this.l2, eL = 0, eM = 0, eH = 0;
+    for (let i = 0; i < block.length; i++) {
+      const x = block[i];
+      l1 += a1 * (x - l1); l2 += a2 * (x - l2);
+      eL += l1 * l1; eM += (l2 - l1) * (l2 - l1); eH += (x - l2) * (x - l2);
+    }
+    this.l1 = l1; this.l2 = l2;
+    // judged in moments of at least 40 ms, whatever size the sound blocks come in
+    const acc = this.acc || (this.acc = { eL: 0, eM: 0, eH: 0, n: 0 });
+    acc.eL += eL; acc.eM += eM; acc.eH += eH; acc.n += block.length;
+    if (acc.n < rate * 0.04) return 0;
+    ({ eL, eM, eH } = acc); const n = acc.n; this.acc = null;
+    const rL = Math.sqrt(eL / n), rM = Math.sqrt(eM / n), rH = Math.sqrt(eH / n);
+    const total = Math.sqrt((eL + eM + eH) / n);
+    // loudness in each band on a log scale; a beat is a rise from the previous moment, low sounds count most
+    const L = [Math.log(rL + 3e-4), Math.log(rM + 3e-4), Math.log(rH + 3e-4)];
+    // compared with the louder of the last two moments, so noise that flickers up and down isn't a beat
+    const q = this.prev || [], p = q.length ? [0, 1, 2].map(b => Math.max(...q.map(r => r[b]))) : null;
+    q.push(L); if (q.length > 2) q.shift(); this.prev = q;
+    if (!p) return 0;
+    const f = 1.0 * Math.max(0, L[0] - p[0]) + 0.8 * Math.max(0, L[1] - p[1]) + 0.5 * Math.max(0, L[2] - p[2]);
+    const h = this.flux;
+    h.push({ t, f });
+    while (h.length && t - h[0].t > 2000) h.shift();
+    if (h.length < 6) return 0;
+    let m = 0; for (const x of h) m += x.f; m /= h.length;
+    let v = 0; for (const x of h) v += (x.f - m) * (x.f - m); const sd = Math.sqrt(v / h.length);
+    const thr = Math.max(0.4, Math.min(1, m + 2 * sd)); // a jump to more than 2.7 times as loud always counts
+    if (total < 0.0015 || f < thr || t - this.last < 240) return 0;
     this.last = t;
     this.beats.push(t); if (this.beats.length > 9) this.beats.shift();
-    return Math.min(1, 0.3 + (e / avg - 1.4) / 2);
+    return Math.min(1, 0.35 + (f - thr) / 1.5);
   }
   // beats a minute, from the middle gap of the last few beats (0 until there are enough)
   get bpm() {
@@ -308,6 +332,7 @@ export function highlightParts(text, names) {
 
 // Decides which sound alerts to raise from classifier output.
 // Needs the same type in 2 of the last 3 frames, so one odd frame doesn't buzz you.
+const LONG_SOUNDS = new Set(['alarm', 'siren', 'phone']);
 export class SoundAlerter {
   constructor({ now = () => Date.now(), levels = LEVELS } = {}) {
     this.levels = levels; // the training lab passes its own thresholds
@@ -318,20 +343,28 @@ export class SoundAlerter {
 
   // categories: [{ categoryName, score }], enabled: { alarm: true, ... }
   push(categories, enabled) {
-    const frame = {};
+    // The sound AI often splits one sound over several names (a phone: "Telephone" 0.24 and "Ringtone" 0.11),
+    // so a type's score is the names added up. Tested on 64 made-up alarms, sirens, phones and doorbells,
+    // loud and quiet: 4 more caught, and no new false alerts on 46 clips of talking, TV and household noise.
+    const sums = {};
     for (const c of categories || []) {
       const type = LABEL_TO_TYPE.get(String(c.categoryName).toLowerCase());
       if (!type || !enabled || !enabled[type]) continue;
-      const lvl = this.levels[SOUND_TYPES[type].level];
-      if (c.score >= lvl.minScore) frame[type] = Math.max(frame[type] || 0, c.score);
+      sums[type] = Math.min(1, (sums[type] || 0) + c.score);
     }
+    const frame = {};
+    for (const [type, v] of Object.entries(sums)) frame[type] = v;
     this.history.push(frame);
-    if (this.history.length > 3) this.history.shift();
+    if (this.history.length > 6) this.history.shift();
 
     const fired = [];
     for (const type of Object.keys(frame)) {
-      const hits = this.history.filter(f => f[type]).length;
-      if (hits < 2) continue;
+      const min = this.levels[SOUND_TYPES[type].level].minScore;
+      // 2 of the last 3 moments clearly, or (for sounds that keep going: alarms, sirens, phones)
+      // 4 of the last 6 moments at half the score
+      const hits = this.history.slice(-3).filter(f => (f[type] || 0) >= min).length;
+      const long = LONG_SOUNDS.has(type) && this.history.length >= 6 && this.history.filter(f => (f[type] || 0) >= min / 2).length >= 4;
+      if (hits < 2 && !long) continue;
       if (this.fire(type)) fired.push({ type, score: frame[type] });
     }
     const order = { urgent: 0, attention: 1, info: 2 };

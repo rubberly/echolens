@@ -417,3 +417,34 @@ test('a quiet voice is made louder for Whisper, up to 20 times, without clipping
   const spike = Float32Array.from({ length: 1600 }, (_, i) => (i === 10 ? 0.9 : 0.003 * Math.sin(i / 5)));
   assert.ok(Math.max(...normalizeSpeech(spike).map(Math.abs)) <= 0.95, 'never clips');
 });
+
+// ---------- Music from a phone speaker, and alerts split over several names ----------
+test('music beats are felt from a phone speaker across the room (no bass, quiet), but not from a fan', async () => {
+  const { BeatDetector } = await import('../core.js');
+  const RATE = 48000, BLOCK = 2048;
+  let s = 9; const rnd = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296 * 2 - 1; };
+  const song = (t) => { const k = t % 1, sn = (t + 0.5) % 1, hh = t % 0.25;
+    return 0.5 * Math.exp(-k / 0.07) * Math.sin(2 * Math.PI * 60 * k) + 0.35 * Math.exp(-sn / 0.09) * rnd() + 0.08 * Math.exp(-hh / 0.02) * rnd() + 0.15 * Math.sin(2 * Math.PI * 110 * t); };
+  const run = (gen) => { const d = new BeatDetector(); let beats = 0; for (let b = 0; b * BLOCK < 8 * RATE; b++) { const blk = new Float32Array(BLOCK); for (let i = 0; i < BLOCK; i++) blk[i] = gen((b * BLOCK + i) / RATE); if (d.push(blk, RATE, b * BLOCK / RATE * 1000)) beats++; } return { beats, bpm: d.bpm }; };
+  let l1 = 0, l2 = 0; const a = 1 - Math.exp(-2 * Math.PI * 300 / RATE);
+  const phone = run((t) => { const x = song(t); l1 += a * (x - l1); l2 += a * (l1 - l2); return (x - l2) * 0.04 + rnd() * 0.003; });
+  assert.ok(phone.beats >= 11 && phone.beats <= 17, 'beats ' + phone.beats);
+  assert.ok(phone.bpm >= 105 && phone.bpm <= 135, 'bpm ' + phone.bpm);
+  let lp = 0; assert.ok(run(() => { lp = lp * 0.95 + rnd() * 0.05; return lp * 0.2; }).beats <= 1, 'a fan is not music');
+});
+test('alerts: a phone split over "Telephone" and "Ringtone" counts as one, and a long quieter alarm still alerts', async () => {
+  const { SoundAlerter } = await import('../core.js');
+  let t = 0; const al = new SoundAlerter({ now: () => t });
+  const ring = [{ categoryName: 'Telephone', score: 0.22 }, { categoryName: 'Ringtone', score: 0.16 }];
+  let fired = []; for (let i = 0; i < 3; i++) { t += 500; fired = fired.concat(al.push(ring, { phone: true })); }
+  assert.deepEqual(fired.map(f => f.type), ['phone']);
+  const al2 = new SoundAlerter({ now: () => t }); fired = [];
+  for (let i = 0; i < 8; i++) { t += 500; fired = fired.concat(al2.push([{ categoryName: 'Smoke detector, smoke alarm', score: 0.15 }], { alarm: true })); }
+  assert.deepEqual(fired.map(f => f.type), ['alarm'], 'quiet but it keeps going');
+  const al3 = new SoundAlerter({ now: () => t }); fired = [];
+  for (let i = 0; i < 8; i++) { t += 500; fired = fired.concat(al3.push([{ categoryName: 'Smoke detector, smoke alarm', score: i % 3 ? 0.02 : 0.15 }], { alarm: true })); }
+  assert.equal(fired.length, 0, 'a short weak blip is not an alarm');
+  const al4 = new SoundAlerter({ now: () => t }); fired = [];
+  for (let i = 0; i < 8; i++) { t += 500; fired = fired.concat(al4.push([{ categoryName: 'Doorbell', score: 0.2 }], { doorbell: true })); }
+  assert.equal(fired.length, 0, 'the long rule is only for sounds that keep going');
+});
