@@ -998,7 +998,7 @@ async function waitFor(page, fn, ms = 10000) {
     document.getElementById('alert').hidden = true;
     feed('Laughter', 7202);
     const tags = document.getElementById('captions').textContent;
-    // a fan that the built-in rules would call "water running": the training knows it's the fan
+    // the training says "fan", but the built-in rules hear water running: since Dec 27 noise you taught it no longer hides other alerts
     document.getElementById('alertTitle').textContent = '';
     for (const f of window.genFrames('Fan or air conditioning', 4, 7203)) E.handleCategories([{ categoryName: 'Water tap, faucet', score: 0.9, index: 364 }], denseScores(f));
     const fanAlert = document.getElementById('alertTitle').textContent;
@@ -1007,7 +1007,7 @@ async function waitFor(page, fn, ms = 10000) {
   });
   check('app: your trained doorbell raises the door alert', /door/i.test(app.alert), app.alert);
   check('app: trained laughter goes into the captions', /laughter/.test(app.tags), app.tags.slice(-80));
-  check('app: noise you taught it holds back non-urgent built-in alerts', app.fanAlert === '', app.fanAlert);
+  check('app: noise you taught it no longer hides other alerts (the built-in water alert still comes through)', /water/i.test(app.fanAlert), app.fanAlert);
   check('app: the name spelling from the lab raises the name alert', /Lou cuss/.test(app.nameAlert), app.nameAlert);
   check('no JavaScript errors (every part)', page.errors.filter(e => !noise(e) && !/status of 404/.test(e)).length === 0, page.errors.join(' | '));
   await page.ctx.close();

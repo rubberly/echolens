@@ -1017,27 +1017,24 @@ function handleCategories(categories, vec, beep = false) {
   if (speechScore(categories) >= 0.3) state.voiceAt = Date.now();
   ambientUpdate(categories);
   const captionsOn = S.captions && state.recogWanted;
-  // The training (lab) adds your own sounds as alerts and tags, and knows your everyday noise:
-  // when it's sure a sound is noise it was taught to leave alone, only urgent alerts (alarm, siren,
-  // glass) still come from the built-in rules. Urgent sounds are never held back.
+  // The training (lab, and Train my home) adds your own sounds as alerts and tags. Its everyday noises (TV, fan,
+  // traffic...) never make an alert themselves, but since Dec 27 they no longer switch other alerts and caption
+  // tags off either: a doorbell or a phone over the TV was being held back.
   const trained = probs ? trainedEvents.push(voiceModel, probs) : { alerts: [], tags: [] };
   if (voiceModelSource === 'product' && trained.alerts.includes('doorbell') && !doorEvidence()) trained.alerts = trained.alerts.filter(t => t !== 'doorbell');
-  const noise = (probs ? isIgnoredNoise(voiceModel, probs) : false) || (hp ? isIgnoredNoise(homeModel, hp) : false);
   for (const t of home.alerts) if (!trained.alerts.includes(t)) trained.alerts.push(t);
   for (const t of home.tags) if (!trained.tags.includes(t)) trained.tags.push(t);
   if (S.soundAlerts) {
     const enabled = { ...S.alertTypes };
     if (state.night) for (const k of Object.keys(enabled)) enabled[k] = NIGHT_SOUNDS.includes(k);
     if (captionsOn) enabled.speech = false; // "someone is talking" only matters while captions are off
-    if (noise) for (const k of Object.keys(enabled)) if (SOUND_TYPES[k] && SOUND_TYPES[k].level !== 'urgent') enabled[k] = false;
     const fired = alerter.push(categories, enabled).map(f => f.type);
     for (const t of trained.alerts) if (enabled[t] !== false && S.alertTypes[t] && !fired.includes(t) && alerter.fire(t)) fired.push(t);
     if (beep && enabled.alarm && !fired.includes('alarm') && !clinkNotAlarm(categories) && alerter.fire('alarm')) fired.unshift('alarm');
     for (const t of fired) raiseAlert(t);
   }
   if (S.soundTags) {
-    const tags = noise ? [] : tagger.push(categories);
-    if (noise) tagger.push([]);
+    const tags = tagger.push(categories);
     for (const t of trained.tags) if (!tags.includes(t)) tags.push(t);
     for (const t of tags) addTag(t, false);
   }

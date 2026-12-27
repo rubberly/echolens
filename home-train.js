@@ -2,7 +2,7 @@
 // Each recording is 8 seconds; the sound AI (YAMNet) describes every half second as 521 scores, and only
 // those scores are kept, never the sound. A small classifier is trained on top, on the phone, and used
 // next to the team's training: your doorbell, dog or phone raise their alerts, and the noises you teach it
-// to leave alone hold back non-urgent alerts. Smoke alarms, sirens and breaking glass always come through.
+// to leave alone never make an alert themselves (they used to hold back other alerts too; not since Dec 27).
 import { sparseScores, denseScores, keepSoundFrames, trainSoundTypes, YAMNET_CLASSES, autoLabel, autoRecordings } from './core.js';
 
 export const HOME_KEY = 'echolens.homeModel';
