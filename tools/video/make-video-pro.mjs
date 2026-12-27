@@ -41,7 +41,8 @@ const SCENES = [
   { id: 's09', kind: 'desk', clip: 'raw-lab.mp4', fromPhone: true, start: 0, where: 'Accuracy lab' },
   { id: 's10', kind: 'scene', scene: 'safety', where: 'Safety and privacy' },
   { id: 's11', kind: 'scene', scene: 'different', where: 'What\'s different' },
-  { id: 's11b', kind: 'scene', scene: 'learned', where: 'How I built it', silent: 17 }, // no voice yet: record cam/s11b.mp4 to add one
+  // s11b ('How I built it') was removed Dec 27: it had no voice (20 s of silence) and Lucas said most of it wasn't true.
+  // The AI credit is now a line on the end card.
   { id: 's12', kind: 'scene', scene: 'next', where: 'Next steps' },
   { id: 's13', kind: 'scene', scene: 'end', where: 'Try it', extra: 3 },
 ];
@@ -51,9 +52,9 @@ const SCENES = [
 //   cam/sNN.mp4                                  you saying line sNN: its sound becomes the voice, its picture fills the camera bubble
 // Without footage, the spots show where the camera goes.
 const CAM = join(HERE, 'cam'), BUB = { x: 1570, y: 50, size: 300 };
-const CHAPTER = { s02: 0, s03: 1, s04: 2, s05: 3, s06: 4, s07: 5, s08: 6, s09: 6, s10: 7, s11: 8, s11b: 9, s12: 10 };
+const CHAPTER = { s02: 0, s03: 1, s04: 2, s05: 3, s06: 4, s07: 5, s08: 6, s09: 6, s10: 7, s11: 8, s12: 9 };
 const NO_BUBBLE = new Set(['s01', 's00', 's13']);
-const LIGHT = new Set(['s02', 's04', 's08', 's10', 's11', 's11b', 's12']); // paper pages: faded, see-through sidebar
+const LIGHT = new Set(['s02', 's04', 's08', 's10', 's11', 's12']); // paper pages: faded, see-through sidebar
 const browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--hide-scrollbars'] });
 const MASK = join(SEG, 'mask.png');
 execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=black:s=${BUB.size - 12}x${BUB.size - 12}`, '-vf', `format=gray,geq=lum='255*lte(hypot(X-${(BUB.size - 12) / 2},Y-${(BUB.size - 12) / 2}),${(BUB.size - 12) / 2 - 1})'`, '-frames:v', '1', MASK]);

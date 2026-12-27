@@ -273,7 +273,8 @@
       <p class="kicker in">Try it now, on any phone or computer</p>
       <h1 class="in d1">Sightline</h1>
       <p class="url in d2"><span class="linkbox"><i data-icon="link"></i>https://getsightline.onrender.com</span></p>
-          </div>
+      <p class="url2 in d3">Made with help from Claude, an AI coding assistant, which wrote most of the code.</p>
+    </div>
     <img class="in d2" src="../../media/qr-render.svg" alt="QR code to getsightline.onrender.com">
   </div>
 </section>
@@ -340,7 +341,7 @@
     document.documentElement.classList.add('hole'); document.body.classList.add('hole');
     document.getElementById('cb').textContent = 'Your camera';
     const l = document.getElementById('cbl'); l.textContent = 'Lucas Maillet'; const sp = document.createElement('span'); sp.textContent = 'Sightline'; l.appendChild(sp);
-    const CH = ['The problem', 'Live demo', 'How it works', 'Words to know', 'Sound alerts', 'Any phone', 'Accuracy', 'Safety', 'What\'s different', 'How I built it', 'Next steps'];
+    const CH = ['The problem', 'Live demo', 'How it works', 'Words to know', 'Sound alerts', 'Any phone', 'Accuracy', 'Safety', 'What\'s different', 'Next steps'];
     CH.forEach((c, i) => { const li = document.createElement('li'); li.textContent = c; if (i === Number(q.get('ch'))) li.className = 'on'; document.getElementById('ch').appendChild(li); });
   }
 
