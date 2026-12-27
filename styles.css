@@ -1094,6 +1094,7 @@ body.demo-on main, body.demo-on .controls, body.demo-on .topbar { cursor: defaul
 .pace-bar i { display: block; height: 100%; width: 0; background: var(--accent-text); transition: width .4s; }
 .pace.fast .pace-bar i { background: #ff7a59; }
 .pace.paused { color: var(--accent-text); }
+.pace.heard { color: var(--accent-text); border-color: var(--accent-text); }
 .mood-tag { background: var(--raised); display: inline-block; margin-left: 8px; font-size: .62em; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); vertical-align: .15em; white-space: nowrap; }
 .hm-plan { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "out out out out" "door living living kitchen" "hall bed baby bath"; gap: 6px; margin: 12px 0; }
 .hm-room { border: 2px solid var(--line); border-radius: 8px; padding: 8px; min-height: 84px; font-size: 14px; display: flex; flex-direction: column; gap: 2px; }

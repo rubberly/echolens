@@ -276,12 +276,12 @@ async function openLab(page) {
     E.renderPace();
     const fast = document.querySelector('#paceText').textContent, shown = !document.querySelector('#pace').hidden;
     E.paceEvents.length = 0; E.paceEvents.push({ at: Date.now() - 5000, n: 3 });
-    E.renderPace();
+    E.state.heard = null; E.renderPace();
     return { tags, listening, fast, shown, paused: document.querySelector('#paceText').textContent };
   });
   check('a line that sounds happy gets a small face', moodPace.tags.some(t => /sounds happy/.test(t)), JSON.stringify(moodPace.tags));
   check('nothing makes the captions screen wider than the phone', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-  check('talking-speed bar shows fast, then paused', moodPace.shown && moodPace.fast === 'Talking fast' && moodPace.paused === 'Paused', JSON.stringify(moodPace));
+  check('talking-speed bar shows fast, then paused', moodPace.shown && moodPace.fast === 'Talking fast' && moodPace.paused === 'No one talking', JSON.stringify(moodPace));
 
   // pause
   await page.click('#mainBtn');
@@ -296,6 +296,17 @@ async function openLab(page) {
   const sil = await page.evaluate(() => { const E = window.__echo, n = document.querySelector('#noticeText'); n.textContent = ''; E.state.micSilent = false;
     E.silentSince = Date.now() - 5000; E.micSilence(0); const said = n.textContent; E.state.micSilent = false; E.silentSince = 0; E.micSilence(0.01); document.getElementById('notice').hidden = true; return { said, reset: E.silentSince === 0 }; });
   check('a microphone that goes completely silent says so (sound alerts no longer stop without a word)', /silence|captions only/.test(sil.said) && sil.reset, JSON.stringify(sil));
+  const fx = await page.evaluate(async () => { const E = window.__echo, st = E.state, was = { listening: st.listening, audio: st.audio };
+    st.listening = true; st.audio = { fake: true };
+    E.aiRecent.length = 0; E.knockHeard({ knocks: 4, at: 1 }); E.renderPace(); const knock = document.querySelector('#paceText').textContent; document.getElementById('alert').hidden = true;
+    st.heard = null; E.renderPace(); const idle = document.querySelector('#paceText').textContent;
+    for (let i = 0; i < 7; i++) E.handleCategories([{ categoryName: 'Music', score: 0.8, index: 132 }], null);
+    await new Promise(r => setTimeout(r, 300)); const opened = document.getElementById('music').open;
+    for (let i = 0; i < 17; i++) E.handleCategories([{ categoryName: 'Silence', score: 0.9, index: 494 }], null);
+    const closed = !document.getElementById('music').open; st.listening = was.listening; st.audio = was.audio; st.heard = null; E.renderPace();
+    return { knock, idle, opened, closed }; });
+  check('when no one talks, the corner says it is still listening, and shows a knock it heard', fx.knock === 'Heard: knocking' && /Listening for sounds|No one talking/.test(fx.idle), JSON.stringify(fx));
+  check('music for a few seconds opens Feel the music, and it closes when the music stops', fx.opened && fx.closed, JSON.stringify(fx));
   await page.evaluate(() => window.__echo.handleSpeechError('not-allowed'));
   check('mic-blocked error explains what to do', /microphone is blocked/.test(await text(page, '#noticeText')));
   await page.click('#noticeClose');

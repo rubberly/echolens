@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS = {
   alertChime: false,       // for partial hearing: a soft low chime on the other alerts (doorbell, your name...)
   moods: true,             // a small face beside lines that sound happy, upset or joking
   pace: true,              // the talking-speed bar
+  autoMusic: true,         // music playing for a few seconds opens Feel the music
   ambient: true,           // background music or other voices, shown along the top of the captions
   rooms: {},               // home map: your own room for a kind of sound, e.g. { water: 'Bathroom' }
   wakeAt: '',              // night guard's wake-up alarm, 'HH:MM', or '' for none
@@ -1997,7 +1998,9 @@ export class BeepDetector {
 // waiting for the knocking to stop; quietAfter 0.45 s (was 0.6) for "knock knock", longer if the gaps were long.
 // On 72 made-up door knocks (near and through a closed door; quiet, fan, TV): 65 caught (was 55), said 0.77 s
 // after the first knock (was 1.2 s), and false bursts on talking, typing, steps and music fell from 11 of 29 to 5.
-const KNOCK = { frameMs: 10, rise: 3.5, jump: 2, decay: 0.4, decayMs: 80, settle: 0.5, settleMs: 90, gapMin: 0.1, gapMax: 0.7, quietBefore: 0.8, quietAfter: 0.45, minLevel: 0.004, band: [60, 900], early: 3, earlyGap: 0.45, earlyBoom: 0.015 };
+// minLevel 0.002 (was 0.004, Dec 27): with the mic's auto volume off, knocks from another room are quieter; at 0.3x volume
+// through a closed door in a quiet room, 12 of 12 caught (was 7), with no more false bursts.
+const KNOCK = { frameMs: 10, rise: 3.5, jump: 2, decay: 0.4, decayMs: 80, settle: 0.5, settleMs: 90, gapMin: 0.1, gapMax: 0.7, quietBefore: 0.8, quietAfter: 0.45, minLevel: 0.002, band: [60, 900], early: 3, earlyGap: 0.45, earlyBoom: 0.015 };
 export class KnockDetector {
   constructor(opts = {}) { this.k = { ...KNOCK, ...opts }; this.reset(); }
   reset() { this.t = 0; this.acc = 0; this.n = 0; this.env = []; this.onsets = []; this.pending = null; this.used = -1; this.burstSaid = -1; this.lp = this.lp2 = this.hp = 0; }

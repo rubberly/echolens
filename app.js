@@ -423,13 +423,20 @@ function laughedJustNow() { // the line just before this one was [laughter], a m
 }
 // Talking speed: words a minute over the last few seconds, or "paused".
 const paceEvents = [];
-const PACE_WORDS = { slow: 'Talking slowly', normal: 'Normal speed', fast: 'Talking fast', paused: 'Paused' };
+const PACE_WORDS = { slow: 'Talking slowly', normal: 'Normal speed', fast: 'Talking fast', paused: 'No one talking' };
 function renderPace() {
   const p = $('pace');
   const on = S.pace && (state.listening || state.demo) && !state.night;
-  const r = on ? paceOf(paceEvents, Date.now()) : { label: '' };
-  p.hidden = !r.label;
-  if (!r.label) return;
+  if (!on) { p.hidden = true; return; }
+  // Before Dec 27 this said "Paused" when no one talked, and looked like the app had stopped listening.
+  // Now it says no one is talking, and for a few seconds shows any other sound it heard (a knock, music).
+  const r = paceOf(paceEvents, Date.now());
+  const h = state.heard && Date.now() - state.heard.at < 4000 ? state.heard : null;
+  p.hidden = false;
+  if (h && (!r.label || r.label === 'paused')) {
+    p.className = 'pace heard'; $('paceText').textContent = 'Heard: ' + h.text; $('paceFill').style.width = '0%'; return;
+  }
+  if (!r.label) { p.className = 'pace paused'; $('paceText').textContent = 'Listening for sounds'; $('paceFill').style.width = '0%'; return; }
   p.className = 'pace ' + r.label;
   $('paceText').textContent = PACE_WORDS[r.label];
   $('paceFill').style.width = r.label === 'paused' ? '0%' : Math.min(100, Math.round(r.wpm / 2.4)) + '%';
@@ -1001,6 +1008,7 @@ function knockHeard(burst) {
   }
   knockWait = null;
   state.knockAt = Date.now();
+  heardSound('knocking');
   const on = state.night ? NIGHT_SOUNDS.includes('doorbell') : S.alertTypes.doorbell !== false;
   if (on && alerter.fire('doorbell')) raiseAlert('doorbell');
 }
@@ -1010,6 +1018,8 @@ function doorEvidence() { return Date.now() - (state.knockAt || 0) < 4000 || rec
 function handleCategories(categories, vec, beep = false) {
   aiRecent.push({ at: Date.now(), knock: knockScore(categories), speech: speechScore(categories), music: Math.max(0, ...categories.filter(c => MUSIC_LABELS.includes(String(c.categoryName).toLowerCase())).map(c => c.score)) });
   if (aiRecent.length > 8) aiRecent.shift();
+  noteHeard(categories);
+  autoMusic(aiRecent[aiRecent.length - 1].music);
   if (knockWait) { const w = knockWait; if (Date.now() > w.until) knockWait = null; else if (isKnocking(w.burst, recentAI(1500))) knockHeard(w.burst); }
   const probs = classifyType(vec);
   const hp = homeModel && vec ? soundTypeProbs(homeModel, vec) : null;
@@ -1279,6 +1289,7 @@ async function startMusic() {
 function musicEnded() {
   if (!state.music) return;
   state.music = false;
+  if (musicAuto) { musicAuto = false; musicDismissed = Date.now(); } // closed by hand: don't pop up again for a while
   cancelAnimationFrame(mg.raf);
   if (canVibrate) navigator.vibrate(0);
   if (musicStartedMic) stopListening();
@@ -1288,7 +1299,31 @@ function musicEnded() {
     state.recogWanted = true; startRecognition();
   }
 }
-$('musicFromSettings').addEventListener('click', startMusic);
+$('musicFromSettings').addEventListener('click', () => { musicAuto = false; startMusic(); });
+// Music for 3 seconds (6 sound-AI looks in a row) opens Feel the music; 8 seconds without music closes it again.
+let musicRun = 0, musicQuiet = 0, musicAuto = false, musicDismissed = 0;
+function autoMusic(score) {
+  if (state.music) {
+    if (!musicAuto) return;
+    musicQuiet = score < 0.15 ? musicQuiet + 1 : 0;
+    if (musicQuiet >= 16) { musicAuto = false; close($('music')); }
+    return;
+  }
+  musicRun = score >= 0.3 ? musicRun + 1 : score < 0.15 ? 0 : musicRun;
+  if (musicRun < 6 || !S.autoMusic || state.demo || state.night || !state.listening || !state.audio) return;
+  if (document.querySelector('dialog[open]') || !$('alert').hidden || Date.now() - musicDismissed < 180000) return;
+  musicRun = 0; musicQuiet = 0; musicAuto = true;
+  startMusic().then(() => { if (musicAuto) $('musicNote').textContent = ('Opened because music is playing. It closes when the music stops. ' + $('musicNote').textContent).trim(); });
+}
+// The last sound (not talking) the sound AI was fairly sure of, for the bar in the corner
+const NOT_SHOWN = /speech|conversation|narration|silence|inside|outside|noise|static|hum|babbl|chatter|crowd|hubbub|male|female|child|whisper|music|singing|song/i;
+function heardSound(text) { state.heard = { text, at: Date.now() }; renderPace(); }
+function noteHeard(categories) {
+  const m = aiRecent[aiRecent.length - 1].music;
+  if (m >= 0.3) { heardSound('music'); return; }
+  const top = (categories || []).filter(c => c.score >= 0.35 && !NOT_SHOWN.test(c.categoryName)).sort((a, b) => b.score - a.score)[0];
+  if (top) heardSound(String(top.categoryName).split(',')[0].toLowerCase());
+}
 $('musicStop').addEventListener('click', () => close($('music')));
 $('music').addEventListener('close', musicEnded);
 
@@ -1714,7 +1749,7 @@ function openSettings() {
   $('uiLangSelect').value = uiLang();
   for (const [id, key] of [['optCaptions', 'captions'], ['optTags', 'soundTags'], ['optUnsure', 'showUnsure'], ['optBold', 'boldText'],
     ['optSound', 'soundAlerts'], ['optVibrate', 'vibrate'], ['optFlash', 'flash'], ['optTorch', 'torch'], ['optLoudAlarm', 'loudAlarm'], ['optChime', 'alertChime'],
-    ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optMoods', 'moods'], ['optPace', 'pace'], ['optAmbient', 'ambient'], ['optVoices', 'voices'],
+    ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optMoods', 'moods'], ['optPace', 'pace'], ['optAutoMusic', 'autoMusic'], ['optAmbient', 'ambient'], ['optVoices', 'voices'],
     ['optPlain', 'plainEnglish'], ['opt911', 'show911']]) $(id).checked = !!S[key];
   $('helpName').value = S.helpName;
   for (const [id, key] of [['optNotify', 'notify'], ['optDirection', 'direction'], ['optSwapSides', 'swapSides']]) $(id).checked = !!S[key];
@@ -1897,6 +1932,7 @@ bindToggle('optVoiceFeel', 'voiceFeel', () => { voiceSettingChanged(); if (S.voi
 bindToggle('optVoiceTone', 'voiceTone', () => { voiceSettingChanged(); rerenderLines(); });
 bindToggle('optMoods', 'moods', () => rerenderLines());
 bindToggle('optPace', 'pace', () => renderPace());
+bindToggle('optAutoMusic', 'autoMusic');
 bindToggle('optAmbient', 'ambient', () => showAmbient(null, 0));
 bindToggle('optVoices', 'voices', () => { voiceSettingChanged(); rerenderLines(); });
 bindToggle('optNotify', 'notify', async () => {
