@@ -7,7 +7,7 @@ import {
   soundDirection, directionWords, DirectionTrack, NIGHT_SOUNDS, nightStage,
   recap, recapText, makeRoomCode, parseRoomCode, roomLineAction, sameSpeech, capitalize,
   baseLang, needsTranslation, plainEnglish, emergencyTextLink,
-  BeepDetector, KnockDetector, knockScore, isKnocking, clinkNotAlarm, fixWords, wordsToKnowList, newWordsIn,
+  BeepDetector, KnockDetector, knockScore, musicScore, isKnocking, clinkNotAlarm, fixWords, wordsToKnowList, newWordsIn,
   learnFixes, rememberFixes, applyFixes, searchHistory, logSound } from './core.js';
 import { classNotesHTML, classNotesText, notesFileName } from './notes.js';
 import { SPEECH_LANGS, TRANSLATE_LANGS } from './languages.js';
@@ -1016,10 +1016,11 @@ function knockHeard(burst) {
 // Only believe it when the sound AI also hears something door-like, or the knock check just heard knocking.
 function doorEvidence() { return Date.now() - (state.knockAt || 0) < 4000 || recentAI(2500).knock >= 0.1; }
 function handleCategories(categories, vec, beep = false) {
-  aiRecent.push({ at: Date.now(), knock: knockScore(categories), speech: speechScore(categories), music: Math.max(0, ...categories.filter(c => MUSIC_LABELS.includes(String(c.categoryName).toLowerCase())).map(c => c.score)) });
+  aiRecent.push({ at: Date.now(), knock: knockScore(categories), speech: speechScore(categories), music: Math.max(0, ...categories.filter(c => MUSIC_LABELS.includes(String(c.categoryName).toLowerCase())).map(c => c.score)), anyMusic: musicScore(categories) });
   if (aiRecent.length > 8) aiRecent.shift();
   noteHeard(categories);
-  autoMusic(aiRecent[aiRecent.length - 1].music);
+  // anyMusic counts instruments too (drums sound a bit like knocks, so the knock check keeps the narrow 'music')
+  autoMusic(aiRecent[aiRecent.length - 1].anyMusic);
   if (knockWait) { const w = knockWait; if (Date.now() > w.until) knockWait = null; else if (isKnocking(w.burst, recentAI(1500))) knockHeard(w.burst); }
   const probs = classifyType(vec);
   const hp = homeModel && vec ? soundTypeProbs(homeModel, vec) : null;
@@ -1305,11 +1306,11 @@ let musicRun = 0, musicQuiet = 0, musicAuto = false, musicDismissed = 0;
 function autoMusic(score) {
   if (state.music) {
     if (!musicAuto) return;
-    musicQuiet = score < 0.15 ? musicQuiet + 1 : 0;
+    musicQuiet = score < 0.12 ? musicQuiet + 1 : 0;
     if (musicQuiet >= 16) { musicAuto = false; close($('music')); }
     return;
   }
-  musicRun = score >= 0.3 ? musicRun + 1 : score < 0.15 ? 0 : musicRun;
+  musicRun = score >= 0.25 ? musicRun + 1 : score < 0.12 ? 0 : musicRun;
   if (musicRun < 6 || !S.autoMusic || state.demo || state.night || !state.listening || !state.audio) return;
   if (document.querySelector('dialog[open]') || !$('alert').hidden || Date.now() - musicDismissed < 180000) return;
   musicRun = 0; musicQuiet = 0; musicAuto = true;
@@ -1319,8 +1320,8 @@ function autoMusic(score) {
 const NOT_SHOWN = /speech|conversation|narration|silence|inside|outside|noise|static|hum|babbl|chatter|crowd|hubbub|male|female|child|whisper|music|singing|song/i;
 function heardSound(text) { state.heard = { text, at: Date.now() }; renderPace(); }
 function noteHeard(categories) {
-  const m = aiRecent[aiRecent.length - 1].music;
-  if (m >= 0.3) { heardSound('music'); return; }
+  const m = aiRecent[aiRecent.length - 1].anyMusic;
+  if (m >= 0.25) { heardSound('music'); return; }
   const top = (categories || []).filter(c => c.score >= 0.35 && !NOT_SHOWN.test(c.categoryName)).sort((a, b) => b.score - a.score)[0];
   if (top) heardSound(String(top.categoryName).split(',')[0].toLowerCase());
 }

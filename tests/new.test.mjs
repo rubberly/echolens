@@ -463,3 +463,12 @@ test('private captions: a steady loud noise (fridge, traffic) never holds "talki
   for (let i = 0; i < y.length; i += 1024) { const u = seg.push(y.subarray(i, i + 1024), rate); if (u) cuts.push({ at: (i + 1024) / rate, secs: u.seconds }); }
   assert.ok(cuts.some(c => c.at > 6 && c.at < 7.2 && c.secs < 4), 'the speech comes out within about a second: ' + JSON.stringify(cuts));
 });
+test('music without singing counts as music (guitar, piano, drums), but bells, typing and heartbeats do not', async () => {
+  const { musicScore } = await import('../core.js');
+  const c = (n, s) => ({ categoryName: n, score: s });
+  assert.ok(musicScore([c('Music', 0.12), c('Guitar', 0.2), c('Plucked string instrument', 0.15), c('Speech', 0.05)]) >= 0.25, 'instrumental guitar');
+  assert.ok(musicScore([c('Music', 0.1), c('Electronic music', 0.12), c('Drum', 0.1), c('Techno', 0.08)]) >= 0.25, 'electronic');
+  assert.ok(musicScore([c('Music', 0.7), c('Singing', 0.4)]) >= 0.7, 'a song');
+  assert.ok(musicScore([c('Doorbell', 0.5), c('Bell', 0.3), c('Computer keyboard', 0.4), c('Typing', 0.3), c('Heart sounds, heartbeat', 0.2), c('Speech', 0.9)]) < 0.1, 'not music');
+  assert.ok(musicScore([c('Music', 0.02), c('Piano', 0.03), c('Drum', 0.02)]) < 0.1, 'tiny scores do not add up');
+});

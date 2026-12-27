@@ -2073,6 +2073,22 @@ export class KnockDetector {
 }
 // What the sound AI says about a moment, for deciding if a tap pattern is knocking.
 const KNOCKISH = ['knock', 'door', 'tap', 'wood', 'thump, thud', 'doorbell', 'ding-dong', 'slam'];
+// How sure the sound AI is that music is playing, with or without singing. Before Dec 27 only the labels "Music",
+// "Musical instrument", "Singing" and "Song" counted; instrumental music through a phone often scores low on "Music"
+// and spreads over instruments and styles (guitar, piano, drums, electronic, jazz...), so songs without words were missed.
+const MUSIC_NAME = /music|musical instrument|singing|song|choir|rapping|a capella|lullaby|jingle|guitar|piano|keyboard \(musical\)|synthesizer|sampler|organ|drum|cymbal|snare|hi-hat|percussion|tabla|marimba|xylophone|vibraphone|glockenspiel|steelpan|timpani|bass guitar|violin|fiddle|cello|double bass|string section|orchestra|bowed string|plucked string|strum|harp|ukulele|banjo|mandolin|sitar|zither|accordion|harmonica|bagpipes|didgeridoo|trumpet|trombone|french horn|brass instrument|saxophone|clarinet|flute|wind instrument|scratching \(performance\)|beatboxing|rock and roll|hip hop|jazz|blues|reggae|funk|disco|techno|dubstep|drum and bass|trance|swing|bluegrass|flamenco|salsa|ska|punk|grunge|heavy metal|soul|gospel|opera|ambient|new-age|chant|mantra/i;
+const NOT_MUSIC = /bell|chime|tuning fork|change ringing|heart|computer keyboard|typing/i;
+export function musicScore(categories) {
+  let top = 0, rest = 0;
+  for (const c of categories || []) {
+    const n = String(c.categoryName);
+    if (!MUSIC_NAME.test(n) || NOT_MUSIC.test(n)) continue;
+    if (/^(music|musical instrument)$/i.test(n)) top = Math.max(top, c.score);
+    else if (c.score >= 0.05) rest += c.score;
+  }
+  return Math.min(1, Math.max(top, top * 0.5 + rest));
+}
+
 export function knockScore(categories) {
   let k = 0;
   for (const c of categories || []) if (KNOCKISH.includes(String(c.categoryName).toLowerCase())) k = Math.max(k, c.score);
