@@ -1440,10 +1440,17 @@ function stopNight() {
   else if (state.listening && S.captions) captionsOn();
 }
 // An alert at night: the screen becomes the alarm, and it grows until "I'm awake".
+let nightNow = null; // the alarm on screen now: { type, urgent, t0 }
 function nightAlarm(type, def, dw) {
+  // A smoke alarm keeps beeping, so the same alarm is heard again and again. That must not restart
+  // the steps (stronger at 30 s, offer to text help at 1 min), or they would never be reached.
+  // Only a more urgent sound (a smoke alarm while the wake-up alarm rings) takes over the screen.
+  const urgent = def.level === 'urgent';
+  if (nightNow && !$('nightAlarm').hidden && (nightNow.type === type || (nightNow.urgent && !urgent))) return;
   for (const t of nightTimers) clearTimeout(t);
   nightTimers = [];
   const t0 = Date.now();
+  nightNow = { type, urgent, t0 };
   if (!def.wake) away.note({ kind: 'alert', title: def.title, level: 'urgent', at: t0 });
   $('nightIdle').hidden = true;
   $('nightAlarm').hidden = false;
@@ -1506,6 +1513,7 @@ function nightAwake() {
   nightTimers = [];
   if (canVibrate) navigator.vibrate(0);
   delete $('night').dataset.stage;
+  nightNow = null;
   $('nightAlarm').hidden = true;
   $('nightIdle').hidden = false;
 }
@@ -2682,7 +2690,7 @@ renderLink();
 renderHearing(); renderStrobe();
 
 window.__echo = {
-  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, vv, openVoiceView, ambient, ambientUpdate, showAmbient, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
+  get S() { return S; }, get nightNow() { return nightNow; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, vv, openVoiceView, ambient, ambientUpdate, showAmbient, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
   asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

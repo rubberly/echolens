@@ -270,7 +270,7 @@ async function openLab(page) {
 
   // pause
   await page.click('#mainBtn');
-  await sleep(300);
+  for (let i = 0; i < 30 && await page.evaluate(() => window.__echo.state.listening); i++) await sleep(100); // up to 3 s on a slow computer
   check('Pause stops listening', !(await page.evaluate(() => window.__echo.state.listening)));
   check('Pause releases the microphone', await page.evaluate(() => window.__echo.state.audio === null));
   check('status says Paused', (await text(page, '#statusText')) === 'Paused');
@@ -552,6 +552,8 @@ async function openLab(page) {
   });
   check('a smoke alarm at night fills the screen with "I\'m awake"', alarm.shown && /Alarm/i.test(alarm.title) && await visible(page, '#nightAwake'), JSON.stringify(alarm));
   check('the alarm also goes to the watch', (await page.evaluate(() => window.__echo.notified)) > before);
+  const again = await page.evaluate(async () => { const t0 = window.__echo.nightNow.t0; await new Promise(r => setTimeout(r, 50)); window.__echo.raiseAlert('alarm'); return { same: window.__echo.nightNow.t0 === t0, stage: document.getElementById('night').dataset.stage }; });
+  check('hearing the same alarm again does not restart the steps (it still gets stronger at 30 s)', again.same, JSON.stringify(again));
   await shot(page, '15-night-alarm');
   await sleep(31500);
   const st2 = await page.evaluate(() => ({ stage: document.getElementById('night').dataset.stage, note: document.getElementById('nightStage').textContent, buzzes: window.__got.length }));
