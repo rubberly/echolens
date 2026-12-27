@@ -610,6 +610,28 @@ async function openLab(page) {
   await page.click('#vvFeel');
   await page.click('#vvClose');
   await sleep(200);
+  // background noise: notes for music, speech bubbles for other voices, bigger when louder, a warning while someone talks
+  const ambs = await page.evaluate(async () => {
+    const e = window.__echo, box = document.querySelector('#ambient'), cat = (n, s) => [{ categoryName: n, score: s }];
+    const wasOn = e.state.listening; e.state.listening = true; e.ambient.reset();
+    for (let i = 0; i < 6; i++) e.ambientUpdate(cat('Music', 0.2));
+    const quiet = { shown: !box.hidden, label: document.querySelector('#ambLabel').textContent, notes: box.querySelectorAll('.amb-note').length, level: +box.style.getPropertyValue('--amb'), warn: !document.querySelector('#ambWarn').hidden };
+    for (let i = 0; i < 8; i++) { e.state.voiceAt = Date.now(); e.ambientUpdate([{ categoryName: 'Music', score: 0.75 }, { categoryName: 'Speech', score: 0.6 }]); }
+    const loud = { level: +box.style.getPropertyValue('--amb'), warn: document.querySelector('#ambWarn').textContent, big: box.querySelector('.amb-i').getBoundingClientRect().width };
+    const capTop = document.querySelector('#captions').getBoundingClientRect().top, boxBottom = box.getBoundingClientRect().bottom;
+    for (let i = 0; i < 30; i++) e.ambientUpdate([]);
+    for (let i = 0; i < 10; i++) e.ambientUpdate(cat('Hubbub, speech noise, speech babble', 0.55));
+    const chat = { label: document.querySelector('#ambLabel').textContent, bubbles: box.querySelectorAll('.amb-bubble').length };
+    for (let i = 0; i < 6; i++) e.ambientUpdate([{ categoryName: 'Siren', score: 0.8 }, { categoryName: 'Crowd', score: 0.6 }]);
+    for (let i = 0; i < 30; i++) e.ambientUpdate([]);
+    const sirenHidden = box.hidden;
+    e.ambient.reset(); e.showAmbient(null, 0); e.state.listening = wasOn;
+    return { quiet, loud, chat, sirenHidden, above: boxBottom <= capTop + 1 };
+  });
+  check('background music shows small see-through notes with a label, no warning when quiet', ambs.quiet.shown && ambs.quiet.label === 'Music' && ambs.quiet.notes >= 5 && ambs.quiet.level < 0.5 && !ambs.quiet.warn, JSON.stringify(ambs.quiet));
+  check('louder music grows the notes and warns it may affect the captions, above the captions not over them', ambs.loud.level > ambs.quiet.level + 0.3 && /Music may be affecting captions/.test(ambs.loud.warn) && ambs.above, JSON.stringify(ambs.loud) + ' above:' + ambs.above);
+  check('other people talking shows speech bubbles labeled "Other voices"', ambs.chat.label === 'Other voices' && ambs.chat.bubbles >= 5, JSON.stringify(ambs.chat));
+  check('a siren is never shown as background noise', ambs.sirenHidden);
   check('Done closes Voice view', !(await page.$eval('#voiceView', d => d.open)) && !(await page.evaluate(() => window.__echo.state.voiceView)));
   // home map: a doorbell a minute ago lights up the front door
   await page.evaluate(() => { localStorage.setItem('echolens.soundLog', JSON.stringify([{ type: 'doorbell', at: Date.now() - 60000 }, { type: 'water', at: Date.now() - 5 * 3600e3 }])); window.__echo.renderHomeMap(); });

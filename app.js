@@ -2,7 +2,7 @@ import {
   mergeSettings, parseNames, findName, highlightParts, SoundAlerter, Tagger, UnclearWatch, LoudDetector,
   Transcript, SOUND_TYPES, speechScore, speechErrorMessage, QUICK_PHRASES, SHOW_CARDS, DEMO_SCRIPT,
   DEFAULT_SHOW_CARD, timeLabel, isUnsure, clamp, lineToText, VoiceFeel, wordTaps, voicing, voiceBuzz,
-  BeatDetector, moodOf, paceOf, pitchShape, VOICE_TAP_MS, ROOMS, DEFAULT_ROOMS, SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise, parseModelFile,
+  BeatDetector, moodOf, paceOf, pitchShape, VOICE_TAP_MS, AmbientMeter, AMBIENT_TYPES, ambientAffecting, ROOMS, DEFAULT_ROOMS, SpeechGate, soundTypeProbs, TALKING, YAMNET_CLASSES, roleOf, TrainedEvents, isIgnoredNoise, parseModelFile,
   VoicePrint, SpeakerTracker, AwayLog, awayItems, helpMessageLink,
   soundDirection, directionWords, DirectionTrack, NIGHT_SOUNDS, nightStage,
   recap, recapText, makeRoomCode, parseRoomCode, roomLineAction, sameSpeech, capitalize,
@@ -195,6 +195,7 @@ function fillLineEl(p, line) {
     }
   }
   const unsure = !line.you && S.showUnsure && isUnsure(line.confidence);
+  if (unsure && line.at && Date.now() - line.at < 15000) state.unsureAt = Date.now();
   p.classList.toggle('unsure', unsure);
   if (unsure) p.appendChild(el('span', 'unsure-tag', 'may be wrong'));
 }
@@ -962,6 +963,7 @@ function handleCategories(categories, vec, beep = false) {
   const hp = homeModel && vec ? soundTypeProbs(homeModel, vec) : null;
   const home = hp ? homeEvents.push(homeModel, hp) : { alerts: [], tags: [] };
   if (speechScore(categories) >= 0.3) state.voiceAt = Date.now();
+  ambientUpdate(categories);
   const captionsOn = S.captions && state.recogWanted;
   // The training (lab) adds your own sounds as alerts and tags, and knows your everyday noise:
   // when it's sure a sound is noise it was taught to leave alone, only urgent alerts (alarm, siren,
@@ -1065,6 +1067,7 @@ async function startListening() {
 function stopListening() {
   const was = state.listening;
   state.listening = false;
+  ambient.reset(); showAmbient(null, 0);
   stopRecognition();
   stopPrivate();
   stopAudio();
@@ -1150,6 +1153,42 @@ function musicEnded() {
 $('musicFromSettings').addEventListener('click', startMusic);
 $('musicStop').addEventListener('click', () => close($('music')));
 $('music').addEventListener('close', musicEnded);
+
+// ---------- Ambient sound: background music or other voices, along the top of the captions ----------
+const ambient = new AmbientMeter();
+const AMB_ART = {
+  note: '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>',
+  bubble: '<svg viewBox="0 0 24 24"><path d="M4 5h11a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H9l-4 3v-3H4a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z"/></svg>',
+};
+function ambientUpdate(categories) {
+  const r = ambient.push(categories);
+  if (S.ambient) showAmbient(r.kind, r.level);
+}
+function showAmbient(kind, level) {
+  const box = $('ambient');
+  const urgent = !$('alert').hidden && $('alert').classList.contains('urgent');
+  const on = S.ambient && kind && !urgent && (state.listening || state.demo);
+  if (!on) { if (!box.hidden) { box.hidden = true; delete box.dataset.kind; } return; }
+  const t = AMBIENT_TYPES[kind];
+  if (box.dataset.kind !== kind) {
+    box.dataset.kind = kind;
+    const art = $('ambArt'); art.textContent = '';
+    for (let i = 0; i < 7; i++) {
+      const s = el('span', 'amb-i amb-' + t.icon);
+      s.innerHTML = AMB_ART[t.icon] || AMB_ART.note;
+      s.style.setProperty('--i', i);
+      art.append(s);
+    }
+    $('ambLabel').textContent = t.label;
+  }
+  box.hidden = false;
+  box.style.setProperty('--amb', level.toFixed(2));
+  const now = Date.now();
+  const affecting = ambientAffecting(level, { talking: now - (state.voiceAt || 0) < 3000, unsure: now - (state.unsureAt || 0) < 10000 });
+  $('ambWarn').hidden = !affecting;
+  $('ambWarn').textContent = affecting ? t.warn : '';
+  box.classList.toggle('loud', affecting);
+}
 
 // ---------- Voice view: talking turned into colors, shapes and taps ----------
 // Color = who is talking, height = how high the voice is, thickness = how loud, glow = the voice
@@ -1709,7 +1748,7 @@ function openSettings() {
   $('uiLangSelect').value = uiLang();
   for (const [id, key] of [['optCaptions', 'captions'], ['optTags', 'soundTags'], ['optUnsure', 'showUnsure'], ['optBold', 'boldText'],
     ['optSound', 'soundAlerts'], ['optVibrate', 'vibrate'], ['optFlash', 'flash'], ['optTorch', 'torch'], ['optLoudAlarm', 'loudAlarm'], ['optChime', 'alertChime'],
-    ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optMoods', 'moods'], ['optPace', 'pace'], ['optVoices', 'voices'],
+    ['optAwake', 'keepAwake'], ['optHistory', 'saveHistory'], ['optVoiceFeel', 'voiceFeel'], ['optVoiceTone', 'voiceTone'], ['optMoods', 'moods'], ['optPace', 'pace'], ['optAmbient', 'ambient'], ['optVoices', 'voices'],
     ['optPlain', 'plainEnglish'], ['opt911', 'show911']]) $(id).checked = !!S[key];
   $('helpName').value = S.helpName;
   for (const [id, key] of [['optNotify', 'notify'], ['optDirection', 'direction'], ['optSwapSides', 'swapSides']]) $(id).checked = !!S[key];
@@ -1892,6 +1931,7 @@ bindToggle('optVoiceFeel', 'voiceFeel', () => { voiceSettingChanged(); if (S.voi
 bindToggle('optVoiceTone', 'voiceTone', () => { voiceSettingChanged(); rerenderLines(); });
 bindToggle('optMoods', 'moods', () => rerenderLines());
 bindToggle('optPace', 'pace', () => renderPace());
+bindToggle('optAmbient', 'ambient', () => showAmbient(null, 0));
 bindToggle('optVoices', 'voices', () => { voiceSettingChanged(); rerenderLines(); });
 bindToggle('optNotify', 'notify', async () => {
   if (S.notify && !(await askNotify())) { S.notify = false; $('optNotify').checked = false; save(); }
@@ -2641,7 +2681,7 @@ renderLink();
 renderHearing(); renderStrobe();
 
 window.__echo = {
-  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, vv, openVoiceView, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
+  get S() { return S; }, state, startLoudAlarm, stopLoudAlarm, playChime, setHearing, setStrobe, checkWake, musicBlock, startMusic, renderPace, renderHomeMap, paceEvents, vv, openVoiceView, ambient, ambientUpdate, showAmbient, transcript, alerter, unclear, voice, feelVoice, openLip, loadProductModel,
   get voiceModelSource() { return voiceModelSource; },
   asr, room, openRecap, showRoomLine, startPrivate, usePrivate, onFinal, onInterim, raiseAlert, away, cameBack, audioBlock, startNight, stopNight, dirRecent, get notified() { return state.notified || 0; }, speakers, get voiceSet() { return state.voiceSet; }, handleSpeechError, handleCategories, startDemo, stopDemo, addTag,
 };

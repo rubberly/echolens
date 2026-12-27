@@ -309,3 +309,48 @@ test('talking speed: slow, normal, fast, then paused', async () => {
   assert.equal(paceOf(at(10, 2), 15000).label, 'paused');
   assert.equal(paceOf([], 1000).label, '');
 });
+
+// ---------- ambient sound ----------
+import { AmbientMeter, AMBIENT_TYPES, ambientAffecting } from '../core.js';
+const amb = (pairs) => pairs.map(([categoryName, score]) => ({ categoryName, score }));
+test('ambient: quiet music shows small, loud music grows, and it fades out smoothly', () => {
+  const m = new AmbientMeter();
+  let r; for (let i = 0; i < 6; i++) r = m.push(amb([['Music', 0.2]]));
+  assert.equal(r.kind, 'music');
+  const quiet = r.level;
+  for (let i = 0; i < 6; i++) r = m.push(amb([['Music', 0.7]]));
+  assert.ok(r.level > quiet + 0.3, `${r.level} vs ${quiet}`);
+  r = m.push([]); assert.equal(r.kind, 'music', 'one silent half second does not make it blink off');
+  for (let i = 0; i < 30; i++) r = m.push([]);
+  assert.equal(r.kind, null);
+});
+test('ambient: crowd chatter shows as other voices; one person talking does not', () => {
+  const m = new AmbientMeter();
+  let r; for (let i = 0; i < 6; i++) r = m.push(amb([['Speech', 0.9]]));
+  assert.equal(r.kind, null);
+  for (let i = 0; i < 6; i++) r = m.push(amb([['Hubbub, speech noise, speech babble', 0.5], ['Speech', 0.6]]));
+  assert.equal(r.kind, 'chatter');
+});
+test('ambient: only the strongest sound shows, and it does not flip back and forth', () => {
+  const m = new AmbientMeter();
+  let r; for (let i = 0; i < 6; i++) r = m.push(amb([['Music', 0.6], ['Crowd', 0.2]]));
+  assert.equal(r.kind, 'music');
+  for (let i = 0; i < 3; i++) r = m.push(amb([['Music', 0.45], ['Crowd', 0.5]]));
+  assert.equal(r.kind, 'music', 'a slightly stronger crowd does not take over');
+  for (let i = 0; i < 12; i++) r = m.push(amb([['Music', 0.05], ['Crowd', 0.6]]));
+  assert.equal(r.kind, 'chatter');
+});
+test('ambient: sirens and alarms are never background noise', () => {
+  const m = new AmbientMeter();
+  let r; for (let i = 0; i < 8; i++) r = m.push(amb([['Siren', 0.8], ['Music', 0.5]]));
+  assert.equal(r.kind, null);
+  for (let i = 0; i < 8; i++) r = m.push(amb([['Smoke detector, smoke alarm', 0.7], ['Music', 0.6]]));
+  assert.equal(r.kind, null);
+  assert.ok(Object.values(AMBIENT_TYPES).every(t => t.label && t.warn && t.classes.length));
+});
+test('ambient: a warning only when it is loud and someone is talking or captions are unsure', () => {
+  assert.equal(ambientAffecting(0.8, {}), false);
+  assert.equal(ambientAffecting(0.3, { talking: true }), false);
+  assert.equal(ambientAffecting(0.8, { talking: true }), true);
+  assert.equal(ambientAffecting(0.8, { unsure: true }), true);
+});

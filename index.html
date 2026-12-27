@@ -77,6 +77,12 @@
     </div>
   </div>
 
+  <div id="ambient" class="ambient" hidden aria-live="polite">
+    <div class="amb-art" id="ambArt" aria-hidden="true"></div>
+    <p class="amb-label" id="ambLabel"></p>
+    <p class="amb-warn" id="ambWarn" role="status" hidden></p>
+  </div>
+
   <section id="captions" class="captions" role="log" aria-live="polite" aria-label="Live captions" tabindex="-1">
     <div id="emptyState" class="empty">
       <p class="empty-title">Put the phone near whoever is talking.</p>
@@ -668,6 +674,8 @@
     <p class="hint">A small face beside the line. It's a guess from their words and laughter, so it can be wrong.</p>
     <label class="toggle"><input type="checkbox" id="optPace"><span>Show talking speed</span></label>
     <p class="hint">A bar under the captions: slow, normal, fast, or paused.</p>
+    <label class="toggle"><input type="checkbox" id="optAmbient"><span>Show background noise (music, other voices)</span></label>
+    <p class="hint">Small notes or speech bubbles along the top of the captions. They grow when the noise gets louder, and say so if it may be hurting the captions. Alarms and sirens are always alerts, never this.</p>
     <label class="toggle"><input type="checkbox" id="optVoices"><span>Tell voices apart (Voice A, Voice B)</span></label>
     <p class="hint">In a group, each line gets a label for whose voice it was, from how high or low the voice is. It's a guess, so tap a label to give it a name ("Mom"). Labels appear once two voices are heard.</p>
     <label class="toggle"><input type="checkbox" id="optVoiceFeel"><span>Feel how people talk</span></label>

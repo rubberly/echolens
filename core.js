@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS = {
   alertChime: false,       // for partial hearing: a soft low chime on the other alerts (doorbell, your name...)
   moods: true,             // a small face beside lines that sound happy, upset or joking
   pace: true,              // the talking-speed bar
+  ambient: true,           // background music or other voices, shown along the top of the captions
   rooms: {},               // home map: your own room for a kind of sound, e.g. { water: 'Bathroom' }
   wakeAt: '',              // night guard's wake-up alarm, 'HH:MM', or '' for none
   strobeAlarm: '',         // has a smoke alarm with a strobe light or bed shaker: 'yes' | 'no' | '' (not asked yet)
@@ -130,6 +131,55 @@ for (const [k, def] of Object.entries(AMBIENT)) {
 const MOOD_UPSET = /\b(are you kidding me|stop it|shut up|i hate|hate it|hate you|so angry|i'?m angry|i'?m mad|mad at|furious|leave me alone|what is wrong with you|ugh|that'?s not fair|go away)\b/i;
 const MOOD_JOKE = /\b(ha(ha)+|he(he)+|lol|lmao|just kidding|jk|kidding|joking)\b/i;
 const MOOD_HAPPY = /\b(yay|awesome|amazing|great job|so happy|love it|love you|congrat\w*|happy birthday|thank you so much|wonderful|perfect|woo+hoo+|so excited|best day)\b/i;
+// ---------- Ambient sound: background noise shown on screen ----------
+// Each kind lists the sound AI's class names that count as it. Add a kind here to show a new one
+// (the screen picks its picture from the kind's id). Safety sounds (sirens, horns, alarms) are never
+// ambient: they stay alerts.
+export const AMBIENT_TYPES = {
+  music: { label: 'Music', icon: 'note', warn: 'Music may be affecting captions. Move the phone closer.',
+    classes: ['music', 'musical instrument', 'singing', 'pop music', 'background music', 'song', 'guitar', 'piano', 'drum', 'rock music', 'hip hop music', 'electronic music', 'choir'] },
+  chatter: { label: 'Other voices', icon: 'bubble', warn: 'Other voices may be affecting captions. Move the phone closer.',
+    classes: ['hubbub, speech noise, speech babble', 'crowd', 'chatter', 'babbling'] },
+};
+const AMBIENT_NEVER = new Set(['siren', 'civil defense siren', 'police car (siren)', 'ambulance (siren)', 'fire engine, fire truck (siren)', 'vehicle horn, car horn, honking', 'smoke detector, smoke alarm', 'fire alarm', 'alarm', 'alarm clock', 'buzzer']);
+
+// Every half second: which background sound is strongest, and how strong (0..1), smoothed so it
+// doesn't flicker. shown turns on above 0.2 and off below 0.1 (a gap, so it doesn't blink).
+export class AmbientMeter {
+  constructor({ types = AMBIENT_TYPES, rise = 0.35, fall = 0.12 } = {}) {
+    this.types = types; this.rise = rise; this.fall = fall;
+    this.levels = Object.fromEntries(Object.keys(types).map(k => [k, 0]));
+    this.kind = null; this.level = 0; this.shown = false;
+  }
+  push(categories) {
+    const raw = Object.fromEntries(Object.keys(this.types).map(k => [k, 0]));
+    let safety = 0;
+    for (const c of categories || []) {
+      const name = String(c.categoryName || c.name || '').toLowerCase();
+      if (AMBIENT_NEVER.has(name)) { safety = Math.max(safety, c.score); continue; }
+      for (const [k, t] of Object.entries(this.types)) if (t.classes.includes(name)) raw[k] = Math.max(raw[k], c.score);
+    }
+    for (const k of Object.keys(raw)) {
+      const v = safety >= 0.3 ? 0 : clamp(raw[k] / 0.6, 0, 1); // an alarm is never "background"
+      const cur = this.levels[k];
+      this.levels[k] = cur + (v - cur) * (v > cur ? this.rise : this.fall);
+    }
+    // the strongest one; the one already shown keeps its place unless another is clearly stronger
+    let best = null;
+    for (const k of Object.keys(this.levels)) if (!best || this.levels[k] > this.levels[best]) best = k;
+    if (this.kind && best !== this.kind && this.levels[best] < this.levels[this.kind] + 0.15) best = this.kind;
+    this.kind = best;
+    this.level = this.levels[best] || 0;
+    this.shown = this.shown ? this.level >= 0.1 : this.level >= 0.2;
+    return { kind: this.shown ? this.kind : null, level: this.shown ? this.level : 0 };
+  }
+  reset() { for (const k of Object.keys(this.levels)) this.levels[k] = 0; this.kind = null; this.level = 0; this.shown = false; }
+}
+// Is the background sound likely to hurt the captions? Loud, while someone talks or lines are unsure.
+export function ambientAffecting(level, { talking = false, unsure = false } = {}) {
+  return level >= 0.55 && (talking || unsure);
+}
+
 export function moodOf(text, laughNear = false) {
   const t = String(text || '');
   if (MOOD_UPSET.test(t)) return 'upset';
