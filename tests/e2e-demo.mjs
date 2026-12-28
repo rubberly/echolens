@@ -97,7 +97,7 @@ const sample = [
   const page = await newPage(1280, 900, false);
   await page.goto(BASE + 'pitch.html', { waitUntil: 'networkidle0' });
   check('pitch page: headline, app screens, diagram and model card', /See every voice/.test(await text(page, 'h1')) && (await page.$$eval('.screens img', is => is.filter(i => i.complete && i.naturalWidth > 0).length)) === 3 && (await page.$$('.model-card tbody tr')).length === 10 && await page.$eval('.diagram', i => i.complete && i.naturalWidth > 0));
-  check('pitch page: before field tests, a clear "under way" note (no made-up numbers)', /under way/.test(await text(page, '#results')));
+  check('pitch page: before field tests, a clear "comes next" note (no made-up numbers)', /comes next/.test(await text(page, '#results')));
   await page.evaluate(t => localStorage.setItem('echolens.fieldtest', JSON.stringify(t)), sample);
   await page.reload({ waitUntil: 'networkidle0' });
   const res = await text(page, '#results');

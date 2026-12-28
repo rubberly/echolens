@@ -2,7 +2,8 @@
 import {
   wordErrors, mixAtSnr, EVAL_CONDITIONS, summarizeAccuracy, summarizeAlerts, accuracyCSV,
   SoundAlerter, SOUND_TYPES, FIELD_SENTENCES, cleanAsrText,
-  TrainedEvents, soundTypeProbs, isIgnoredNoise, sparseScores, denseScores, BeepDetector, clinkNotAlarm,
+  TrainedEvents, soundTypeProbs, sparseScores, denseScores, BeepDetector, clinkNotAlarm,
+  KnockDetector, knockScore, isKnocking,
 } from './core.js';
 
 const $ = id => document.getElementById(id);
@@ -346,6 +347,11 @@ async function alertsFor(x, model) {
   const alerter = new SoundAlerter({ now: () => t }), ev = new TrainedEvents({ now: () => t }), beeps = new BeepDetector();
   const enabled = Object.fromEntries(Object.keys(SOUND_TYPES).map(k => [k, k !== 'name' && k !== 'speech' && k !== 'loud']));
   const fired = [], win = Math.round(RATE * 0.975), hop = RATE / 2;
+  // the knock check, as the app runs it (on every block of sound), with when each burst was heard
+  const kd = new KnockDetector(), bursts = [];
+  for (let i = 0; i < x.length; i += 2048) { const b = kd.push(x.subarray(i, i + 2048), RATE); if (b) bursts.push({ at: (i + 2048) / RATE * 1000, b }); }
+  const aiKnock = [];
+  let knockAt = -1e9;
   for (let s = 0; s + win <= x.length; s += hop) {
     t = s / RATE * 1000;
     let res;
@@ -358,9 +364,17 @@ async function alertsFor(x, model) {
     const cats = [...best].map(([categoryName, score]) => ({ categoryName, score }));
     const probs = model ? soundTypeProbs(model, denseScores(sparseScores([...idx].map(([index, score]) => ({ index, score }))))) : null;
     const trained = probs ? ev.push(model, probs) : { alerts: [] };
+    // as the app does since Dec 27: everyday noise no longer switches other alerts off
     const en = { ...enabled };
-    if (probs && isIgnoredNoise(model, probs)) for (const k of Object.keys(en)) if (SOUND_TYPES[k] && SOUND_TYPES[k].level !== 'urgent') en[k] = false;
+    aiKnock.push({ t, k: knockScore(cats) });
+    const recentKnock = Math.max(0, ...aiKnock.filter(a => t - a.t <= 3000).map(a => a.k));
     const now = alerter.push(cats, en).map(f => f.type);
+    while (bursts.length && bursts[0].at <= t + win / RATE * 1000) {
+      const { at, b } = bursts.shift();
+      if (isKnocking(b, { knock: recentKnock })) { knockAt = at; if (!now.includes('doorbell') && alerter.fire('doorbell')) now.push('doorbell'); }
+    }
+    // the team's trained layer only counts "doorbell" when something door-like was heard too
+    if (trained.alerts.includes('doorbell') && !(t - knockAt < 4000 || Math.max(0, ...aiKnock.filter(a => t - a.t <= 2500).map(a => a.k)) >= 0.1)) trained.alerts = trained.alerts.filter(a => a !== 'doorbell');
     for (const a of trained.alerts) if (en[a] !== false && !now.includes(a) && alerter.fire(a)) now.push(a);
     // the beeping-alarm check, as the app does it
     if (!window.__accNoBeep && beeps.push(x.subarray(s, s + win), RATE) && en.alarm && !now.includes('alarm') && !clinkNotAlarm(cats) && alerter.fire('alarm')) now.push('alarm');
@@ -387,7 +401,7 @@ async function runSounds() {
       progress('sndProg', sndRows.length, items.length);
       status(`Sound test: ${sndRows.length} of ${items.length}`);
     }
-    renderSounds(sndRows, $('sndOut'));
+    renderSounds(sndRows, $('sndOut')); window.__accSnd = sndRows; // for the automated rerun
     status('Sound test done.');
   } catch (err) { status('The sound model could not run here: ' + err.message); }
   $('sndRun').disabled = false;

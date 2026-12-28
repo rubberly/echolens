@@ -664,7 +664,7 @@ export const ES = {
   "accounts, ads or fees. Nothing you hear has to leave the phone": "cuentas, anuncios o pagos. Nada de lo que oyes tiene que salir del teléfono",
   "Offline": "Sin conexión",
   "after the first visit: alerts always, and captions with Private captions on": "después de la primera visita: siempre las alertas, y los subtítulos con Subtítulos privados activados",
-  "Measured on 50 test recordings of computer voices in three kinds of room. Field tests with deaf and hard-of-hearing people are under way.": "Medido con 50 grabaciones de prueba de voces de computadora en tres tipos de sala. Las pruebas de campo con personas sordas y con pérdida auditiva están en curso.",
+  "Measured on 50 test recordings of computer voices in three kinds of room. Tests with deaf and hard-of-hearing people come next.": "Medido con 50 grabaciones de prueba de voces de computadora en tres tipos de sala. Las pruebas con personas sordas y con pérdida auditiva vienen después.",
   "How we measured": "Cómo lo medimos",
   "In class": "En clase",
   "At home": "En casa",

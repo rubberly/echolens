@@ -103,9 +103,9 @@
   "delayMs": 3630
  },
  "sounds": {
-  "caught": 13,
+  "caught": 14,
   "positives": 14,
-  "catchRate": 93,
+  "catchRate": 100,
   "byType": {
    "alarm": {
     "n": 6,
@@ -113,19 +113,19 @@
    },
    "doorbell": {
     "n": 4,
-    "caught": 3
+    "caught": 4
    },
    "siren": {
     "n": 4,
     "caught": 4
    }
   },
-  "wrongType": 0,
+  "wrongType": 2,
   "falseAlerts": 1,
   "negatives": 6,
   "negMinutes": 0.3
  },
- "soundsNote": "Sound test run 2026-12-14 the way the app hears: built-in alert rules plus the site sound training, which was trained only on made-up sounds and generated voices (tools/train-generated.mjs), never on these test sounds. Built-in rules alone: 3 of 12.",
+ "soundsNote": "Sound test rerun 2026-12-27 the way the app hears now: built-in alert rules, the knock check, and the site sound training (trained only on made-up sounds and generated voices, never on these test sounds). 14 of 14 caught (was 13 of 14 on 2026-12-14; knocking over noise is now caught). In 2 tests a second urgent alert also went off (a smoke alarm also called a siren, a car horn also called an alarm). False alerts: music was called a phone, 1 of 6. Built-in rules alone (2026-12-14): 3 of 12.",
  "soundsBuiltIn": {
   "caught": 3,
   "positives": 12,
@@ -149,5 +149,5 @@
   "negatives": 6,
   "negMinutes": 0.3
  },
- "soundsAt": "2026-12-20T15:39:47.790Z"
+ "soundsAt": "2026-12-28T00:55:00.000Z"
 }

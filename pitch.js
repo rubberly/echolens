@@ -44,6 +44,6 @@ if (trials.length) {
     : 'Field test results saved on this phone (not sent to the site yet).';
 } else {
   src.textContent = '';
-  el.innerHTML = '<p class="placeholder">Field testing with deaf and hard-of-hearing people is under way. Results appear here as charts: words captioned right in each kind of room, sounds caught, false alerts, and what testers said.</p>';
+  el.innerHTML = '<p class="placeholder">Field testing with deaf and hard-of-hearing people comes next. Results will appear here as charts: words captioned right in each kind of room, sounds caught, false alerts, and what testers said.</p>';
 }
 window.__pitch = { trials, source };
